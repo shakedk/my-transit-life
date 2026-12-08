@@ -98,6 +98,8 @@ export function posterizeStyle<T extends StyleJson>(style: T, options: PosterSty
       paint['raster-saturation'] = options.tone === 'faded' ? -1 : -0.7;
       paint['raster-opacity'] = options.tone === 'faded' ? 0.35 : 0.7;
     }
+    // The map's own place names step back behind the poster's stop labels.
+    if (layer.type === 'symbol') paint['text-opacity'] = options.tone === 'faded' ? 0.5 : 0.7;
     layers.push({ ...layer, paint });
   }
   return { ...style, layers };

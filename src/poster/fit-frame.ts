@@ -66,7 +66,8 @@ export function wrapText(
   const lines: string[] = [];
   for (const paragraph of text.split('\n')) {
     let line = '';
-    for (const word of paragraph.split(/\s+/).filter((w) => w.length > 0)) {
+    // Plain spaces only: a no-break space (U+00A0) keeps its neighbors on one line.
+    for (const word of paragraph.split(/[ \t\r]+/).filter((w) => w.length > 0)) {
       const candidate = line ? `${line} ${word}` : word;
       if (measure(candidate, font) <= maxWidth) {
         line = candidate;

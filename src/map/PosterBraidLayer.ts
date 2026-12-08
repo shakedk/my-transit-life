@@ -8,7 +8,13 @@
 // Pin transit-braid-deck exactly: `state.result`, `busy` and `timer` are public in its types but
 // not documented as stable (0.x).
 
-import type { Color, DefaultProps, Layer, PickingInfo } from '@deck.gl/core';
+import {
+  WebMercatorViewport,
+  type Color,
+  type DefaultProps,
+  type Layer,
+  type PickingInfo,
+} from '@deck.gl/core';
 import { PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers';
 import type { SideBySideResult } from 'transit-braid';
 import { BraidLayer, type BraidLayerProps } from 'transit-braid-deck';
@@ -49,6 +55,16 @@ export interface LabelStyle {
   leader: DeckColor;
 }
 
+/** A map view to place labels in (see PosterBraidOwnProps.labelFrame). */
+export interface LabelFrame {
+  longitude: number;
+  latitude: number;
+  zoom: number;
+  bearing: number;
+  width: number;
+  height: number;
+}
+
 /** What the layer reports after each braid answer (for tests, status and export). */
 export interface BraidStatus {
   lines: number;
@@ -67,6 +83,12 @@ export interface PosterBraidOwnProps {
   labelStyle: LabelStyle | null;
   /** A halo under the lines, `width` pixels wider on each side, or null. */
   casing: { color: DeckColor; width: number } | null;
+  /**
+   * The view labels are placed in: the document's view at the map's size (a deck.gl map view
+   * state plus width and height). Placement depends on it alone, not on the current pan or on an
+   * export tile, so the screen and every tile of an export agree. Null: the current viewport.
+   */
+  labelFrame: LabelFrame | null;
   /** The selected stop, ringed. */
   selectedStopId: string | null;
   /** Called after each new braid result is drawn. */
@@ -82,6 +104,7 @@ const defaultProps: DefaultProps<PosterBraidOwnProps> = {
   pxPerUnit: { type: 'number', value: 1 },
   labelStyle: { type: 'object', value: null },
   casing: { type: 'object', value: null },
+  labelFrame: { type: 'object', value: null },
   selectedStopId: { type: 'object', value: null },
   onBraidResult: { type: 'function', value: null, optional: true },
   onLabelsHidden: { type: 'function', value: null, optional: true },
@@ -246,8 +269,9 @@ export class PosterBraidLayer extends BraidLayer {
     const { snapped, snappedById } = this.snapped(result);
 
     const dots = this.dotsMemo.get([stops], () => new Map(stops.map((s) => [s.id, s.dot])));
-    const markers = this.markersMemo.get([snapped, dots, zoom, lineWidth], () =>
-      buildMarkers(snapped, (id) => dots.get(id) ?? null, zoom, lineWidth),
+    const { spacing } = this.props;
+    const markers = this.markersMemo.get([snapped, dots, zoom, lineWidth, spacing], () =>
+      buildMarkers(snapped, (id) => dots.get(id) ?? null, zoom, lineWidth, spacing),
     );
     const layers: Layer[] = [];
 
@@ -346,35 +370,42 @@ export class PosterBraidLayer extends BraidLayer {
     bearing: number,
     selectedStopId: string | null,
   ): Layer[] {
-    const viewport = this.context.viewport;
+    const frame = this.props.labelFrame;
+    const result = this.state.result;
     const { placed, leaders, hidden } = this.labelsMemo.get(
       [
         stops,
         snappedById,
         style,
         pxPerUnit,
-        zoom,
-        bearing,
+        frame ?? zoom,
+        frame ? 0 : bearing,
         selectedStopId,
-        viewport.width,
-        viewport.height,
+        result,
       ],
       () => {
+        // Place in the document's frame (or, without one, the current viewport).
+        const reference = frame ? new WebMercatorViewport(frame) : this.context.viewport;
+        const placeZoom = frame ? frame.zoom : zoom;
+        const placeBearing = frame ? frame.bearing : bearing;
+        const project = (p: readonly number[]): [number, number] => {
+          const [x = 0, y = 0] = reference.project([p[0] ?? 0, p[1] ?? 0]);
+          return [x, y];
+        };
         const dotSize = new Map(
           stops.map((s) => [s.id, s.dot && s.dot.shape !== 'none' ? s.dot.size : 0]),
         );
         const layout = placeLabels(stops, snappedById, {
           pxPerUnit,
           labelSize: style.size,
-          bearing,
+          bearing: placeBearing,
           dotSize: (id: string) => dotSize.get(id) ?? 0,
-          metersPerPixel: (lat: number) => metersPerPixel(lat, zoom),
-          project: (p: LonLat) => {
-            const [x = 0, y = 0] = viewport.project(p);
-            return [x, y];
-          },
+          metersPerPixel: (lat: number) => metersPerPixel(lat, placeZoom),
+          project,
           measure: style.measure,
           forcedStopId: selectedStopId,
+          lines: result?.lines.features.map((f) => f.geometry.coordinates.map(project)),
+          bounds: { width: reference.width, height: reference.height },
         });
         const lines: { stopId: string; path: LonLat[] }[] = [];
         for (const l of layout.labels) {

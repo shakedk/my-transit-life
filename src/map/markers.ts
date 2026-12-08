@@ -62,97 +62,134 @@ function normalOf(tangent: Local | null): Local {
 }
 
 /**
- * Markers for snapped stops at the current `zoom` (pixel sizes become meters there, for squares
- * and bars). `lineWidth` is the route line width in pixels (bars reach just past the lanes).
+ * Splits a stop's lanes (ordered across the bundle) where two neighbors are more than `maxGap`
+ * meters apart: one stop served on two separate streets gets two markers, not one long capsule.
+ */
+export function laneClusters(lanes: readonly LonLat[], maxGap: number): LonLat[][] {
+  const clusters: LonLat[][] = [];
+  let current: LonLat[] = [];
+  for (const lane of lanes) {
+    const previous = current.at(-1);
+    if (previous) {
+      const d = toLocal(previous, lane);
+      if (Math.hypot(d[0], d[1]) > maxGap) {
+        clusters.push(current);
+        current = [];
+      }
+    }
+    current.push(lane);
+  }
+  if (current.length > 0) clusters.push(current);
+  return clusters;
+}
+
+/**
+ * Markers for snapped stops at the current `zoom` (pixel sizes become meters there, for squares,
+ * bars and lane gaps). `lineWidth` and `spacing` are the routes' in pixels: an interchange's
+ * capsule joins lanes that sit side by side (within 1.6 line pitches), and bars reach just past
+ * the outer lanes.
  */
 export function buildMarkers(
   stops: readonly SnappedStop[],
   dotOf: (stopId: string) => ResolvedDot | null,
   zoom: number,
   lineWidth: number,
+  spacing = 0,
 ): Markers {
   const markers: Markers = { circles: [], strokes: [], fills: [] };
   for (const stop of stops) {
     const dot = dotOf(stop.stopId);
     if (!dot || dot.shape === 'none' || dot.size <= 0) continue;
     const mpp = metersPerPixel(stop.center[1], zoom);
-    const fill = hexToDeck(dot.fill);
-    const stroke = hexToDeck(dot.stroke);
-    const sw = strokeWidthFor(dot.shape, dot.size);
-    const first = stop.lanes[0]?.position ?? stop.center;
-    const last = stop.lanes.at(-1)?.position ?? stop.center;
-    const multi = stop.lanes.length > 1;
-    // Direction across the bundle: from the first lane to the last, else the line's normal.
-    const span = toLocal(first, last);
-    const spanLength = Math.hypot(span[0], span[1]);
-    const across: Local =
-      multi && spanLength > 0
-        ? [span[0] / spanLength, span[1] / spanLength]
-        : normalOf(stop.tangent);
-    const id = stop.stopId;
-
-    if (dot.shape === 'circle' || dot.shape === 'ring') {
-      if (!multi) {
-        markers.circles.push({
-          stopId: id,
-          position: stop.center,
-          radius: dot.size / 2,
-          fill,
-          stroke,
-          strokeWidth: sw,
-        });
-        continue;
-      }
-      // An interchange: a capsule from the first lane to the last.
-      markers.strokes.push({
-        stopId: id,
-        path: [first, last],
-        width: dot.size,
-        color: stroke,
-        rounded: true,
-      });
-      markers.fills.push({
-        stopId: id,
-        path: [first, last],
-        width: Math.max(0.5, dot.size - 2 * sw),
-        color: fill,
-        rounded: true,
-      });
-      continue;
+    const lanes = stop.lanes.length > 0 ? stop.lanes.map((l) => l.position) : [stop.center];
+    const maxGap = ((lineWidth + spacing) * 1.6 + 1) * mpp;
+    for (const cluster of laneClusters(lanes, maxGap)) {
+      addMarker(markers, stop, cluster, dot, mpp, lineWidth);
     }
+  }
+  return markers;
+}
 
-    if (dot.shape === 'square') {
-      const half = (dot.size / 2) * mpp;
-      // Squares sit square to the line: along `across`, extended by half a side at each end.
-      const a = offset(first, across, -half);
-      const b = offset(last, across, half);
-      markers.strokes.push({
+/** One marker over `lanes` (side by side) of a stop. */
+function addMarker(
+  markers: Markers,
+  stop: SnappedStop,
+  lanes: readonly LonLat[],
+  dot: ResolvedDot,
+  mpp: number,
+  lineWidth: number,
+): void {
+  const fill = hexToDeck(dot.fill);
+  const stroke = hexToDeck(dot.stroke);
+  const sw = strokeWidthFor(dot.shape, dot.size);
+  const first = lanes[0] ?? stop.center;
+  const last = lanes.at(-1) ?? first;
+  const multi = lanes.length > 1;
+  // Direction across the bundle: from the first lane to the last, else the line's normal.
+  const span = toLocal(first, last);
+  const spanLength = Math.hypot(span[0], span[1]);
+  const across: Local =
+    multi && spanLength > 0 ? [span[0] / spanLength, span[1] / spanLength] : normalOf(stop.tangent);
+  const id = stop.stopId;
+
+  if (dot.shape === 'circle' || dot.shape === 'ring') {
+    if (!multi) {
+      markers.circles.push({
         stopId: id,
-        path: [a, b],
-        width: dot.size,
-        color: stroke,
-        rounded: false,
+        position: first,
+        radius: dot.size / 2,
+        fill,
+        stroke,
+        strokeWidth: sw,
       });
-      const inner = Math.max(0, half - sw * mpp);
-      markers.fills.push({
-        stopId: id,
-        path: [offset(first, across, -inner), offset(last, across, inner)],
-        width: Math.max(0.5, dot.size - 2 * sw),
-        color: fill,
-        rounded: false,
-      });
-      continue;
+      return;
     }
-
-    // A bar across the lanes, reaching past the outer lanes by a share of the dot size.
-    const reach = (lineWidth / 2 + dot.size * 0.35) * mpp;
+    // An interchange: a capsule from the first lane to the last.
     markers.strokes.push({
       stopId: id,
-      path: [offset(first, across, -reach), offset(last, across, reach)],
-      width: Math.max(2, dot.size * 0.3),
+      path: [first, last],
+      width: dot.size,
       color: stroke,
       rounded: true,
     });
+    markers.fills.push({
+      stopId: id,
+      path: [first, last],
+      width: Math.max(0.5, dot.size - 2 * sw),
+      color: fill,
+      rounded: true,
+    });
+    return;
   }
-  return markers;
+
+  if (dot.shape === 'square') {
+    const half = (dot.size / 2) * mpp;
+    // Squares sit square to the line: along `across`, extended by half a side at each end.
+    markers.strokes.push({
+      stopId: id,
+      path: [offset(first, across, -half), offset(last, across, half)],
+      width: dot.size,
+      color: stroke,
+      rounded: false,
+    });
+    const inner = Math.max(0, half - sw * mpp);
+    markers.fills.push({
+      stopId: id,
+      path: [offset(first, across, -inner), offset(last, across, inner)],
+      width: Math.max(0.5, dot.size - 2 * sw),
+      color: fill,
+      rounded: false,
+    });
+    return;
+  }
+
+  // A bar across the lanes, reaching past the outer lanes by a share of the dot size.
+  const reach = (lineWidth / 2 + dot.size * 0.35) * mpp;
+  markers.strokes.push({
+    stopId: id,
+    path: [offset(first, across, -reach), offset(last, across, reach)],
+    width: Math.max(2, dot.size * 0.3),
+    color: stroke,
+    rounded: true,
+  });
 }

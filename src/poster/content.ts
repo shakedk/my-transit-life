@@ -19,9 +19,11 @@ function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-/** Degrees as `52.5200° N`. */
+const NBSP = '\u00a0';
+
+/** Degrees as `52.5200° N` (with a no-break space: it never splits across lines). */
 export function formatCoordinate(value: number, positive: string, negative: string): string {
-  return `${Math.abs(value).toFixed(4)}° ${value >= 0 ? positive : negative}`;
+  return `${Math.abs(value).toFixed(4)}°${NBSP}${value >= 0 ? positive : negative}`;
 }
 
 /** The facts line: "8 lines · 158 stations · 52.5200° N 13.4050° E". */
@@ -39,7 +41,7 @@ export function posterFacts(poster: Poster): string {
     );
   }
   const [lon, lat] = poster.view.center;
-  parts.push(`${formatCoordinate(lat, 'N', 'S')} ${formatCoordinate(lon, 'E', 'W')}`);
+  parts.push(`${formatCoordinate(lat, 'N', 'S')}${NBSP}${NBSP}${formatCoordinate(lon, 'E', 'W')}`);
   return parts.join(' · ');
 }
 

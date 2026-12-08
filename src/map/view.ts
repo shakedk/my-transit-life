@@ -77,18 +77,22 @@ export function unproject(xy: readonly [number, number]): LonLat {
   return [lon, lat];
 }
 
+/** Space around fitted content, in poster units: one number for every side, or each side. */
+export type Padding = number | { top: number; right: number; bottom: number; left: number };
+
 /**
  * The view that fits `points` into a map box `width` × `height` poster units with `padding`
- * units on every side, keeping `bearing`. The zoom is at a 1,000-px poster, as the document
- * stores it. Null when there are no points.
+ * around them, keeping `bearing`. The zoom is at a 1,000-px poster, as the document stores it.
+ * Null when there are no points.
  */
 export function fitView(
   points: Iterable<readonly [number, number]>,
   box: { width: number; height: number },
-  options: { padding?: number; bearing?: number; maxZoom?: number } = {},
+  options: { padding?: Padding; bearing?: number; maxZoom?: number } = {},
 ): PosterView | null {
   const bearing = options.bearing ?? 0;
-  const padding = options.padding ?? 40;
+  const p = options.padding ?? 40;
+  const pad = typeof p === 'number' ? { top: p, right: p, bottom: p, left: p } : p;
   const rad = (bearing * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
@@ -97,8 +101,8 @@ export function fitView(
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
-  for (const p of points) {
-    const [x, y] = project([p[0], p[1]]);
+  for (const point of points) {
+    const [x, y] = project([point[0], point[1]]);
     const rx = x * cos + y * sin;
     const ry = -x * sin + y * cos;
     minX = Math.min(minX, rx);
@@ -109,15 +113,17 @@ export function fitView(
   if (!Number.isFinite(minX)) return null;
   const spanX = Math.max(maxX - minX, 1e-9);
   const spanY = Math.max(maxY - minY, 1e-9);
-  const availW = Math.max(1, box.width - 2 * padding);
-  const availH = Math.max(1, box.height - 2 * padding);
+  const availW = Math.max(1, box.width - pad.left - pad.right);
+  const availH = Math.max(1, box.height - pad.top - pad.bottom);
   const zoom = Math.min(
     Math.log2(availW / spanX),
     Math.log2(availH / spanY),
     options.maxZoom ?? 17,
   );
-  const cx = (minX + maxX) / 2;
-  const cy = (minY + maxY) / 2;
+  // The content's center sits in the middle of the padded area; the map's center is the box's.
+  const scale = 2 ** zoom;
+  const cx = (minX + maxX) / 2 + (pad.right - pad.left) / 2 / scale;
+  const cy = (minY + maxY) / 2 + (pad.bottom - pad.top) / 2 / scale;
   // Rotate the center back to world pixels.
   const center = unproject([cx * cos - cy * sin, cx * sin + cy * cos]);
   return {

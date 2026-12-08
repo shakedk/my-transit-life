@@ -1,7 +1,8 @@
 // Stop label placement. A label hangs off its stop's marker by an offset in poster units
 // (screen space: right, down). An offset of exactly [0, 0] means "place it for me": the map tries
 // spots around the marker (beside the line on the side facing right, the other side, above,
-// below) and takes the first one that collides with no label or marker already placed. Any other
+// below) and takes the first one inside the map that collides with no label or marker already
+// placed and crosses no route line; failing that, the first one that only crosses a line. Any other
 // offset is the user's (they dragged it): it is used as is, with the document's anchor, and wins
 // over automatic labels. An automatic label with no free spot is left out (counted in `hidden`);
 // the selected stop's label is always shown, so it can be grabbed. A label dragged far from its
@@ -11,6 +12,7 @@
 import type { LonLat } from '@/domain/geo';
 import type { PosterStop, StopLabel } from '@/domain/poster';
 import { fromLocal, groundToScreen, metersPerPixel, screenToGround, toLocal } from './geo-math';
+import { SegmentGrid } from './segment-grid';
 import type { SnappedStop } from './snap';
 
 export type TextAnchor = StopLabel['anchor'];
@@ -59,6 +61,10 @@ export interface CollisionContext extends LabelContext {
   measure: (text: string) => number;
   /** A stop whose label is always shown (the selected one). */
   forcedStopId?: string | null | undefined;
+  /** The route lines on screen (CSS px): labels avoid crossing them when they can. */
+  lines?: readonly (readonly (readonly [number, number])[])[] | undefined;
+  /** The map's size on screen: automatic labels stay inside it. */
+  bounds?: { width: number; height: number } | undefined;
 }
 
 /** A screen rectangle, CSS pixels. */
@@ -230,6 +236,10 @@ export function placeLabels(
   const placed: Box[] = [];
   const labels: PlacedLabel[] = [];
   let hidden = 0;
+  const grid = ctx.lines && ctx.lines.length > 0 ? new SegmentGrid(ctx.lines) : null;
+  const inside = (box: Box): boolean =>
+    !ctx.bounds ||
+    (box.x0 >= 0 && box.y0 >= 0 && box.x1 <= ctx.bounds.width && box.y1 <= ctx.bounds.height);
   const free = (box: Box, own: string): boolean => {
     for (const other of placed) if (overlaps(box, other)) return false;
     for (const [id, m] of markers) if (id !== own && overlaps(box, m)) return false;
@@ -254,23 +264,29 @@ export function placeLabels(
             baseline: 'center',
           },
         ];
-    let chosen: Spot | null = null;
-    for (const spot of spots) {
-      const box = labelBox(
+    const boxes = spots.map((spot) =>
+      labelBox(
         [at[0] + spot.pixelOffset[0], at[1] + spot.pixelOffset[1]],
         spot,
         width,
         ctx.labelSize,
-      );
-      if (
-        forced ||
-        free({ x0: box.x0 - pad, y0: box.y0 - pad, x1: box.x1 + pad, y1: box.y1 + pad }, stop.id)
-      ) {
-        chosen = spot;
-        placed.push(box);
-        break;
-      }
+      ),
+    );
+    const padded = (b: Box): Box => ({
+      x0: b.x0 - pad,
+      y0: b.y0 - pad,
+      x1: b.x1 + pad,
+      y1: b.y1 + pad,
+    });
+    // Best: inside, clear of labels and markers, off the lines. Next: the same but on a line.
+    let pick = forced ? 0 : -1;
+    if (pick < 0) {
+      pick = boxes.findIndex((b) => inside(b) && free(padded(b), stop.id) && !grid?.hits(b));
     }
+    if (pick < 0) pick = boxes.findIndex((b) => inside(b) && free(padded(b), stop.id));
+    const chosen = pick >= 0 ? spots[pick] : undefined;
+    const chosenBox = pick >= 0 ? boxes[pick] : undefined;
+    if (chosenBox) placed.push(chosenBox);
     if (!chosen) {
       hidden += 1;
       continue;

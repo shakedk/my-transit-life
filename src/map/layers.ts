@@ -22,6 +22,7 @@ import type { ResolvedDot } from './markers';
 import {
   PosterBraidLayer,
   type BraidStatus,
+  type LabelFrame,
   type LabelStyle,
   type LayerStop,
 } from './PosterBraidLayer';
@@ -131,6 +132,8 @@ export interface PosterLayersInput {
   pxPerUnit: number;
   /** Null until the label font has loaded. */
   labelStyle: LabelStyle | null;
+  /** The document's view at the map's size: labels are placed in it (PosterBraidLayer). */
+  labelFrame: LabelFrame | null;
   casing: { color: DeckColor; width: number } | null;
   /** Why braid cannot draw these routes (draw plain lines instead), or null. */
   braidProblem: string | null;
@@ -183,6 +186,7 @@ export function createPosterLayers(input: PosterLayersInput): Layer[] {
       stops: input.stops,
       pxPerUnit: input.pxPerUnit,
       labelStyle: input.labelStyle,
+      labelFrame: input.labelFrame,
       casing: input.casing,
       selectedStopId: input.selectedStopId,
       onBraidResult: input.onBraidResult,

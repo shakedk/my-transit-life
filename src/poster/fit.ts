@@ -5,7 +5,7 @@
 import { posterUnits } from '@/domain/paper';
 import type { Poster, PosterView } from '@/domain/poster';
 import { routeLine } from '@/map/braid-input';
-import { fitView } from '@/map/view';
+import { fitView, type Padding } from '@/map/view';
 import { resolveBox } from './compute-frame';
 import { layoutSpecFor } from './layouts';
 
@@ -14,8 +14,8 @@ export interface FitOptions {
   routeIds?: readonly string[] | undefined;
   /** A layout not in the schema yet (as PosterView's layoutOverride). */
   layoutId?: string | undefined;
-  /** Space around the routes, in poster units (default: about 8% of the map's shorter side). */
-  padding?: number | undefined;
+  /** Space around the routes, in poster units (default: room for labels and cards, below). */
+  padding?: Padding | undefined;
 }
 
 /** The map box of the poster's layout, in poster units. */
@@ -24,6 +24,26 @@ export function mapBox(poster: Poster, layoutId?: string): { width: number; heig
   const spec = layoutSpecFor(layoutId ?? poster.layout.id);
   const rect = resolveBox(spec.regions[poster.layout.orientation].map.box, size);
   return { width: rect.width, height: rect.height };
+}
+
+/**
+ * How much of the map's top and bottom the layout covers with cards (full-bleed's title card):
+ * wide boxes painted over the map near its top or bottom edge.
+ */
+export function coveredEdges(poster: Poster, layoutId?: string): { top: number; bottom: number } {
+  const size = posterUnits(poster.layout.paper, poster.layout.orientation);
+  const regions = layoutSpecFor(layoutId ?? poster.layout.id).regions[poster.layout.orientation];
+  const map = resolveBox(regions.map.box, size);
+  let top = 0;
+  let bottom = 0;
+  for (const spec of regions.over) {
+    const r = resolveBox(spec.box, size);
+    if (r.width < map.width * 0.3 || r.height < 40) continue;
+    if (r.y + r.height >= map.y + map.height - 80)
+      bottom = Math.max(bottom, map.y + map.height - r.y);
+    else if (r.y <= map.y + 80) top = Math.max(top, r.y + r.height - map.y);
+  }
+  return { top, bottom };
 }
 
 /**
@@ -42,6 +62,35 @@ export function fitPosterView(poster: Poster, options: FitOptions = {}): PosterV
     }
   }
   const box = mapBox(poster, options.layoutId);
-  const padding = options.padding ?? Math.max(30, Math.min(box.width, box.height) * 0.08);
+  const padding =
+    options.padding ?? labelPadding(poster, routes, box, coveredEdges(poster, options.layoutId));
   return fitView(points, box, { padding, bearing: poster.view.bearing }) ?? poster.view;
+}
+
+/**
+ * Padding that leaves room for labels: automatic labels sit right of a line (or above a level
+ * one), so the right side gets about a typical label's width and the top a line of text.
+ */
+export function labelPadding(
+  poster: Poster,
+  routes: Poster['routes'],
+  box: { width: number; height: number },
+  covered: { top: number; bottom: number } = { top: 0, bottom: 0 },
+): Padding {
+  const base = Math.max(24, Math.min(box.width, box.height) * 0.06);
+  const routeIds = new Set(routes.map((r) => r.id));
+  const lengths = poster.stops
+    .filter((s) => s.label.visible && s.routeIds.some((id) => routeIds.has(id)))
+    .map((s) => s.label.text.trim().length)
+    .filter((n) => n > 0)
+    .toSorted((a, b) => a - b);
+  const size = poster.style.labelSize;
+  const typical = (lengths[Math.floor(lengths.length * 0.75)] ?? 0) * size * 0.55;
+  const hasLabels = lengths.length > 0;
+  return {
+    top: base + covered.top + (hasLabels ? size * 1.4 : 0),
+    right: base + (hasLabels ? Math.min(box.width * 0.3, typical + size) : 0),
+    bottom: base + covered.bottom,
+    left: base,
+  };
 }

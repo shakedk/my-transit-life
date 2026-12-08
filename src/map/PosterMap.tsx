@@ -313,6 +313,11 @@ export default function PosterMap(props: PosterMapProps) {
     () => (fontsReady ? labelStyleFor(fonts, palette, mapBackground, px.labelSize) : null),
     [fontsReady, fonts, palette, mapBackground, px.labelSize],
   );
+  // Labels are placed in the document's view (not mid-gesture), as the export will place them.
+  const labelFrame = useMemo(
+    () => ({ ...toDeckViewState(poster.view, posterWidth), width, height }),
+    [poster.view, posterWidth, width, height],
+  );
   const basemapKind = poster.basemap.kind;
   const casing = useMemo(
     () => casingFor(basemapKind, mapBackground, px),
@@ -421,6 +426,7 @@ export default function PosterMap(props: PosterMapProps) {
         px,
         pxPerUnit,
         labelStyle,
+        labelFrame,
         casing,
         braidProblem: braidIssue,
         selectedStopId,
@@ -435,6 +441,7 @@ export default function PosterMap(props: PosterMapProps) {
       px,
       pxPerUnit,
       labelStyle,
+      labelFrame,
       casing,
       braidIssue,
       selectedStopId,
