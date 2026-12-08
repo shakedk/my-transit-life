@@ -9,6 +9,7 @@
 import { useEffect } from 'react';
 import { deleteSelection, nudgeSelection } from '../actions';
 import { useEditorStore } from '../store';
+import { labelSpots } from '../ui-store';
 
 /** Poster units one arrow press moves; Shift multiplies by 10. */
 export const NUDGE_UNITS = 2;
@@ -69,9 +70,11 @@ export function handleShortcut(event: KeyboardEvent): boolean {
   if (arrow && store.selection && !usesArrows(event.target)) {
     const step = NUDGE_UNITS * (event.shiftKey ? 10 : 1);
     const selection = store.selection;
-    store.update((poster) => nudgeSelection(poster, selection, arrow[0] * step, arrow[1] * step), {
-      coalesce: `nudge:${selection.kind}:${selection.id}`,
-    });
+    const spots = labelSpots.current;
+    store.update(
+      (poster) => nudgeSelection(poster, selection, arrow[0] * step, arrow[1] * step, spots),
+      { coalesce: `nudge:${selection.kind}:${selection.id}` },
+    );
     return true;
   }
   return false;

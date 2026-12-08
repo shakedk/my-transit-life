@@ -12,7 +12,7 @@ const stop = (id: string, name: string, lon: number, lat: number, routeIds: stri
   position: [lon, lat],
   routeIds,
   dot: null,
-  label: { text: name, visible: true, offset: [12, 0], anchor: 'start' },
+  label: { text: name, visible: true, offset: [0, 0], anchor: 'start' },
 });
 
 /** A tiny poster file: two crossing routes, sharing one station. */
@@ -109,14 +109,12 @@ const step = (page: Page, n: number) =>
   page.getByRole('button', { name: new RegExp(`^Step ${n}:`) });
 
 /**
- * New posters start on the OpenFreeMap street map, whose tiles the fixture blocks (no network in
- * tests): switch to the plain background, then come back to step 1.
+ * New posters start on the OpenFreeMap street map, whose tiles tests never load: start this one
+ * on the plain background instead.
  */
 async function newPlainPoster(page: Page) {
-  await page.goto('/editor?new=1');
-  await step(page, 4).click();
-  await page.getByRole('radio', { name: 'Plain' }).check();
-  await step(page, 1).click();
+  await page.goto('/editor?new=1&background=plain');
+  await expect(page.getByRole('heading', { name: 'Choose a network' })).toBeVisible();
 }
 
 async function waitSaved(page: Page) {
@@ -188,7 +186,7 @@ test('main flow on a sample network persists across a reload', async ({ page }) 
 });
 
 test('editing an imported poster persists across a reload', async ({ page }) => {
-  await page.goto('/editor?new=1');
+  await page.goto('/editor?new=1&background=plain');
   await page.getByTestId('import-file-input').setInputFiles({
     name: 'e2e.transit-life.json',
     mimeType: 'application/json',
@@ -247,7 +245,7 @@ test('undo, redo, delete and arrow keys work from the keyboard', async ({ page }
 });
 
 test('a bad poster file is refused with a friendly message', async ({ page }) => {
-  await page.goto('/editor?new=1');
+  await page.goto('/editor?new=1&background=plain');
   const input = page.getByTestId('import-file-input');
   await input.setInputFiles({
     name: 'x.json',
@@ -293,7 +291,7 @@ test('sticker uploads accept real images and refuse fakes', async ({ page }) => 
 });
 
 test('the home page lists saved posters: open, duplicate, delete', async ({ page }) => {
-  await page.goto('/editor?new=1');
+  await page.goto('/editor?new=1&background=plain');
   await page.getByTestId('import-file-input').setInputFiles({
     name: 'e2e.json',
     mimeType: 'application/json',

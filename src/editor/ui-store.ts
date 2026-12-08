@@ -3,6 +3,7 @@
 // toast messages. Kept apart from the document store so it never enters undo or autosave.
 
 import { create } from 'zustand';
+import type { LabelSpot } from './actions';
 
 export const STEPS = ['network', 'routes', 'stops', 'style', 'stickers'] as const;
 export type StepId = (typeof STEPS)[number];
@@ -39,6 +40,12 @@ export const useUiStore = create<UiState>()((set, get) => ({
   },
   dismiss: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
 }));
+
+/**
+ * Where the map last drew each stop label (PosterView's onLabelsPlaced). Not state: nothing
+ * re-renders on it; nudges and "place by hand" read it when they run.
+ */
+export const labelSpots: { current: ReadonlyMap<string, LabelSpot> } = { current: new Map() };
 
 /** Shows a toast from anywhere (event handlers, async code). */
 export const toast = (message: string, tone?: ToastTone): void =>

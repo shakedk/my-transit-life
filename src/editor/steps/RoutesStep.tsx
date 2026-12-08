@@ -10,7 +10,7 @@ import { pickRouteColor, routeBadgeColors } from '@/data/palette';
 import { loadPosterRoute } from '@/data/provider';
 import type { RouteMode, RouteSummary } from '@/domain/network';
 import { POSTER_LIMITS } from '@/domain/poster';
-import { addRoute, addRouteProblem, fitToRoutes, removeRoute } from '../actions';
+import { addRoute, addRouteProblem, removeRoute } from '../actions';
 import { useNetworkProvider } from '../data/network-data';
 import { MODE_LABELS, MODE_ORDER } from '../modes';
 import { useEditorStore } from '../store';
@@ -37,12 +37,13 @@ function OnPoster() {
   const selection = useEditorStore((s) => s.selection);
   const update = useEditorStore((s) => s.update);
   const select = useEditorStore((s) => s.select);
+  const fit = useEditorStore((s) => s.fit);
   if (routes.length === 0) return null;
   return (
     <Section
       title={`On this poster · ${routes.length}/${POSTER_LIMITS.routes}`}
       actions={
-        <Button size="sm" variant="ghost" icon="fit" onClick={() => update(fitToRoutes)}>
+        <Button size="sm" variant="ghost" icon="fit" onClick={() => fit()}>
           Fit map
         </Button>
       }

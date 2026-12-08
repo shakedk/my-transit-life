@@ -13,9 +13,12 @@ import {
 } from '@/domain/poster';
 import { paperMm } from '@/domain/paper';
 import {
-  fitToRoutes,
+  isAutoLabel,
   isInterchange,
   isStopShown,
+  manualOffset,
+  placeLabelByHand,
+  resetLabelPlacement,
   removeRoute,
   removeSticker,
   reorderSticker,
@@ -32,7 +35,7 @@ import { StickerThumb, stickerName } from './steps/StickersStep';
 import { RoutePill } from './steps/RoutePill';
 import { flippedSource } from './stickers/flip';
 import { useEditorStore } from './store';
-import { toast, useUiStore } from './ui-store';
+import { labelSpots, toast, useUiStore } from './ui-store';
 import {
   Button,
   ColorField,
@@ -77,6 +80,7 @@ function Header({
 
 function PosterPanel({ poster }: { poster: Poster }) {
   const update = useEditorStore((s) => s.update);
+  const fit = useEditorStore((s) => s.fit);
   const setStep = useUiStore((s) => s.setStep);
   const mm = paperMm(poster.layout.paper, poster.layout.orientation);
   const shown = poster.stops.filter(isStopShown).length;
@@ -117,7 +121,7 @@ function PosterPanel({ poster }: { poster: Poster }) {
           </div>
         </dl>
         {poster.routes.length > 0 ? (
-          <Button icon="fit" onClick={() => update(fitToRoutes)}>
+          <Button icon="fit" onClick={() => fit()}>
             Fit map to routes
           </Button>
         ) : (
@@ -174,6 +178,7 @@ function PosterPanel({ poster }: { poster: Poster }) {
 
 function RoutePanel({ poster, routeId }: { poster: Poster; routeId: string }) {
   const update = useEditorStore((s) => s.update);
+  const fit = useEditorStore((s) => s.fit);
   const select = useEditorStore((s) => s.select);
   const setStep = useUiStore((s) => s.setStep);
   const route = poster.routes.find((r) => r.id === routeId);
@@ -244,6 +249,9 @@ function RoutePanel({ poster, routeId }: { poster: Poster; routeId: string }) {
           ) : null}
         </dl>
         <div className={styles.actions}>
+          <Button icon="fit" onClick={() => fit([route.id])}>
+            Fit map to it
+          </Button>
           <Button icon="stop" onClick={() => setStep('stops')}>
             Edit stops
           </Button>
@@ -277,6 +285,7 @@ function StopPanel({
   const routes = poster.routes.filter((r) => stop.routeIds.includes(r.id));
   const dot: DotStyle = stop.dot ?? poster.style.dot;
   const custom = stop.dot !== null && shown;
+  const auto = isAutoLabel(stop.label);
   const key = `stop.${stop.id}`;
   return (
     <>
@@ -310,36 +319,63 @@ function StopPanel({
           }
         />
         <Segmented
-          label="Alignment"
-          value={stop.label.anchor}
-          options={TEXT_ANCHORS.map((a) => ({ value: a, label: ANCHOR_LABELS[a] }))}
+          label="Placement"
+          value={auto ? 'auto' : 'hand'}
+          options={[
+            { value: 'auto', label: 'Automatic' },
+            { value: 'hand', label: 'By hand' },
+          ]}
           size="sm"
-          onChange={(anchor) => update((p) => setLabel(p, stop.id, { anchor }))}
+          onChange={(placement) =>
+            update((p) =>
+              placement === 'auto'
+                ? resetLabelPlacement(p, stop.id)
+                : placeLabelByHand(p, stop.id, labelSpots.current.get(stop.id)),
+            )
+          }
         />
-        <div className={styles.pair}>
-          <Slider
-            label="Offset X"
-            value={stop.label.offset[0]}
-            min={-120}
-            max={120}
-            onChange={(x) =>
-              update((p) => setLabel(p, stop.id, { offset: [x, stop.label.offset[1]] }), {
-                coalesce: `${key}.offset`,
-              })
-            }
-          />
-          <Slider
-            label="Offset Y"
-            value={stop.label.offset[1]}
-            min={-120}
-            max={120}
-            onChange={(y) =>
-              update((p) => setLabel(p, stop.id, { offset: [stop.label.offset[0], y] }), {
-                coalesce: `${key}.offset`,
-              })
-            }
-          />
-        </div>
+        {auto ? (
+          <p className={styles.note}>
+            The map finds a free spot beside the stop. Drag the label on the poster, or use the
+            arrow keys, to place it yourself.
+          </p>
+        ) : (
+          <>
+            <Segmented
+              label="Alignment"
+              value={stop.label.anchor}
+              options={TEXT_ANCHORS.map((a) => ({ value: a, label: ANCHOR_LABELS[a] }))}
+              size="sm"
+              onChange={(anchor) => update((p) => setLabel(p, stop.id, { anchor }))}
+            />
+            <div className={styles.pair}>
+              <Slider
+                label="Offset X"
+                value={stop.label.offset[0]}
+                min={-300}
+                max={300}
+                onChange={(x) =>
+                  update(
+                    (p) => setLabel(p, stop.id, { offset: manualOffset(x, stop.label.offset[1]) }),
+                    { coalesce: `${key}.offset` },
+                  )
+                }
+              />
+              <Slider
+                label="Offset Y"
+                value={stop.label.offset[1]}
+                min={-300}
+                max={300}
+                onChange={(y) =>
+                  update(
+                    (p) => setLabel(p, stop.id, { offset: manualOffset(stop.label.offset[0], y) }),
+                    { coalesce: `${key}.offset` },
+                  )
+                }
+              />
+            </div>
+          </>
+        )}
         {stop.label.text !== stop.name ? (
           <Button
             size="sm"

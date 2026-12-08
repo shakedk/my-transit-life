@@ -1,7 +1,8 @@
-// Small map maths the editor needs, without a map library: ordering a route's stops, fitting the
-// view to the routes, and nudging a stop by poster units (distances and a route's longest line
-// come from the data layer's src/data/geometry.ts). Web Mercator with 512-pixel tiles, the
-// same projection deck.gl, MapLibre and Mapbox use, so "zoom" means the same thing everywhere.
+// Small map maths the editor needs, without a map library: ordering a route's stops and nudging
+// a stop by poster units. Fitting the view is the renderer's fitPosterView; distances and a
+// route's longest line come from the data layer's src/data/geometry.ts. Web Mercator with
+// 512-pixel tiles, the projection deck.gl, MapLibre and Mapbox use, so "zoom" means the same
+// thing everywhere.
 
 import { longestLine } from '@/data/geometry';
 import type { LonLat, MultiLineString } from '@/domain/geo';
@@ -77,43 +78,6 @@ export function orderAlong<T>(
     .map((item, index) => ({ item, index, along: distanceAlong(line, position(item)) }))
     .toSorted((a, b) => a.along - b.along || a.index - b.index)
     .map((entry) => entry.item);
-}
-
-/**
- * The view that fits `geometries` into a map box `width` × `height` poster units wide, with a
- * margin. Null when there is nothing to fit. Zoom is at POSTER_WIDTH_UNITS (src/domain/paper.ts).
- */
-export function fitView(
-  geometries: readonly MultiLineString[],
-  box: { width: number; height: number },
-  margin = 0.12,
-): PosterView | null {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const geometry of geometries) {
-    for (const line of geometry.coordinates) {
-      for (const point of line) {
-        const [x, y] = project(point);
-        minX = Math.min(minX, x);
-        minY = Math.min(minY, y);
-        maxX = Math.max(maxX, x);
-        maxY = Math.max(maxY, y);
-      }
-    }
-  }
-  if (!Number.isFinite(minX)) return null;
-  const spanX = Math.max(maxX - minX, 1e-9);
-  const spanY = Math.max(maxY - minY, 1e-9);
-  const usableW = box.width * (1 - 2 * margin);
-  const usableH = box.height * (1 - 2 * margin);
-  const zoom = Math.log2(Math.min(usableW / spanX, usableH / spanY));
-  return {
-    center: unproject([(minX + maxX) / 2, (minY + maxY) / 2]),
-    zoom: Math.max(0, Math.min(22, zoom)),
-    bearing: 0,
-  };
 }
 
 /**

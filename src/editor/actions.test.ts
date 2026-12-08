@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parsePoster, POSTER_LIMITS, type Poster } from '@/domain/poster';
+import { fitPosterView } from '@/poster/fit';
 import {
   addRoute,
   addRouteProblem,
@@ -7,10 +8,17 @@ import {
   applyRouteColors,
   applyStopPreset,
   deleteSelection,
+  fitToRoutes,
+  isAutoLabel,
+  isFittedView,
   isStopShown,
+  manualOffset,
   nudgeSelection,
+  placeLabelByHand,
   removeRoute,
   reorderSticker,
+  resetLabelPlacement,
+  setLabel,
   setLabelText,
   setNetwork,
   setStopShown,
@@ -78,10 +86,27 @@ describe('routes', () => {
     const poster = addRoute(blank, fixturePosterRoute(0), fixturePosterStops(0));
     expect(poster.routes.map((r) => r.id)).toEqual(['r1']);
     expect(poster.stops).toHaveLength(5);
-    expect(poster.view.center[0]).toBeCloseTo(13.4, 3);
-    expect(poster.view.center[1]).toBeCloseTo(52.5, 3);
+    // Framed by the renderer's fit (the layout's map box, room for labels on the right).
+    expect(poster.view).toEqual(fitPosterView(poster));
+    expect(poster.view.center[0]).toBeCloseTo(13.4, 1);
+    expect(poster.view.center[1]).toBeCloseTo(52.5, 2);
     expect(poster.view.zoom).toBeGreaterThan(9);
+    expect(isFittedView(poster)).toBe(true);
     expectValid(poster);
+  });
+
+  it('fits the map to all routes or to some, and knows when the view was moved', () => {
+    const poster = withRoutes(0, 1, 2);
+    const all = fitToRoutes(poster);
+    expect(isFittedView(all)).toBe(true);
+    const one = fitToRoutes(poster, ['r2']);
+    expect(one.view.zoom).toBeGreaterThanOrEqual(all.view.zoom);
+    const panned = setView(all, { ...all.view, center: [all.view.center[0] + 0.05, 52.5] });
+    expect(isFittedView(panned)).toBe(false);
+    const zoomed = setView(all, { ...all.view, zoom: all.view.zoom + 0.5 });
+    expect(isFittedView(zoomed)).toBe(false);
+    expect(fitToRoutes(testPoster())).toEqual(testPoster());
+    expect(isFittedView(testPoster())).toBe(true);
   });
 
   it('shares interchange stations between routes instead of copying them', () => {
@@ -200,15 +225,42 @@ describe('keyboard actions on the selection', () => {
     poster = nudgeSelection(poster, { kind: 'sticker', id: 'a' }, 10, 0);
     expect(poster.stickers[0]?.x).toBeCloseTo(0.51, 5);
 
+    // An automatic label starts where the map drew it, else right of its dot.
     const stop = poster.stops[0]!;
+    expect(isAutoLabel(stop.label)).toBe(true);
+    const spots = new Map([
+      [stop.id, { offset: [-30, 4] as [number, number], anchor: 'end' as const }],
+    ]);
+    const fromSpot = nudgeSelection(poster, { kind: 'label', id: stop.id }, 0, -5, spots);
+    expect(fromSpot.stops[0]?.label).toMatchObject({ offset: [-30, -1], anchor: 'end' });
     const moved = nudgeSelection(poster, { kind: 'label', id: stop.id }, 0, -5);
-    expect(moved.stops[0]?.label.offset).toEqual([stop.label.offset[0], stop.label.offset[1] - 5]);
+    const right = poster.style.dot.size / 2 + 6;
+    expect(moved.stops[0]?.label).toMatchObject({ offset: [right, -5], anchor: 'start' });
+    // A hand-placed label moves by the nudge, and never lands on [0, 0] ("automatic").
+    const again = nudgeSelection(moved, { kind: 'label', id: stop.id }, 2, 0);
+    expect(again.stops[0]?.label.offset).toEqual([right + 2, -5]);
+    const home = setLabel(moved, stop.id, { offset: [0, 2] });
+    expect(
+      nudgeSelection(home, { kind: 'label', id: stop.id }, 0, -2).stops[0]?.label.offset,
+    ).toEqual([0.1, 0]);
 
     const east = nudgeSelection(poster, { kind: 'stop', id: stop.id }, 10, 0).stops[0]!;
     expect(east.position[0]).toBeGreaterThan(stop.position[0]);
     expect(east.position[1]).toBeCloseTo(stop.position[1], 6);
 
     expect(nudgeSelection(poster, null, 1, 1)).toBe(poster);
+  });
+
+  it('turns a label hand-placed where it is drawn, and back to automatic', () => {
+    const poster = withRoutes(0);
+    const id = poster.stops[0]!.id;
+    const byHand = placeLabelByHand(poster, id, { offset: [0, 0], anchor: 'middle' });
+    // [0, 0] would mean automatic: a hand-placed label sits a hair off it.
+    expect(byHand.stops[0]?.label).toMatchObject({ offset: [0.1, 0], anchor: 'middle' });
+    expect(placeLabelByHand(byHand, id)).toBe(byHand);
+    expect(resetLabelPlacement(byHand, id).stops[0]?.label.offset).toEqual([0, 0]);
+    expect(manualOffset(0, 0)).toEqual([0.1, 0]);
+    expect(manualOffset(3, 0)).toEqual([3, 0]);
   });
 
   it('delete removes stickers and routes, hides stops and labels', () => {

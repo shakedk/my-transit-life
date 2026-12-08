@@ -24,7 +24,8 @@ import {
 } from '@/domain/poster';
 import { countPoints } from '@/domain/geo';
 import type { PosterSelection } from '@/poster/PosterView';
-import { fitView, nudgeLonLat, orderAlong } from './geo';
+import { fitPosterView } from '@/poster/fit';
+import { nudgeLonLat, orderAlong } from './geo';
 
 const close = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
 
@@ -206,6 +207,41 @@ export function setLabel(poster: Poster, stopId: string, patch: Partial<StopLabe
   });
 }
 
+/** The offset that means "place automatically" (the renderer picks a free spot). */
+export const AUTO_LABEL_OFFSET: [number, number] = [0, 0];
+
+export function isAutoLabel(label: StopLabel): boolean {
+  return label.offset[0] === 0 && label.offset[1] === 0;
+}
+
+/** A hand-placed offset: never exactly [0, 0], which would mean "automatic". */
+export function manualOffset(x: number, y: number): [number, number] {
+  return x === 0 && y === 0 ? [0.1, 0] : [x, y];
+}
+
+/** Where the map drew a label, as a hand-placed label stores it (PosterView onLabelsPlaced). */
+export interface LabelSpot {
+  offset: [number, number];
+  anchor: StopLabel['anchor'];
+}
+
+/**
+ * Turns a label into a hand-placed one where it is drawn now (`spot`, from the map), or to the
+ * right of its dot when the map has not drawn it. Already hand-placed labels stay as they are.
+ */
+export function placeLabelByHand(poster: Poster, stopId: string, spot?: LabelSpot): Poster {
+  const stop = poster.stops.find((s) => s.id === stopId);
+  if (!stop || !isAutoLabel(stop.label)) return poster;
+  const size = (stop.dot ?? poster.style.dot).size;
+  const offset = spot ? manualOffset(...spot.offset) : manualOffset(size / 2 + 6, 0);
+  return setLabel(poster, stopId, { offset, anchor: spot?.anchor ?? 'start' });
+}
+
+/** Lets the map place a label again (offset [0, 0]). */
+export function resetLabelPlacement(poster: Poster, stopId: string): Poster {
+  return setLabel(poster, stopId, { offset: [...AUTO_LABEL_OFFSET] });
+}
+
 export function setLabelVisible(poster: Poster, stopId: string, visible: boolean): Poster {
   return setLabel(poster, stopId, { visible });
 }
@@ -339,24 +375,30 @@ export function setView(poster: Poster, view: PosterView): Poster {
 }
 
 /**
- * The map's share of the poster for each layout, roughly. src/poster/layouts.ts (agent B) is the
- * exact source; this only has to be close enough to frame the routes when they are added.
+ * Centers and zooms the map on some of the poster's routes (all of them when `routeIds` is empty
+ * or left out), inside the layout's real map box with room for labels (the renderer's
+ * fitPosterView). Nothing changes when there are no routes.
  */
-const MAP_SHARE: Record<LayoutId, { width: number; height: number }> = {
-  classic: { width: 0.92, height: 0.72 },
-  'full-bleed': { width: 1, height: 1 },
-  framed: { width: 0.8, height: 0.7 },
-};
+export function fitToRoutes(poster: Poster, routeIds?: readonly string[]): Poster {
+  if (poster.routes.length === 0) return poster;
+  return setView(poster, fitPosterView(poster, { routeIds }));
+}
 
-/** Centers and zooms the map on the poster's routes. */
-export function fitToRoutes(poster: Poster): Poster {
-  const size = posterUnits(poster.layout.paper, poster.layout.orientation);
-  const share = MAP_SHARE[poster.layout.id];
-  const view = fitView(
-    poster.routes.map((r) => r.geometry),
-    { width: size.width * share.width, height: size.height * share.height },
-  );
-  return view ? setView(poster, view) : poster;
+/**
+ * True when the map shows what "fit to routes" would show (within a rounding of the zoom and a
+ * few poster units of the center): the user has not panned or zoomed away from it.
+ */
+export function isFittedView(poster: Poster): boolean {
+  if (poster.routes.length === 0) return true;
+  const fitted = fitPosterView(poster);
+  const now = poster.view;
+  if (Math.abs(fitted.zoom - now.zoom) > 0.02) return false;
+  // Center distance in poster units at this zoom (Web Mercator, 512-px tiles).
+  const scale = 512 * 2 ** now.zoom;
+  const lat = (now.center[1] * Math.PI) / 180;
+  const dx = ((fitted.center[0] - now.center[0]) / 360) * scale;
+  const dy = (((fitted.center[1] - now.center[1]) / 360) * scale) / Math.cos(lat);
+  return Math.hypot(dx, dy) < 4;
 }
 
 // --- Stickers ----------------------------------------------------------------------------------
@@ -442,13 +484,15 @@ export function validSelection(
 
 /**
  * Moves the selected item by (dx, dy) poster units: a sticker across the poster, a label from its
- * stop, a stop on the map. Routes don't move.
+ * stop, a stop on the map. Routes don't move. An automatic label starts from where the map drew
+ * it (`spots`, from PosterView's onLabelsPlaced), so it does not jump.
  */
 export function nudgeSelection(
   poster: Poster,
   selection: PosterSelection | null,
   dx: number,
   dy: number,
+  spots?: ReadonlyMap<string, LabelSpot>,
 ): Poster {
   if (!selection) return poster;
   switch (selection.kind) {
@@ -462,10 +506,11 @@ export function nudgeSelection(
       });
     }
     case 'label': {
-      const stop = poster.stops.find((s) => s.id === selection.id);
+      const placed = placeLabelByHand(poster, selection.id, spots?.get(selection.id));
+      const stop = placed.stops.find((s) => s.id === selection.id);
       if (!stop) return poster;
-      return setLabel(poster, stop.id, {
-        offset: [stop.label.offset[0] + dx, stop.label.offset[1] + dy],
+      return setLabel(placed, stop.id, {
+        offset: manualOffset(stop.label.offset[0] + dx, stop.label.offset[1] + dy),
       });
     }
     case 'stop': {

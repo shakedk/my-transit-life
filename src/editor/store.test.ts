@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { parsePoster } from '@/domain/poster';
-import { addRoute, addSticker, setTitle, updateSticker } from './actions';
-import { COALESCE_MS, createEditorStore, HISTORY_LIMIT } from './store';
+import {
+  addRoute,
+  addSticker,
+  isFittedView,
+  setLayoutId,
+  setOrientation,
+  setPaper,
+  setTitle,
+  setView,
+  updateSticker,
+} from './actions';
+import { changesMapFrame, COALESCE_MS, createEditorStore, HISTORY_LIMIT } from './store';
 import { fixturePosterRoute, fixturePosterStops, testPoster } from './testing/fixtures';
 
 function setup() {
@@ -153,5 +163,49 @@ describe('editor store', () => {
     update((p) => addSticker(p, { ...sticker('s1'), x: 7, size: -1, rotation: 9999 }));
     const result = parsePoster(store.getState().poster);
     expect(result.ok ? 'ok' : result.error).toBe('ok');
+  });
+
+  it('keeps the map fitted to the routes until the user pans, then leaves it alone', () => {
+    const { store } = setup();
+    const { update } = store.getState();
+    expect(store.getState().autoFit).toBe(true);
+    update((p) => addRoute(p, fixturePosterRoute(0), fixturePosterStops(0)));
+    update((p) => addRoute(p, fixturePosterRoute(1), fixturePosterStops(1)));
+    const fitted = store.getState().poster;
+    expect(isFittedView(fitted)).toBe(true);
+    // A new paper size refits in the same undo step.
+    update((p) => setPaper(p, 'A1'));
+    update((p) => setOrientation(p, 'landscape'));
+    expect(isFittedView(store.getState().poster)).toBe(true);
+    expect(store.getState().poster.view).not.toEqual(fitted.view);
+    store.getState().undo();
+    expect(store.getState().poster.layout.orientation).toBe('portrait');
+
+    // A pan by hand turns following off: later changes keep the user's view.
+    store.getState().setAutoFit(false);
+    const moved = { ...store.getState().poster.view, zoom: 13 };
+    update((p) => setView(p, moved));
+    update((p) => setLayoutId(p, 'swiss'));
+    update((p) => addRoute(p, fixturePosterRoute(2), fixturePosterStops(2)));
+    expect(store.getState().poster.view).toEqual(moved);
+
+    // "Fit" brings the routes back and follows them again; fitting one route does not.
+    store.getState().fit(['r1']);
+    expect(store.getState().autoFit).toBe(false);
+    store.getState().fit();
+    expect(store.getState().autoFit).toBe(true);
+    expect(isFittedView(store.getState().poster)).toBe(true);
+  });
+
+  it('follows the routes after opening a fitted poster, not a moved one', () => {
+    const { store } = setup();
+    const poster = addRoute(testPoster(), fixturePosterRoute(0), fixturePosterStops(0));
+    store.getState().load(poster);
+    expect(store.getState().autoFit).toBe(true);
+    store.getState().load(setView(poster, { ...poster.view, zoom: poster.view.zoom + 1 }));
+    expect(store.getState().autoFit).toBe(false);
+    // Edits that do not change the routes or the map's box never refit.
+    expect(changesMapFrame(poster, setTitle(poster, 'x'))).toBe(false);
+    expect(changesMapFrame(poster, setPaper(poster, 'A0'))).toBe(true);
   });
 });

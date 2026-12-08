@@ -11,7 +11,7 @@
 import { create } from 'zustand';
 import { createPoster, type Poster } from '@/domain/poster';
 import type { PosterSelection } from '@/poster/PosterView';
-import { validSelection } from './actions';
+import { fitToRoutes, isFittedView, validSelection } from './actions';
 
 /** Most undo steps kept. Older ones are dropped. */
 export const HISTORY_LIMIT = 100;
@@ -50,6 +50,16 @@ export interface EditorState {
   selection: PosterSelection | null;
   select: (selection: PosterSelection | null) => void;
 
+  /**
+   * True while the map follows the routes: adding or removing a route, or changing the layout,
+   * paper or orientation, refits it in the same undo step. Panning or zooming by hand turns it
+   * off; "Fit to routes" turns it back on. Opening a poster turns it on if its map is fitted.
+   */
+  autoFit: boolean;
+  setAutoFit: (on: boolean) => void;
+  /** Fits the map to some routes (all when left out or empty) as one undo step. */
+  fit: (routeIds?: readonly string[]) => void;
+
   saveStatus: SaveStatus;
   saveError: string | null;
   setSaveStatus: (status: SaveStatus, error?: string | null) => void;
@@ -60,6 +70,16 @@ export interface EditorStoreOptions {
   poster?: Poster;
   /** The clock for coalescing (tests pass a fake one). */
   now?: () => number;
+}
+
+/** True when an edit changed what the map must frame: the routes or the layout's map box. */
+export function changesMapFrame(before: Poster, after: Poster): boolean {
+  if (after.routes.length === 0) return false;
+  const a = before.layout;
+  const b = after.layout;
+  if (a.id !== b.id || a.paper !== b.paper || a.orientation !== b.orientation) return true;
+  if (before.routes.length !== after.routes.length) return true;
+  return before.routes.some((r, i) => r.id !== after.routes[i]?.id);
 }
 
 export function createEditorStore(options: EditorStoreOptions = {}) {
@@ -73,13 +93,15 @@ export function createEditorStore(options: EditorStoreOptions = {}) {
     canUndo: false,
     canRedo: false,
     selection: null,
+    autoFit: true,
     saveStatus: 'new',
     saveError: null,
 
     update: (edit, updateOptions) => {
       const state = get();
-      const next = edit(state.poster);
+      let next = edit(state.poster);
       if (next === state.poster) return;
+      if (state.autoFit && changesMapFrame(state.poster, next)) next = fitToRoutes(next);
       const at = now();
       const key = updateOptions?.coalesce;
       const merge =
@@ -149,11 +171,22 @@ export function createEditorStore(options: EditorStoreOptions = {}) {
         lastEdit: null,
         revision: 0,
         selection: null,
+        autoFit: isFittedView(poster),
         saveStatus: 'saved',
         saveError: null,
       }),
 
     select: (selection) => set({ selection: validSelection(get().poster, selection) }),
+
+    setAutoFit: (autoFit) => {
+      if (get().autoFit !== autoFit) set({ autoFit });
+    },
+
+    fit: (routeIds) => {
+      get().update((p) => fitToRoutes(p, routeIds));
+      // Following one route is a one-off; following them all is the default.
+      set({ autoFit: !routeIds || routeIds.length === 0 });
+    },
 
     setSaveStatus: (saveStatus, saveError = null) => set({ saveStatus, saveError }),
   }));
