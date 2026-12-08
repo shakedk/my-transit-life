@@ -18,7 +18,7 @@ One line each, newest last: the decision, then why.
 - Route and stop ids in the poster are provider-chosen keys (live: Transitland numeric id; sample: Onestop id); networks keep Onestop ids. Ids allow non-ASCII letters. Why: route Onestop ids are not unique (BVG `r-u33d-m8`), and stop ids contain letters like `ö`.
 - Poster units: the poster is 1,000 units wide at every paper size; `view.zoom` is the zoom at 1,000 CSS px. Why: one document draws the same at A4 and A0, and braid's lanes stay the same.
 - New posters get the OpenFreeMap `positron` background; tests pass `PLAIN_BASEMAP`. Why: the brief makes OpenFreeMap the default street background and plain the test background.
-- MapLibre GL 6 with deck.gl `MapboxOverlay({ interleaved: false })`. Why: deck.gl 9.4's interleaved mode breaks with MapLibre 6 (transit-braid AGENTS.md).
+- MapLibre GL 6 drawn under deck.gl, not interleaved (B built it without `MapboxOverlay`, see Phase 2 · B map). Why: deck.gl 9.4's interleaved mode breaks with MapLibre 6 (transit-braid AGENTS.md).
 - `@cantoo/pdf-lib` 2.11.1 is installed now for phase 3. Why: the export research recommends the maintained fork; installing once avoids lockfile conflicts later.
 - Poster caps: 30 routes, 1,000 stops, 100 stickers, 1,000,000 points, 32 lines per route, 20,000 points per line; uploads PNG/JPEG/WebP up to 5 MB and 4,096 px. Why: bound memory and render time for imported files; transit-braid refuses more than 70 lines or 1 M points.
 - `.gitleaksignore` lists the two v1 history findings (the old, revoked Mapbox token in `components/map.tsx`, 2023 and 2024). Why: main's history is public and never rewritten, and CI scans the full history.
@@ -53,7 +53,28 @@ One line each, newest last: the decision, then why.
 
 ## Phase 2 · B map
 
-- (none yet)
+- deck.gl owns the camera and every gesture for every background; MapLibre or Mapbox is a passive map under deck's canvas, moved with `jumpTo`. Why: one gesture and drag model for all backgrounds; two canvases are what the tiled export composites.
+- MapLibre's worker is set with `setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url))`. Why: MapLibre 6 names its worker at run time, so bundlers do not copy it (verified in dev and `next build`).
+- The plain background is the map box's CSS color; deck draws transparent over it. Why: nothing to load; the export paints the color itself.
+- Four curated OpenFreeMap backgrounds (positron light, liberty muted, bright faded, dark); fiord draws for old documents but is not offered. Why: a small set that reads as posters.
+- Street styles drop POI icons and names, road names, shields, house numbers, one-way arrows and 3D buildings (`basemap-style.ts`, MapLibre `transformStyle`). Why: the routes and stop labels are the poster.
+- Street maps get a casing under the route lines in the map's background color. Why: lines read over busy streets.
+- One `PosterBraidLayer` (a `BraidLayer` subclass, id `routes`) reads `state.result` to snap markers to the shifted lanes, drops braid's station bars, draws labels and leaders, and makes `isLoaded` wait for braid. Why: braid has no result callback; exports must wait for finished lines.
+- Braid gets one LineString per route (its longest part), keyed by route id and cached by geometry identity; inputs braid would refuse (70 routes, 200 km box, 2,000 km) or a braid error fall back to plain lines (`MapStatus.braidProblem`). Why: braid report §5.
+- One line width for all routes (no per-route width). Why: braid has one `lineWidth`.
+- Interchange markers are capsules only across lanes that sit side by side (within 1.6 line pitches); a stop on two separate streets gets two markers. Why: long diagonal capsules looked broken.
+- Label offset `[0, 0]` means "place automatically"; any other offset is the user's (poster units, with the document's anchor); `onLabelMove` sends the anchor too and never `[0, 0]`. Why: an automatic label may use another anchor than the document says.
+- Automatic labels try right, left, above, below; first inside the map, clear of labels and markers and off the lines, else only crossing a line, else hidden (`MapStatus.labelsHidden`); placement uses the document's view at the map's size. Why: the screen and every export tile agree.
+- Leader lines appear when a label is more than about three text heights from its dot; labels under 4.5 CSS px are not drawn on screen (`minLabelPx: 0` for export).
+- Fonts load (`document.fonts.load`, 4 s timeout) before frame text is measured and before the label layer is created. Why: deck caches glyph atlases per font; line breaks come from canvas measurements.
+- Gestures report once: the view 250 ms after it settles, label and stop drags at pointer-up, stickers at gesture end or per key press. Why: one undo step per gesture.
+- Double-click zoom is off. Why: deck otherwise holds every click back about 300 ms.
+- Layouts are data (`layout-spec.ts`, `layouts.ts`): boxes in poster units anchored to the paper's edges, fonts and colors by role; `computeFrame()` resolves them and `fitFrame(frame, measure)` fits text, so a canvas painter breaks lines the same way.
+- Four layouts: classic (title band on top), full-bleed (card over the map), swiss (line badge, heavy rules), framed (double rule, centered caption).
+- Stickers are DOM: built-in SVGs by `<img>` (same origin, never inlined), uploads only as `blob:` or raster `data:` URLs; each interactive sticker is a `<button>` with keyboard moves.
+- `/dev/poster` ships in every build (`noindex`, sample data only, `TRANSIT_LIFE_HIDE_DEV_PAGES=1` turns it off). Why: the map e2e runs against `next start`.
+- Preview fixtures (`src/poster/dev/fixtures/`) are the four samples as poster documents, parsed with `parsePoster`. Why: `map`/`poster` may not import `src/data`.
+- No dependency or CSP change for the map: the CSP already had `'wasm-unsafe-eval'` and `worker-src 'self' blob:`.
 
 ## Phase 2 · C editor
 
@@ -72,7 +93,6 @@ One line each, newest last: the decision, then why.
 - Selecting a stop in the list selects its label; the properties panel has an "Arrow keys move: the label / the stop" switch. Why: labels are what people adjust; moving a station off its line should be deliberate.
 - Picking a network names an untitled poster after it and fills empty text: the city from `place` as the title ("Berlin, Germany" → "Berlin"), the network as the subtitle.
 - Route color presets: six poster palettes (each with a matching plain map color), four route color sets ("Vivid" is the data layer's `ROUTE_PALETTE`), and "Network colors" when the network's route list is loaded.
-- Fitting the map uses Web Mercator with 512 px tiles and a rough map share per layout (`MAP_SHARE` in `actions.ts`). Why: the editor may not import `src/poster/layouts.ts`; it only frames the routes once, when the first route is added, and on "Fit map".
 - Home thumbnails are a small SVG of the routes, not `PosterView`. Why: one WebGL context per card would hit the browser's context limit.
 - Export opens a placeholder dialog (`src/editor/ExportDialog.tsx`, `PRINT_EXPORT_READY`) that offers the poster file meanwhile; phase 3 replaces its body.
 - Styling: CSS Modules with tokens on a `.theme` class (`src/editor/ui/theme.module.css`), because `globals.css` is P1's; text keeps at least 4.5:1 contrast; card radios cover their card (opacity 0), so the input is the real click target and focus shows on the card.
@@ -90,3 +110,25 @@ One line each, newest last: the decision, then why.
 - Editor tests run on the real `createAppProvider` over a fixture sample file and a fake `/api`; fixture and imported-test-poster sample ids end in `~sample`. Why: real code, no mocks of our modules (ARCHITECTURE §7); a sample id without the suffix is sent to the live API.
 - Vitest browser project: `optimizeDeps.include` lists the browser tests' dependencies, and browser test files run one at a time. Why: after the editor merge, a stale-but-valid Vite cache lacked idb-keyval/zustand, Vite re-bundled mid-run and reloaded, and the Editor browser tests failed; parallel files also share one origin's IndexedDB, which several of them clear. `Editor.browser.test.tsx` keeps its `process.env` shim.
 - The editor's main e2e flow always runs on the bundled BVG sample (no self-skip).
+
+## Phase 2 · integration 2 (map + editor)
+
+- `swiss` joins `LAYOUT_IDS` with no schema version bump; `RENDER_LAYOUT_IDS` is now the schema's list (names kept for callers). Why: an added enum value leaves old files valid.
+- Tiled basemaps take optional `labels` (`none` / `minimal` / `all`; missing = `minimal`), and OpenFreeMap an optional `tone` (`natural` / `muted` / `faded`; missing = the style's default). No version bump. Why: optional fields with defaults read old files as before.
+- `minimal` keeps only district (suburb) and water names, in 9 px spaced capitals at about half opacity; map names always sit under the routes because deck draws on its own canvas above the map. Why: town and city names competed with the poster's labels and title.
+- The style panel offers the layout Swiss, a map tone and place names (None, Few, All); switching street styles keeps the place-name setting. Why: one control per choice the schema now has.
+- `toPosterStops` gives new labels offset `[0, 0]` (automatic). Why: `[12, 0]` counted as hand-placed and skipped collision handling.
+- The map follows the routes (`autoFit` in the editor store, not in the document): adding or removing routes or changing layout, paper or orientation refits in the same undo step until the user pans or zooms; "Fit to routes" turns it back on; opening a poster turns it on when its view matches the fit. Why: fitted by default without undoing the user's framing.
+- Fitting uses the renderer's `fitPosterView` (exact map box, room for labels); the editor's rough `MAP_SHARE` fit is gone, and `actions.ts` imports the pure `@/poster/fit`. Why: one fit, matching the layout.
+- Fit padding is about half a typical label on the right, a little on the left. Why: a third of the map reserved for labels made posters look zoomed out.
+- `PosterView` gains an optional `onLabelsPlaced` (where each label was drawn, as a hand-placed offset and anchor); the editor keeps it outside the store (`labelSpots`), and nudges and "By hand" start there. A hand-placed offset is never exactly `[0, 0]`. Why: an automatic label became the user's without jumping.
+- The inspector shows a label's placement as Automatic or By hand (alignment and offsets only by hand). Why: offsets mean nothing for an automatic label.
+- The map pans by keyboard only while nothing is selected. Why: arrows nudged the selected stop and panned the map at once, and the view drifted from the document.
+- Label glyphs are rasterized near their drawn size (SDF atlas about 2× in steps of 32 to 128 px) with smoothing and halo set for that size and the Deck's pixel ratio (`label-text.ts`). Why: an 80 px atlas drawn at 10 device px lost strokes and looked crunchy.
+- Crowded stop dots shrink until they clear their neighbors, down to 55 %, keeping their outline weight; interchanges keep their size. New posters' default dot is 11 units (was 14) beside 8-unit lines. Why: dense centers were piles of overlapping circles and the dots hid the line colors.
+- Automatic labels go to interchanges, then each route's end stops, then the rest. Why: termini are the names people look for.
+- The poster's facts line counts only the stops drawn. Why: hidden stops stay in the document.
+- `devIndicators: false` in `next.config.ts`. Why: the Next dev badge sat over the poster in dev screenshots; exports never include DOM outside the poster.
+- Tests start on the plain background: `Editor` takes an optional `newPoster` factory (browser tests) and `/editor?new=1&background=plain` starts a plain poster (e2e). Why: tests never fetch tiles.
+- Vitest browser `optimizeDeps.include` lists the map's dependencies (deck.gl, MapLibre, Mapbox, transit-braid). Why: after the map merge Vite re-bundled them mid-run and loaded a second React, failing the Editor browser tests.
+
