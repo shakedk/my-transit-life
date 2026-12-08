@@ -180,7 +180,7 @@ export function Segmented<T extends string>({
               value={option.value}
               checked={option.value === value}
               onChange={() => onChange(option.value)}
-              className={styles.visuallyHidden}
+              className={styles.segmentInput}
             />
             {option.icon ? <Icon name={option.icon} size={16} /> : null}
             <span className={option.iconOnly ? styles.visuallyHidden : undefined}>

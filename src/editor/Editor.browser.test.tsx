@@ -1,0 +1,129 @@
+// Runs in real Chromium: the whole editor with a fixture network provider (src/editor/testing),
+// so the network, routes and stops steps are exercised without agent A's data layer: debounced
+// search, adding routes (geometry + stops), type chips, stop presets, undo from the keyboard,
+// style, stickers with flip, and autosave to IndexedDB.
+import { clear } from 'idb-keyval';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-react';
+import { isStopShown } from './actions';
+import { NetworkDataProvider } from './data/network-data';
+import { assetsStore, postersStore, prefsStore } from './persistence/db';
+import { loadPoster } from './persistence/posters';
+import { useEditorStore } from './store';
+import { fixtureProvider } from './testing/fixtures';
+
+const poster = () => useEditorStore.getState().poster;
+
+// Next's <Link> and the Mapbox token lookup read `process.env`, which Next inlines at build time
+// and Vite does not define: give the browser an empty one, then load the editor.
+if (!('process' in globalThis)) Object.assign(globalThis, { process: { env: {} } });
+const { Editor } = await import('./Editor');
+
+beforeEach(async () => {
+  await Promise.all([clear(postersStore()), clear(assetsStore()), clear(prefsStore())]);
+  window.sessionStorage.clear();
+});
+
+function renderEditor() {
+  return render(
+    <NetworkDataProvider provider={fixtureProvider({ delayMs: 10 })}>
+      <Editor />
+    </NetworkDataProvider>,
+  );
+}
+
+describe('the editor', () => {
+  it('builds a poster from a network, routes, stops, style and stickers, and autosaves it', async () => {
+    const screen = await renderEditor();
+    await expect.element(screen.getByRole('heading', { name: 'Choose a network' })).toBeVisible();
+
+    // Network: the sample list, with its badge.
+    const samples = screen.getByTestId('sample-networks');
+    await samples.getByRole('button', { name: /Test Transit/ }).click();
+    await expect.element(screen.getByRole('heading', { name: 'Pick routes' })).toBeVisible();
+    expect(poster().network?.id).toBe('o-u33d-testtransit');
+    expect(poster().text.title).toBe('TT');
+
+    // Routes: tick two; they load their shapes and stops.
+    await screen.getByRole('checkbox', { name: /U1/ }).click();
+    await screen.getByRole('checkbox', { name: /U2/ }).click();
+    await expect.poll(() => poster().routes.map((r) => r.id)).toEqual(['r1', 'r2']);
+    // U2 has no feed color: it got one from the palette.
+    expect(poster().routes[1]?.color).toMatch(/^#[0-9a-f]{6}$/);
+    // Central is one shared station.
+    expect(poster().stops.find((s) => s.name === 'Central')?.routeIds).toEqual(['r1', 'r2']);
+
+    // Type chips filter the list.
+    await screen.getByRole('button', { name: /^Tram/ }).click();
+    await expect.element(screen.getByRole('checkbox', { name: /M10/ })).toBeVisible();
+    await expect.element(screen.getByRole('checkbox', { name: /U1/ })).not.toBeInTheDocument();
+    await screen.getByRole('button', { name: /^Tram/ }).click();
+
+    // Stops: ends only, then undo it from the keyboard.
+    await screen.getByRole('button', { name: /^Step 3:/ }).click();
+    await screen
+      .getByRole('group', { name: 'Show stops of every route' })
+      .getByRole('button', { name: 'Ends' })
+      .click();
+    const shown = () =>
+      poster()
+        .stops.filter(isStopShown)
+        .map((s) => s.name)
+        .toSorted();
+    expect(shown()).toEqual(['East Gate', 'North Park', 'South Yard', 'West End']);
+    await userEvent.keyboard('{Control>}z{/Control}');
+    expect(shown()).toHaveLength(poster().stops.length);
+    await userEvent.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
+    expect(shown()).toHaveLength(4);
+
+    // Style: layout and palette.
+    await screen.getByRole('button', { name: /^Step 4:/ }).click();
+    await screen.getByRole('radio', { name: 'Framed' }).click();
+    await screen.getByRole('radio', { name: 'Midnight' }).click();
+    expect(poster().layout.id).toBe('framed');
+    expect(poster().palette.paper).toBe('#15171c');
+
+    // Stickers: add one, flip it, nudge it.
+    await screen.getByRole('button', { name: /^Step 5:/ }).click();
+    await screen.getByRole('button', { name: 'Add Heart sticker' }).click();
+    expect(useEditorStore.getState().selection?.kind).toBe('sticker');
+    await screen.getByRole('button', { name: 'Flip horizontally' }).click();
+    await expect
+      .poll(() => poster().stickers[0]?.source)
+      .toEqual({ kind: 'builtin', id: 'heart-flipped' });
+    const x = poster().stickers[0]?.x ?? 0;
+    await userEvent.keyboard('{ArrowRight}');
+    expect(poster().stickers[0]?.x).toBeGreaterThan(x);
+
+    // Autosave.
+    await expect.element(screen.getByTestId('save-status')).toHaveAttribute('data-status', 'saved');
+    const saved = await loadPoster(poster().id);
+    expect(saved.status === 'found' && saved.poster.stickers).toHaveLength(1);
+  });
+
+  it('searches networks after the typing stops, and asks before switching away', async () => {
+    const screen = await renderEditor();
+    await screen
+      .getByTestId('sample-networks')
+      .getByRole('button', { name: /Test Transit/ })
+      .click();
+    await screen.getByRole('checkbox', { name: /U1/ }).click();
+    await expect.poll(() => poster().routes).toHaveLength(1);
+
+    await screen.getByRole('button', { name: /^Step 1:/ }).click();
+    await screen.getByRole('searchbox', { name: 'Search networks' }).fill('live');
+    const result = screen.getByTestId('search-results').getByRole('button', { name: /Live Lines/ });
+    await expect.element(result).toBeVisible();
+    await expect.element(result.getByText('Live')).toBeVisible();
+
+    await result.click();
+    await expect.element(screen.getByRole('alertdialog')).toBeVisible();
+    await screen.getByRole('button', { name: 'Cancel' }).click();
+    expect(poster().network?.id).toBe('o-u33d-testtransit');
+    await result.click();
+    await screen.getByRole('button', { name: 'Switch network' }).click();
+    expect(poster().network?.id).toBe('o-9q9-livelines');
+    expect(poster().routes).toEqual([]);
+  });
+});

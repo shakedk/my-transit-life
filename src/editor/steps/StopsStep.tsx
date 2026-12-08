@@ -258,7 +258,9 @@ export function StopsStep() {
       <div className={styles.stopsSummary}>
         <p className={styles.muted}>
           <strong className={styles.strong}>{shown}</strong> of {stops.length} stops shown
-          {interchanges > 0 ? ` · ${interchanges} interchanges` : ''}
+          {interchanges > 0
+            ? ` · ${interchanges} ${interchanges === 1 ? 'interchange' : 'interchanges'}`
+            : ''}
         </p>
         <PresetBar
           label="Show stops of every route"

@@ -56,6 +56,7 @@ function NetworkRow({
 
 function NetworkList({
   label,
+  testId,
   state,
   filter,
   currentId,
@@ -64,6 +65,7 @@ function NetworkList({
   onRetry,
 }: {
   label: string;
+  testId: string;
   state: AsyncState<NetworkSummary[]>;
   filter?: (n: NetworkSummary) => boolean;
   currentId: string | null;
@@ -74,7 +76,7 @@ function NetworkList({
   const busy = state.status === 'loading';
   const list = state.status === 'success' ? state.data.filter(filter ?? (() => true)) : [];
   return (
-    <section aria-busy={busy} data-state={state.status} aria-label={label}>
+    <div aria-busy={busy} data-state={state.status} data-testid={testId}>
       {state.status === 'loading' ? (
         <div className={styles.skeletons} aria-hidden="true">
           <span />
@@ -97,7 +99,7 @@ function NetworkList({
         <p className={styles.muted}>{empty}</p>
       ) : null}
       {list.length > 0 ? (
-        <ul className={styles.list}>
+        <ul className={styles.list} aria-label={label}>
           {list.map((network) => (
             <NetworkRow
               key={`${network.source}:${network.id}`}
@@ -108,7 +110,7 @@ function NetworkList({
           ))}
         </ul>
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -219,6 +221,7 @@ export function NetworkStep() {
         {searching ? (
           <NetworkList
             label="Search results"
+            testId="search-results"
             state={results}
             currentId={network?.id ?? null}
             onPick={pick}
@@ -232,6 +235,7 @@ export function NetworkStep() {
         <Section title="Recent">
           <NetworkList
             label="Recent networks"
+            testId="recent-networks"
             state={recentState}
             currentId={network?.id ?? null}
             onPick={pick}
@@ -247,6 +251,7 @@ export function NetworkStep() {
         >
           <NetworkList
             label="Sample networks"
+            testId="sample-networks"
             state={featured}
             filter={(n) => n.source === 'sample'}
             currentId={network?.id ?? null}

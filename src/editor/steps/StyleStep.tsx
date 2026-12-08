@@ -115,7 +115,7 @@ function LayoutSection() {
               <input
                 type="radio"
                 name={name}
-                className={styles.visuallyHidden}
+                className={styles.cardInput}
                 checked={layout.id === id}
                 onChange={() => edit((p) => setLayoutId(p, id))}
               />
@@ -173,7 +173,7 @@ function BackgroundSection() {
         <input
           type="radio"
           name={name}
-          className={styles.visuallyHidden}
+          className={styles.cardInput}
           checked={on}
           onChange={() => pick(choice.basemap)}
         />
@@ -246,7 +246,7 @@ function ColorsSection() {
                 <input
                   type="radio"
                   name={name}
-                  className={styles.visuallyHidden}
+                  className={styles.cardInput}
                   checked={presetOn(preset)}
                   onChange={() => edit((p) => applyPalette(p, preset.palette, preset.mapColor))}
                 />
@@ -358,7 +358,7 @@ function FontPicker({
             <input
               type="radio"
               name={name}
-              className={styles.visuallyHidden}
+              className={styles.cardInput}
               checked={value === id}
               onChange={() => onChange(id)}
             />
