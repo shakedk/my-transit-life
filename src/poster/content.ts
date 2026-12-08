@@ -1,0 +1,59 @@
+// The words a layout prints besides the title: the line-number badge, the facts line and the
+// credits. Pure, from the poster document alone.
+
+import type { Poster } from '@/domain/poster';
+
+/** Text of the big line badge: the route's name, the lines' shared letter, or their count. */
+export function lineBadgeText(poster: Poster): string {
+  const names = poster.routes.map((r) => (r.shortName.trim() || r.name.trim()).slice(0, 6));
+  if (names.length === 0) return '';
+  if (names.length === 1) return names[0] ?? '';
+  // U1 … U8 share "U"; M1 … M13 share "M". Only a letter prefix followed by digits counts.
+  const prefixes = new Set(names.map((n) => /^([A-Za-z]{1,2})\d/.exec(n)?.[1] ?? ''));
+  const [prefix] = [...prefixes];
+  if (prefixes.size === 1 && prefix) return prefix;
+  return String(names.length);
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+const NBSP = '\u00a0';
+
+/** Degrees as `52.5200° N` (with a no-break space: it never splits across lines). */
+export function formatCoordinate(value: number, positive: string, negative: string): string {
+  return `${Math.abs(value).toFixed(4)}°${NBSP}${value >= 0 ? positive : negative}`;
+}
+
+/** The facts line: "8 lines · 158 stations · 52.5200° N 13.4050° E". */
+export function posterFacts(poster: Poster): string {
+  const parts: string[] = [];
+  if (poster.routes.length > 0) parts.push(plural(poster.routes.length, 'line', 'lines'));
+  if (poster.stops.length > 0) {
+    const rail =
+      poster.routes.length > 0 &&
+      poster.routes.every((r) => r.mode !== 'bus' && r.mode !== 'coach' && r.mode !== 'trolleybus');
+    parts.push(
+      rail
+        ? plural(poster.stops.length, 'station', 'stations')
+        : plural(poster.stops.length, 'stop', 'stops'),
+    );
+  }
+  const [lon, lat] = poster.view.center;
+  parts.push(`${formatCoordinate(lat, 'N', 'S')}${NBSP}${NBSP}${formatCoordinate(lon, 'E', 'W')}`);
+  return parts.join(' · ');
+}
+
+/**
+ * The credit line: the network's data credit and the map's, joined. Live networks with no
+ * required credit still name their source.
+ */
+export function posterAttribution(poster: Poster, mapAttribution: string | null): string {
+  const parts: string[] = [];
+  const network = poster.network;
+  if (network?.attribution) parts.push(network.attribution.trim());
+  else if (network) parts.push(`Transit data: ${network.name}, via Transitland`);
+  if (mapAttribution) parts.push(`Map: ${mapAttribution}`);
+  return parts.join(' · ');
+}
