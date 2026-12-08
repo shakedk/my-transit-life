@@ -483,7 +483,9 @@ export default function PosterMap(props: PosterMapProps) {
             dragRotate: true,
             touchRotate: true,
             keyboard: true,
-            doubleClickZoom: true,
+            // Off: with it, deck.gl holds every click back to see if a second one follows, and
+            // selecting a stop or a line should be instant. Zoom with the wheel or the keys.
+            doubleClickZoom: false,
             scrollZoom: { smooth: true, speed: 0.02 },
             inertia: false,
           }

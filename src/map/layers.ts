@@ -142,6 +142,8 @@ export interface PosterLayersInput {
   interactive: boolean;
   onBraidResult: ((status: BraidStatus) => void) | null;
   onLabelsHidden: ((hidden: number) => void) | null;
+  /** Labels smaller than this (CSS px) are not drawn: leave out on screen, 0 for export. */
+  minLabelPx?: number | undefined;
 }
 
 /** The map's deck.gl layers (see the top of the file). */
@@ -191,6 +193,7 @@ export function createPosterLayers(input: PosterLayersInput): Layer[] {
       selectedStopId: input.selectedStopId,
       onBraidResult: input.onBraidResult,
       onLabelsHidden: input.onLabelsHidden,
+      ...(input.minLabelPx === undefined ? {} : { minLabelPx: input.minLabelPx }),
       pickable: input.interactive,
     }),
   ];

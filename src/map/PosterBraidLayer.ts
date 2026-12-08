@@ -71,8 +71,9 @@ export interface BraidStatus {
   dropped: readonly (string | number)[];
 }
 
-/** Labels smaller than this many pixels are noise (thumbnails): they are not drawn. */
-export const MIN_LABEL_PX = 3;
+/** On screen, labels smaller than this many CSS pixels are unreadable (thumbnails) and are not
+ * drawn. The export sets `minLabelPx` to 0: it raises the pixel ratio instead of the CSS size. */
+export const MIN_LABEL_PX = 4.5;
 
 export interface PosterBraidOwnProps {
   /** The stops, memoized by the caller (a new array re-snaps every stop). */
@@ -95,6 +96,8 @@ export interface PosterBraidOwnProps {
   onBraidResult: ((status: BraidStatus) => void) | null;
   /** Called when the number of automatic labels left out for lack of room changes. */
   onLabelsHidden: ((hidden: number) => void) | null;
+  /** Labels smaller than this (CSS px) are not drawn; MIN_LABEL_PX on screen, 0 for export. */
+  minLabelPx: number;
 }
 
 export type PosterBraidLayerProps = BraidLayerProps & Partial<PosterBraidOwnProps>;
@@ -108,6 +111,7 @@ const defaultProps: DefaultProps<PosterBraidOwnProps> = {
   selectedStopId: { type: 'object', value: null },
   onBraidResult: { type: 'function', value: null, optional: true },
   onLabelsHidden: { type: 'function', value: null, optional: true },
+  minLabelPx: { type: 'number', value: MIN_LABEL_PX },
 };
 
 interface Derived {
@@ -310,7 +314,7 @@ export class PosterBraidLayer extends BraidLayer {
         );
       }
     }
-    if (labelStyle && labelStyle.size >= MIN_LABEL_PX) {
+    if (labelStyle && labelStyle.size >= this.props.minLabelPx) {
       layers.push(
         ...this.labelLayers(
           stops,

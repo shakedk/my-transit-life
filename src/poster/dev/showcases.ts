@@ -164,9 +164,14 @@ export function showcase(
   let poster = samplePoster(sample);
   if (def.routes && sample === def.sample) poster = withRoutes(poster, def.routes);
   poster = curateLabels(poster);
+  // Another network keeps its own words and line style; the look (colors, fonts, background)
+  // is the layout's.
+  const own = sample === def.sample;
   poster = {
     ...poster,
     ...def.style,
+    text: own ? def.style.text : poster.text,
+    style: own ? def.style.style : poster.style,
     // The schema has no `swiss` yet: the document says classic, PosterView draws swiss.
     layout: {
       ...poster.layout,
