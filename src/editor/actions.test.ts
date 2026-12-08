@@ -1,0 +1,248 @@
+import { describe, expect, it } from 'vitest';
+import { parsePoster, POSTER_LIMITS, type Poster } from '@/domain/poster';
+import {
+  addRoute,
+  addRouteProblem,
+  addSticker,
+  applyRouteColors,
+  applyStopPreset,
+  deleteSelection,
+  isStopShown,
+  nudgeSelection,
+  removeRoute,
+  reorderSticker,
+  setLabelText,
+  setNetwork,
+  setStopShown,
+  setStyle,
+  setView,
+  stopsOfRoute,
+  updateSticker,
+} from './actions';
+import {
+  fixturePosterRoute,
+  fixturePosterStops,
+  LIVE_NETWORK,
+  SAMPLE_NETWORK,
+  testPoster,
+} from './testing/fixtures';
+
+function withRoutes(...indexes: number[]): Poster {
+  let poster = setNetwork(testPoster(), SAMPLE_NETWORK);
+  for (const i of indexes) poster = addRoute(poster, fixturePosterRoute(i), fixturePosterStops(i));
+  return poster;
+}
+
+const expectValid = (poster: Poster) => {
+  const result = parsePoster(poster);
+  expect(result.ok ? 'ok' : result.error).toBe('ok');
+};
+
+const shownNames = (p: Poster) =>
+  p.stops
+    .filter(isStopShown)
+    .map((s) => s.name)
+    .toSorted();
+
+const order = (p: Poster) => p.stickers.map((s) => s.id).join('');
+
+const sticker = (id: string) => ({
+  id,
+  source: { kind: 'builtin' as const, id: 'star' },
+  x: 0.5,
+  y: 0.5,
+  size: 0.1,
+  rotation: 0,
+});
+
+describe('network', () => {
+  it('fills an empty title and keeps routes when the network is the same', () => {
+    const poster = withRoutes(0);
+    expect(poster.text.title).toBe('Testville');
+    expect(poster.text.subtitle).toBe('Test Transit');
+    expect(poster.name).toBe('Test Transit');
+    expect(setNetwork(poster, SAMPLE_NETWORK).routes).toHaveLength(1);
+  });
+
+  it('clears routes and stops when the network changes', () => {
+    const poster = setNetwork(withRoutes(0, 1), LIVE_NETWORK);
+    expect(poster.routes).toEqual([]);
+    expect(poster.stops).toEqual([]);
+    expect(poster.network?.source).toBe('transitland');
+  });
+});
+
+describe('routes', () => {
+  it('adds a route with its stops and frames the map on the first one', () => {
+    const blank = setNetwork(testPoster(), SAMPLE_NETWORK);
+    const poster = addRoute(blank, fixturePosterRoute(0), fixturePosterStops(0));
+    expect(poster.routes.map((r) => r.id)).toEqual(['r1']);
+    expect(poster.stops).toHaveLength(5);
+    expect(poster.view.center[0]).toBeCloseTo(13.4, 3);
+    expect(poster.view.center[1]).toBeCloseTo(52.5, 3);
+    expect(poster.view.zoom).toBeGreaterThan(9);
+    expectValid(poster);
+  });
+
+  it('shares interchange stations between routes instead of copying them', () => {
+    const poster = withRoutes(0, 1, 2);
+    expect(poster.stops.filter((s) => s.name === 'Central')).toHaveLength(1);
+    expect(poster.stops.find((s) => s.name === 'Central')?.routeIds).toEqual(['r1', 'r2']);
+    expect(poster.stops.find((s) => s.name === 'Harbour')?.routeIds).toEqual(['r1', 'r3']);
+    expect(poster.stops).toHaveLength(5 + 4 + 2);
+    expectValid(poster);
+  });
+
+  it('refuses a route twice, or past the route cap', () => {
+    const poster = withRoutes(0);
+    expect(addRouteProblem(poster, fixturePosterRoute(0), [])).toMatch(/already/);
+    expect(addRoute(poster, fixturePosterRoute(0), fixturePosterStops(0))).toBe(poster);
+    const full: Poster = {
+      ...poster,
+      routes: Array.from({ length: POSTER_LIMITS.routes }, (_, i) => ({
+        ...fixturePosterRoute(3),
+        id: `full-${i}`,
+      })),
+    };
+    expect(addRouteProblem(full, fixturePosterRoute(1), [])).toMatch(/at most 30/);
+  });
+
+  it('removes a route and the stops only it served', () => {
+    const poster = removeRoute(withRoutes(0, 1), 'r1');
+    expect(poster.routes.map((r) => r.id)).toEqual(['r2']);
+    expect(poster.stops.map((s) => s.name).toSorted()).toEqual(
+      ['Central', 'Museum', 'North Park', 'Old Town', 'South Yard'].toSorted(),
+    );
+    expect(poster.stops.find((s) => s.name === 'Central')?.routeIds).toEqual(['r2']);
+    expect(removeRoute(poster, 'unknown')).toBe(poster);
+  });
+
+  it('orders a route’s stops along it, whatever order they came in', () => {
+    const names = stopsOfRoute(withRoutes(0), 'r1').map((s) => s.name);
+    expect(names).toEqual(['West End', 'Market', 'Central', 'Harbour', 'East Gate']);
+  });
+
+  it('recolors routes from a color set, cycling', () => {
+    const poster = applyRouteColors(withRoutes(0, 1, 2), ['#111111', '#222222']);
+    expect(poster.routes.map((r) => r.color)).toEqual(['#111111', '#222222', '#111111']);
+  });
+});
+
+describe('stops', () => {
+  it('hides a stop (dot and label) and shows it again', () => {
+    const poster = withRoutes(0);
+    const id = poster.stops[0]?.id ?? '';
+    const hidden = setStopShown(poster, id, false);
+    const stop = hidden.stops[0];
+    expect(stop && isStopShown(stop)).toBe(false);
+    expect(stop?.label.visible).toBe(false);
+    expectValid(hidden);
+    const shown = setStopShown(hidden, id, true).stops[0];
+    expect(shown?.dot).toBeNull();
+    expect(shown?.label.visible).toBe(true);
+  });
+
+  it('applies bulk presets per route and to every route', () => {
+    const poster = withRoutes(0, 1, 2);
+
+    const ends = applyStopPreset(poster, 'ends', 'r1');
+    // Only r1's stops change: its ends stay, its middle goes; other routes keep theirs.
+    expect(shownNames(ends)).not.toContain('Market');
+    expect(shownNames(ends)).toContain('West End');
+    expect(shownNames(ends)).toContain('Museum');
+
+    expect(shownNames(applyStopPreset(poster, 'interchanges'))).toEqual(['Central', 'Harbour']);
+    expect(shownNames(applyStopPreset(poster, 'none'))).toEqual([]);
+    const all = applyStopPreset(applyStopPreset(poster, 'none'), 'all');
+    expect(shownNames(all)).toHaveLength(poster.stops.length);
+    // A preset that changes nothing returns the same poster (no undo step).
+    expect(applyStopPreset(poster, 'all')).toBe(poster);
+  });
+
+  it('renames a label and caps its length', () => {
+    const poster = withRoutes(0);
+    const id = poster.stops[0]?.id ?? '';
+    const renamed = setLabelText(poster, id, 'x'.repeat(500));
+    expect(renamed.stops[0]?.label.text).toHaveLength(POSTER_LIMITS.label);
+    expectValid(renamed);
+  });
+});
+
+describe('stickers', () => {
+  it('adds stickers, clamps their numbers and caps their count', () => {
+    let poster = addSticker(testPoster(), { ...sticker('a'), x: -3, size: 99, rotation: 720 });
+    expect(poster.stickers[0]).toMatchObject({ x: 0, size: 2, rotation: 360 });
+    expectValid(poster);
+    for (let i = 0; i < POSTER_LIMITS.stickers + 5; i++)
+      poster = addSticker(poster, sticker(`s${i}`));
+    expect(poster.stickers).toHaveLength(POSTER_LIMITS.stickers);
+  });
+
+  it('reorders the stack', () => {
+    let poster = testPoster();
+    for (const id of ['a', 'b', 'c']) poster = addSticker(poster, sticker(id));
+    expect(order(reorderSticker(poster, 'a', 'front'))).toBe('bca');
+    expect(order(reorderSticker(poster, 'c', 'back'))).toBe('cab');
+    expect(order(reorderSticker(poster, 'a', 'forward'))).toBe('bac');
+    expect(order(reorderSticker(poster, 'b', 'backward'))).toBe('bac');
+    expect(reorderSticker(poster, 'c', 'front')).toBe(poster);
+  });
+
+  it('updates and keeps values in range', () => {
+    const poster = updateSticker(addSticker(testPoster(), sticker('a')), 'a', { y: 4 });
+    expect(poster.stickers[0]?.y).toBe(1);
+  });
+});
+
+describe('keyboard actions on the selection', () => {
+  it('nudges a sticker, a label and a stop', () => {
+    let poster = addSticker(withRoutes(0), sticker('a'));
+    poster = nudgeSelection(poster, { kind: 'sticker', id: 'a' }, 10, 0);
+    expect(poster.stickers[0]?.x).toBeCloseTo(0.51, 5);
+
+    const stop = poster.stops[0]!;
+    const moved = nudgeSelection(poster, { kind: 'label', id: stop.id }, 0, -5);
+    expect(moved.stops[0]?.label.offset).toEqual([stop.label.offset[0], stop.label.offset[1] - 5]);
+
+    const east = nudgeSelection(poster, { kind: 'stop', id: stop.id }, 10, 0).stops[0]!;
+    expect(east.position[0]).toBeGreaterThan(stop.position[0]);
+    expect(east.position[1]).toBeCloseTo(stop.position[1], 6);
+
+    expect(nudgeSelection(poster, null, 1, 1)).toBe(poster);
+  });
+
+  it('delete removes stickers and routes, hides stops and labels', () => {
+    let poster = addSticker(withRoutes(0, 1), sticker('a'));
+    poster = deleteSelection(poster, { kind: 'sticker', id: 'a' });
+    expect(poster.stickers).toEqual([]);
+    const stopId = poster.stops[0]?.id ?? '';
+    expect(deleteSelection(poster, { kind: 'label', id: stopId }).stops[0]?.label.visible).toBe(
+      false,
+    );
+    const hidden = deleteSelection(poster, { kind: 'stop', id: stopId }).stops[0];
+    expect(hidden && isStopShown(hidden)).toBe(false);
+    expect(deleteSelection(poster, { kind: 'route', id: 'r2' }).routes).toHaveLength(1);
+  });
+});
+
+describe('style', () => {
+  it('clamps line and label sizes into the schema’s ranges', () => {
+    const poster = setStyle(testPoster(), { lineWidth: 999, lineGap: -4, labelSize: 1 });
+    expect(poster.style).toMatchObject({ lineWidth: 60, lineGap: 0, labelSize: 4 });
+    expectValid(poster);
+  });
+});
+
+describe('view', () => {
+  it('ignores a view equal to the current one (a map reporting where it is)', () => {
+    const poster = testPoster();
+    expect(setView(poster, { ...poster.view })).toBe(poster);
+    const moved = setView(poster, { ...poster.view, zoom: poster.view.zoom + 1 });
+    expect(moved.view.zoom).toBe(poster.view.zoom + 1);
+    expect(setView(poster, { center: [500, -500], zoom: 99, bearing: 720 }).view).toEqual({
+      center: [180, -90],
+      zoom: 22,
+      bearing: 180,
+    });
+  });
+});

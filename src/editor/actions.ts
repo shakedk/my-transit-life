@@ -1,0 +1,531 @@
+// Every change the editor makes to a poster, as a pure function (poster in, new poster out).
+// The store applies them with update(), so each is one undo step, and tests call them directly.
+// They never break the schema: sizes are capped and numbers clamped here, and an edit that
+// can't apply (over a cap, unknown id) returns the same poster object, which the store ignores.
+
+import type { HexColor, LonLat } from '@/domain/geo';
+import type { NetworkSummary } from '@/domain/network';
+import { posterUnits, type Orientation, type PaperSize } from '@/domain/paper';
+import {
+  POSTER_LIMITS,
+  type Basemap,
+  type DotStyle,
+  type LayoutId,
+  type Palette,
+  type Poster,
+  type PosterFonts,
+  type PosterRoute,
+  type PosterStop,
+  type PosterStyle,
+  type PosterView,
+  type Sticker,
+  type StopLabel,
+} from '@/domain/poster';
+import { countPoints } from '@/domain/geo';
+import type { PosterSelection } from '@/poster/PosterView';
+import { fitView, metresBetween, nudgeLonLat, orderAlong } from './geo';
+
+const close = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
+
+const clamp = (value: number, min: number, max: number): number =>
+  Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
+
+// --- Text --------------------------------------------------------------------------------------
+
+export function setName(poster: Poster, name: string): Poster {
+  return { ...poster, name: name.slice(0, POSTER_LIMITS.name) };
+}
+
+export function setTitle(poster: Poster, title: string): Poster {
+  return { ...poster, text: { ...poster.text, title: title.slice(0, POSTER_LIMITS.title) } };
+}
+
+export function setSubtitle(poster: Poster, subtitle: string): Poster {
+  return {
+    ...poster,
+    text: { ...poster.text, subtitle: subtitle.slice(0, POSTER_LIMITS.subtitle) },
+  };
+}
+
+// --- Network and routes ------------------------------------------------------------------------
+
+/** The name new posters get (createPoster); a poster still called this is renamed for its network. */
+const DEFAULT_NAME = 'Untitled poster';
+
+/**
+ * Picks the poster's network. A different network removes the routes and stops (they belong to
+ * the old one). Empty text gets a start: the city as the title ("Berlin, Germany" → "Berlin"),
+ * the network as the subtitle; an untitled poster is named after the network.
+ */
+export function setNetwork(poster: Poster, network: NetworkSummary): Poster {
+  const next = {
+    source: network.source,
+    id: network.id,
+    name: network.name.slice(0, POSTER_LIMITS.name),
+    attribution: network.attribution,
+  };
+  const same = poster.network?.id === network.id && poster.network.source === network.source;
+  const city = network.place?.split(',')[0]?.trim();
+  const title = poster.text.title || city || network.shortName || network.name;
+  const subtitle = poster.text.subtitle || (title === network.name ? '' : network.name);
+  const name = poster.name === DEFAULT_NAME ? network.name : poster.name;
+  return {
+    ...poster,
+    name: name.slice(0, POSTER_LIMITS.name),
+    network: next,
+    routes: same ? poster.routes : [],
+    stops: same ? poster.stops : [],
+    text: {
+      title: title.slice(0, POSTER_LIMITS.title),
+      subtitle: subtitle.slice(0, POSTER_LIMITS.subtitle),
+    },
+  };
+}
+
+/** Why `route` with `stops` can't be added, or null when it can. */
+export function addRouteProblem(
+  poster: Poster,
+  route: PosterRoute,
+  stops: readonly PosterStop[],
+): string | null {
+  if (poster.routes.some((r) => r.id === route.id)) return 'This route is already on the poster.';
+  if (poster.routes.length >= POSTER_LIMITS.routes) {
+    return `A poster can show at most ${POSTER_LIMITS.routes} routes.`;
+  }
+  const points = poster.routes.reduce((n, r) => n + countPoints(r.geometry), 0);
+  if (points + countPoints(route.geometry) > POSTER_LIMITS.points) {
+    return 'This route has too much detail to fit on the poster.';
+  }
+  const newStops = stops.filter((s) => !findSameStop(poster.stops, s)).length;
+  if (poster.stops.length + newStops > POSTER_LIMITS.stops) {
+    return `A poster can show at most ${POSTER_LIMITS.stops} stops.`;
+  }
+  return null;
+}
+
+/** Two stops within this distance with the same name are one station (an interchange). */
+export const SAME_STATION_METRES = 250;
+
+function normalizeName(name: string): string {
+  return name.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+}
+
+/** The poster stop that is the same station as `stop`: same key, or same name close by. */
+function findSameStop(stops: readonly PosterStop[], stop: PosterStop): PosterStop | undefined {
+  const byId = stops.find((s) => s.id === stop.id);
+  if (byId) return byId;
+  const name = normalizeName(stop.name);
+  if (!name) return undefined;
+  return stops.find(
+    (s) =>
+      normalizeName(s.name) === name &&
+      metresBetween(s.position, stop.position) <= SAME_STATION_METRES,
+  );
+}
+
+/**
+ * Adds a route and its stops. A stop that is already on the poster (same key, or the same
+ * station name within SAME_STATION_METRES) is shared: it gains this route instead of a copy, so
+ * interchanges draw as one station. The first route also fits the map to it.
+ */
+export function addRoute(poster: Poster, route: PosterRoute, stops: readonly PosterStop[]): Poster {
+  if (addRouteProblem(poster, route, stops) !== null) return poster;
+  const merged = [...poster.stops];
+  for (const stop of stops) {
+    const same = findSameStop(merged, stop);
+    if (same) {
+      const index = merged.indexOf(same);
+      if (!same.routeIds.includes(route.id)) {
+        merged[index] = { ...same, routeIds: [...same.routeIds, route.id] };
+      }
+    } else {
+      merged.push({ ...stop, routeIds: [route.id] });
+    }
+  }
+  const next = { ...poster, routes: [...poster.routes, route], stops: merged };
+  return poster.routes.length === 0 ? fitToRoutes(next) : next;
+}
+
+/** Removes a route, and the stops only it served. */
+export function removeRoute(poster: Poster, routeId: string): Poster {
+  if (!poster.routes.some((r) => r.id === routeId)) return poster;
+  const stops: PosterStop[] = [];
+  for (const stop of poster.stops) {
+    if (!stop.routeIds.includes(routeId)) {
+      stops.push(stop);
+    } else if (stop.routeIds.length > 1) {
+      stops.push({ ...stop, routeIds: stop.routeIds.filter((id) => id !== routeId) });
+    }
+  }
+  return { ...poster, routes: poster.routes.filter((r) => r.id !== routeId), stops };
+}
+
+export function setRouteColor(poster: Poster, routeId: string, color: HexColor): Poster {
+  if (!poster.routes.some((r) => r.id === routeId)) return poster;
+  return {
+    ...poster,
+    routes: poster.routes.map((r) => (r.id === routeId ? { ...r, color } : r)),
+  };
+}
+
+/** Recolors every route from `colors`, in order, cycling. */
+export function applyRouteColors(poster: Poster, colors: readonly HexColor[]): Poster {
+  if (colors.length === 0 || poster.routes.length === 0) return poster;
+  return {
+    ...poster,
+    routes: poster.routes.map((r, i) => ({ ...r, color: colors[i % colors.length] ?? r.color })),
+  };
+}
+
+/** The poster's stops that `routeId` serves, in riding order along the route. */
+export function stopsOfRoute(poster: Poster, routeId: string): PosterStop[] {
+  const route = poster.routes.find((r) => r.id === routeId);
+  if (!route) return [];
+  const stops = poster.stops.filter((s) => s.routeIds.includes(routeId));
+  return orderAlong(route.geometry, stops, (s) => s.position);
+}
+
+// --- Stops -------------------------------------------------------------------------------------
+
+/**
+ * Whether a stop is drawn. The schema has no "hidden" flag, so a hidden stop is one whose dot
+ * shape is `none` (and whose label is off): it stays on the poster so it can come back.
+ */
+export function isStopShown(stop: PosterStop): boolean {
+  return stop.dot?.shape !== 'none';
+}
+
+export function isInterchange(stop: PosterStop): boolean {
+  return stop.routeIds.length > 1;
+}
+
+function withStop(poster: Poster, stopId: string, edit: (stop: PosterStop) => PosterStop): Poster {
+  const index = poster.stops.findIndex((s) => s.id === stopId);
+  const stop = poster.stops[index];
+  if (!stop) return poster;
+  const stops = [...poster.stops];
+  stops[index] = edit(stop);
+  return { ...poster, stops };
+}
+
+function shownStop(poster: Poster, stop: PosterStop, shown: boolean): PosterStop {
+  if (shown === isStopShown(stop)) return stop;
+  return shown
+    ? { ...stop, dot: null, label: { ...stop.label, visible: true } }
+    : {
+        ...stop,
+        dot: { shape: 'none', size: poster.style.dot.size, fill: null, stroke: null },
+        label: { ...stop.label, visible: false },
+      };
+}
+
+/** Shows or hides a stop (its dot and its label together). */
+export function setStopShown(poster: Poster, stopId: string, shown: boolean): Poster {
+  return withStop(poster, stopId, (stop) => shownStop(poster, stop, shown));
+}
+
+export function setLabel(poster: Poster, stopId: string, patch: Partial<StopLabel>): Poster {
+  return withStop(poster, stopId, (stop) => {
+    const label = { ...stop.label, ...patch };
+    return {
+      ...stop,
+      label: {
+        ...label,
+        text: label.text.slice(0, POSTER_LIMITS.label),
+        offset: [clamp(label.offset[0], -5000, 5000), clamp(label.offset[1], -5000, 5000)],
+      },
+    };
+  });
+}
+
+export function setLabelVisible(poster: Poster, stopId: string, visible: boolean): Poster {
+  return setLabel(poster, stopId, { visible });
+}
+
+export function setLabelText(poster: Poster, stopId: string, text: string): Poster {
+  return setLabel(poster, stopId, { text });
+}
+
+/** A stop's own dot style, or null to use the poster's default. */
+export function setStopDot(poster: Poster, stopId: string, dot: DotStyle | null): Poster {
+  return withStop(poster, stopId, (stop) => ({
+    ...stop,
+    dot: dot === null ? null : { ...dot, size: clamp(dot.size, 0, 100) },
+  }));
+}
+
+export function moveStop(poster: Poster, stopId: string, position: LonLat): Poster {
+  const lon = clamp(position[0], -180, 180);
+  const lat = clamp(position[1], -90, 90);
+  return withStop(poster, stopId, (stop) => ({ ...stop, position: [lon, lat] }));
+}
+
+export const STOP_PRESETS = ['all', 'interchanges', 'ends', 'none'] as const;
+export type StopPreset = (typeof STOP_PRESETS)[number];
+
+/** The first and last stop of each route (or of one route), in riding order. */
+function routeEnds(poster: Poster, routeId?: string): Set<string> {
+  const ends = new Set<string>();
+  for (const route of poster.routes) {
+    if (routeId !== undefined && route.id !== routeId) continue;
+    const ordered = stopsOfRoute(poster, route.id);
+    const first = ordered[0];
+    const last = ordered.at(-1);
+    if (first) ends.add(first.id);
+    if (last) ends.add(last.id);
+  }
+  return ends;
+}
+
+/**
+ * Shows a set of stops and hides the rest: all of them, interchanges only, the ends only, or
+ * none. With `routeId`, only that route's stops change; without it, every stop.
+ */
+export function applyStopPreset(poster: Poster, preset: StopPreset, routeId?: string): Poster {
+  const ends = preset === 'ends' ? routeEnds(poster, routeId) : new Set<string>();
+  let changed = false;
+  const stops = poster.stops.map((stop) => {
+    if (routeId !== undefined && !stop.routeIds.includes(routeId)) return stop;
+    const shown =
+      preset === 'all' ||
+      (preset === 'interchanges' && isInterchange(stop)) ||
+      (preset === 'ends' && ends.has(stop.id));
+    const next = shownStop(poster, stop, shown);
+    if (next !== stop) changed = true;
+    return next;
+  });
+  return changed ? { ...poster, stops } : poster;
+}
+
+// --- Style -------------------------------------------------------------------------------------
+
+export function setBasemap(poster: Poster, basemap: Basemap): Poster {
+  return { ...poster, basemap };
+}
+
+export function setLayoutId(poster: Poster, id: LayoutId): Poster {
+  return { ...poster, layout: { ...poster.layout, id } };
+}
+
+export function setPaper(poster: Poster, paper: PaperSize): Poster {
+  return { ...poster, layout: { ...poster.layout, paper } };
+}
+
+export function setOrientation(poster: Poster, orientation: Orientation): Poster {
+  return { ...poster, layout: { ...poster.layout, orientation } };
+}
+
+export function setPalette(poster: Poster, patch: Partial<Palette>): Poster {
+  return { ...poster, palette: { ...poster.palette, ...patch } };
+}
+
+/**
+ * A palette preset: the poster's colors, and the map color that suits them (the plain background,
+ * or the fallback a street map shows while it loads).
+ */
+export function applyPalette(poster: Poster, palette: Palette, mapColor: HexColor): Poster {
+  const basemap: Basemap =
+    poster.basemap.kind === 'plain'
+      ? { kind: 'plain', color: mapColor }
+      : { ...poster.basemap, fallbackColor: mapColor };
+  return { ...poster, palette: { ...palette }, basemap };
+}
+
+export function setFonts(poster: Poster, patch: Partial<PosterFonts>): Poster {
+  return { ...poster, fonts: { ...poster.fonts, ...patch } };
+}
+
+export function setStyle(poster: Poster, patch: Partial<PosterStyle>): Poster {
+  const style = { ...poster.style, ...patch };
+  return {
+    ...poster,
+    style: {
+      lineWidth: clamp(style.lineWidth, 0.5, 60),
+      lineGap: clamp(style.lineGap, 0, 60),
+      dot: { ...style.dot, size: clamp(style.dot.size, 0, 100) },
+      labelSize: clamp(style.labelSize, 4, 200),
+    },
+  };
+}
+
+/**
+ * Sets the map view. A view equal to the current one (a map reporting where it already is, as
+ * maps do when they mount) changes nothing, so it makes no undo step and no unsaved change.
+ */
+export function setView(poster: Poster, view: PosterView): Poster {
+  const next: PosterView = {
+    center: [clamp(view.center[0], -180, 180), clamp(view.center[1], -90, 90)],
+    zoom: clamp(view.zoom, 0, 22),
+    bearing: clamp(view.bearing, -180, 180),
+  };
+  const now = poster.view;
+  if (
+    close(now.center[0], next.center[0]) &&
+    close(now.center[1], next.center[1]) &&
+    close(now.zoom, next.zoom) &&
+    close(now.bearing, next.bearing)
+  ) {
+    return poster;
+  }
+  return { ...poster, view: next };
+}
+
+/**
+ * The map's share of the poster for each layout, roughly. src/poster/layouts.ts (agent B) is the
+ * exact source; this only has to be close enough to frame the routes when they are added.
+ */
+const MAP_SHARE: Record<LayoutId, { width: number; height: number }> = {
+  classic: { width: 0.92, height: 0.72 },
+  'full-bleed': { width: 1, height: 1 },
+  framed: { width: 0.8, height: 0.7 },
+};
+
+/** Centers and zooms the map on the poster's routes. */
+export function fitToRoutes(poster: Poster): Poster {
+  const size = posterUnits(poster.layout.paper, poster.layout.orientation);
+  const share = MAP_SHARE[poster.layout.id];
+  const view = fitView(
+    poster.routes.map((r) => r.geometry),
+    { width: size.width * share.width, height: size.height * share.height },
+  );
+  return view ? setView(poster, view) : poster;
+}
+
+// --- Stickers ----------------------------------------------------------------------------------
+
+export function addSticker(poster: Poster, sticker: Sticker): Poster {
+  if (poster.stickers.length >= POSTER_LIMITS.stickers) return poster;
+  if (poster.stickers.some((s) => s.id === sticker.id)) return poster;
+  return { ...poster, stickers: [...poster.stickers, clampSticker(sticker)] };
+}
+
+function clampSticker(sticker: Sticker): Sticker {
+  const rotation = clamp(sticker.rotation, -360, 360);
+  return {
+    ...sticker,
+    x: clamp(sticker.x, 0, 1),
+    y: clamp(sticker.y, 0, 1),
+    size: clamp(sticker.size, 0.01, 2),
+    rotation: Math.round(rotation * 10) / 10,
+  };
+}
+
+export function updateSticker(
+  poster: Poster,
+  stickerId: string,
+  patch: Partial<Omit<Sticker, 'id'>>,
+): Poster {
+  const index = poster.stickers.findIndex((s) => s.id === stickerId);
+  const sticker = poster.stickers[index];
+  if (!sticker) return poster;
+  const stickers = [...poster.stickers];
+  stickers[index] = clampSticker({ ...sticker, ...patch });
+  return { ...poster, stickers };
+}
+
+export function removeSticker(poster: Poster, stickerId: string): Poster {
+  if (!poster.stickers.some((s) => s.id === stickerId)) return poster;
+  return { ...poster, stickers: poster.stickers.filter((s) => s.id !== stickerId) };
+}
+
+export const Z_MOVES = ['front', 'forward', 'backward', 'back'] as const;
+export type ZMove = (typeof Z_MOVES)[number];
+
+/** Moves a sticker up or down the stack (later stickers draw on top). */
+export function reorderSticker(poster: Poster, stickerId: string, move: ZMove): Poster {
+  const from = poster.stickers.findIndex((s) => s.id === stickerId);
+  const sticker = poster.stickers[from];
+  if (!sticker) return poster;
+  const last = poster.stickers.length - 1;
+  const to =
+    move === 'front'
+      ? last
+      : move === 'back'
+        ? 0
+        : move === 'forward'
+          ? Math.min(last, from + 1)
+          : Math.max(0, from - 1);
+  if (to === from) return poster;
+  const stickers = poster.stickers.filter((s) => s.id !== stickerId);
+  stickers.splice(to, 0, sticker);
+  return { ...poster, stickers };
+}
+
+// --- Selection ---------------------------------------------------------------------------------
+
+/** The selection if it still points at something on the poster, else null. */
+export function validSelection(
+  poster: Poster,
+  selection: PosterSelection | null,
+): PosterSelection | null {
+  if (!selection) return null;
+  switch (selection.kind) {
+    case 'route':
+      return poster.routes.some((r) => r.id === selection.id) ? selection : null;
+    case 'stop':
+    case 'label':
+      return poster.stops.some((s) => s.id === selection.id) ? selection : null;
+    case 'sticker':
+      return poster.stickers.some((s) => s.id === selection.id) ? selection : null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Moves the selected item by (dx, dy) poster units: a sticker across the poster, a label from its
+ * stop, a stop on the map. Routes don't move.
+ */
+export function nudgeSelection(
+  poster: Poster,
+  selection: PosterSelection | null,
+  dx: number,
+  dy: number,
+): Poster {
+  if (!selection) return poster;
+  switch (selection.kind) {
+    case 'sticker': {
+      const sticker = poster.stickers.find((s) => s.id === selection.id);
+      if (!sticker) return poster;
+      const size = posterUnits(poster.layout.paper, poster.layout.orientation);
+      return updateSticker(poster, sticker.id, {
+        x: sticker.x + dx / size.width,
+        y: sticker.y + dy / size.height,
+      });
+    }
+    case 'label': {
+      const stop = poster.stops.find((s) => s.id === selection.id);
+      if (!stop) return poster;
+      return setLabel(poster, stop.id, {
+        offset: [stop.label.offset[0] + dx, stop.label.offset[1] + dy],
+      });
+    }
+    case 'stop': {
+      const stop = poster.stops.find((s) => s.id === selection.id);
+      if (!stop) return poster;
+      return moveStop(poster, stop.id, nudgeLonLat(stop.position, dx, dy, poster.view));
+    }
+    default:
+      return poster;
+  }
+}
+
+/**
+ * Removes or hides the selected item (the Delete key): a sticker or a route is removed, a stop
+ * is hidden, a label is turned off. Undo brings any of them back.
+ */
+export function deleteSelection(poster: Poster, selection: PosterSelection | null): Poster {
+  if (!selection) return poster;
+  switch (selection.kind) {
+    case 'sticker':
+      return removeSticker(poster, selection.id);
+    case 'route':
+      return removeRoute(poster, selection.id);
+    case 'stop':
+      return setStopShown(poster, selection.id, false);
+    case 'label':
+      return setLabelVisible(poster, selection.id, false);
+    default:
+      return poster;
+  }
+}
