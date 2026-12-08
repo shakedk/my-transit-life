@@ -109,6 +109,17 @@ const PNG = Buffer.from(
 const step = (page: Page, n: number) =>
   page.getByRole('button', { name: new RegExp(`^Step ${n}:`) });
 
+/**
+ * New posters start on the OpenFreeMap street map, whose tiles the fixture blocks (no network in
+ * tests): switch to the plain background, then come back to step 1.
+ */
+async function newPlainPoster(page: Page) {
+  await page.goto('/editor?new=1');
+  await step(page, 4).click();
+  await page.getByRole('radio', { name: 'Plain' }).check();
+  await step(page, 1).click();
+}
+
 async function waitSaved(page: Page) {
   await expect(page.getByTestId('save-status')).toHaveAttribute('data-status', 'saved');
 }
@@ -143,7 +154,7 @@ async function styleAndCheck(page: Page, routeCount: number) {
 }
 
 test('main flow on a sample network persists across a reload', async ({ page }) => {
-  await page.goto('/editor?new=1');
+  await newPlainPoster(page);
   const samples = page.getByTestId('sample-networks');
   await expect(samples).toHaveAttribute('data-state', /success|error/);
   const options = samples.getByRole('button');
@@ -204,7 +215,7 @@ test('editing an imported poster persists across a reload', async ({ page }) => 
 });
 
 test('undo, redo, delete and arrow keys work from the keyboard', async ({ page }) => {
-  await page.goto('/editor?new=1');
+  await newPlainPoster(page);
   await step(page, 5).click();
   await page.getByRole('button', { name: 'Add Star sticker' }).click();
   const across = page.getByRole('slider', { name: 'Across' });
@@ -249,7 +260,7 @@ test('a bad poster file is refused with a friendly message', async ({ page }) =>
 });
 
 test('sticker uploads accept real images and refuse fakes', async ({ page }) => {
-  await page.goto('/editor?new=1');
+  await newPlainPoster(page);
   await step(page, 5).click();
   const input = page.getByTestId('sticker-upload-input');
   // An SVG wearing a .png name and type: refused by its bytes.
