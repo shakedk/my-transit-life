@@ -8,7 +8,7 @@ import { z } from 'zod';
 import type { MultiLineString } from '@/domain/geo';
 import type { NetworkSummary, RouteSummary, StopSummary } from '@/domain/network';
 import { sanitizeLines, sortAlongLine, toLonLat, toMultiLineString } from '../geo';
-import { cleanText, routeMode, toHexColor } from '../transitland/normalize';
+import { cleanText, compareRoutes, routeMode, toHexColor } from '../transitland/normalize';
 
 /** The extract format (made by the samples research's build.py from Transitland records). */
 const extractSchema = z.object({
@@ -123,7 +123,8 @@ export function convertExtract(extract: SampleExtract, networkId: string): Sampl
     networkId,
     title: extract.title,
     source: { ...extract.source, license: extract.license },
-    routes,
+    // Display order (mode, then name), as the live proxy sends routes.
+    routes: routes.toSorted((a, b) => compareRoutes(a.route, b.route)),
   };
 }
 

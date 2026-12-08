@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { multiLineStringSchema } from '@/domain/geo';
 import { networkSummarySchema, routeSummarySchema, stopSummarySchema } from '@/domain/network';
 import { lineLengthMeters, lineProjector } from '../geo';
+import { compareRoutes } from '../transitland/normalize';
 import { convertExtract, parseExtract, sampleIndex, samplePlans } from './convert';
 
 const dir = new URL('../../../public/samples/', import.meta.url);
@@ -57,6 +58,13 @@ describe('public/samples', () => {
       for (const sample of samples) {
         expect(network.attribution).toContain(sample.source.license.attribution_text);
       }
+    });
+
+    it('lists routes in display order across its files (mode, then name)', () => {
+      const summaries = routes.map((r) => r.route);
+      expect(summaries.map((r) => r.id)).toEqual(
+        summaries.toSorted(compareRoutes).map((r) => r.id),
+      );
     });
 
     it('has unique route ids, all in this network', () => {

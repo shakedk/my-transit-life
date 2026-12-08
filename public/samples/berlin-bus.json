@@ -1166,6 +1166,585 @@
     },
     {
       "route": {
+        "id": "r-u33d9-300",
+        "onestopId": "r-u33d9-300",
+        "networkId": "o-u33d-berlinerverkehrsbetriebe~sample",
+        "shortName": "300",
+        "longName": "",
+        "mode": "bus",
+        "color": null,
+        "textColor": null
+      },
+      "geometry": {
+        "type": "MultiLineString",
+        "coordinates": [
+          [
+            [13.37012, 52.50856],
+            [13.37106, 52.50897],
+            [13.37635, 52.50939],
+            [13.37796, 52.5096],
+            [13.38422, 52.51001],
+            [13.38149, 52.51514],
+            [13.38606, 52.51545],
+            [13.38582, 52.51667],
+            [13.39932, 52.51763],
+            [13.40288, 52.51896],
+            [13.40481, 52.51992],
+            [13.40576, 52.51939],
+            [13.40657, 52.51882],
+            [13.40661, 52.51869],
+            [13.40826, 52.51751],
+            [13.40831, 52.51737],
+            [13.40877, 52.51692],
+            [13.40873, 52.51675],
+            [13.40567, 52.51412],
+            [13.40583, 52.51399],
+            [13.40868, 52.51634],
+            [13.40901, 52.51651],
+            [13.41053, 52.51788],
+            [13.41086, 52.51857],
+            [13.41219, 52.5192],
+            [13.41253, 52.51925],
+            [13.41404, 52.51988],
+            [13.41489, 52.52034],
+            [13.41526, 52.52069],
+            [13.41669, 52.51949],
+            [13.41729, 52.51881],
+            [13.41774, 52.51815],
+            [13.41812, 52.51702],
+            [13.41807, 52.5158],
+            [13.418, 52.51547],
+            [13.41886, 52.51523],
+            [13.42391, 52.51349],
+            [13.42463, 52.5131],
+            [13.4264, 52.51195],
+            [13.42866, 52.51081],
+            [13.43011, 52.51019],
+            [13.43051, 52.51109],
+            [13.43072, 52.51106],
+            [13.43544, 52.50905],
+            [13.43463, 52.50846],
+            [13.4354, 52.50801],
+            [13.43792, 52.50607],
+            [13.43925, 52.50532],
+            [13.44174, 52.50434],
+            [13.44407, 52.50353],
+            [13.44561, 52.50517],
+            [13.44597, 52.50541],
+            [13.44652, 52.50552],
+            [13.44975, 52.50552]
+          ],
+          [
+            [13.37012, 52.50856],
+            [13.37106, 52.50897],
+            [13.37681, 52.50945],
+            [13.3767, 52.5101],
+            [13.37719, 52.51236],
+            [13.37721, 52.51303],
+            [13.38391, 52.51434],
+            [13.38493, 52.51447],
+            [13.38918, 52.51476],
+            [13.38914, 52.51541],
+            [13.38904, 52.51565],
+            [13.38883, 52.51685],
+            [13.39297, 52.51715],
+            [13.39337, 52.51724],
+            [13.39932, 52.51763],
+            [13.40288, 52.51896],
+            [13.40481, 52.51992],
+            [13.40576, 52.51939],
+            [13.40657, 52.51882],
+            [13.40661, 52.51869],
+            [13.40826, 52.51751],
+            [13.40831, 52.51737],
+            [13.40877, 52.51692],
+            [13.40873, 52.51675],
+            [13.40567, 52.51412],
+            [13.40583, 52.51399],
+            [13.40868, 52.51634],
+            [13.40901, 52.51651],
+            [13.41053, 52.51788],
+            [13.41086, 52.51857],
+            [13.41219, 52.5192],
+            [13.41253, 52.51925],
+            [13.41404, 52.51988],
+            [13.41489, 52.52034],
+            [13.41526, 52.52069],
+            [13.41669, 52.51949],
+            [13.41729, 52.51881],
+            [13.41774, 52.51815],
+            [13.41812, 52.51702],
+            [13.41807, 52.5158],
+            [13.418, 52.51547],
+            [13.41886, 52.51523],
+            [13.42391, 52.51349],
+            [13.42463, 52.5131],
+            [13.4264, 52.51195],
+            [13.42866, 52.51081],
+            [13.43011, 52.51019],
+            [13.43051, 52.51109],
+            [13.43072, 52.51106],
+            [13.43544, 52.50905],
+            [13.43463, 52.50846],
+            [13.4354, 52.50801],
+            [13.43792, 52.50607],
+            [13.43925, 52.50532],
+            [13.44174, 52.50434],
+            [13.44407, 52.50353],
+            [13.44561, 52.50517],
+            [13.44597, 52.50541],
+            [13.44652, 52.50552],
+            [13.44975, 52.50552]
+          ],
+          [
+            [13.44956, 52.50553],
+            [13.44652, 52.50552],
+            [13.44597, 52.50541],
+            [13.44561, 52.50517],
+            [13.44415, 52.50362],
+            [13.44192, 52.50438],
+            [13.43932, 52.50541],
+            [13.43843, 52.5059],
+            [13.43698, 52.50693],
+            [13.43494, 52.50852],
+            [13.43554, 52.50901],
+            [13.43072, 52.51106],
+            [13.43051, 52.51109],
+            [13.43025, 52.51048],
+            [13.42823, 52.51127],
+            [13.42645, 52.51209],
+            [13.42513, 52.51299],
+            [13.42415, 52.51355],
+            [13.41822, 52.51558],
+            [13.41827, 52.5171],
+            [13.41814, 52.51765],
+            [13.41786, 52.51827],
+            [13.41691, 52.51946],
+            [13.41513, 52.52097],
+            [13.41467, 52.52057],
+            [13.41408, 52.52023],
+            [13.40843, 52.51752],
+            [13.40708, 52.51853],
+            [13.40576, 52.51939],
+            [13.40482, 52.52016],
+            [13.40265, 52.51894],
+            [13.39927, 52.51775],
+            [13.39341, 52.51736],
+            [13.39285, 52.5174],
+            [13.38576, 52.51696],
+            [13.38606, 52.51545],
+            [13.38149, 52.51514],
+            [13.38422, 52.51001],
+            [13.37796, 52.5096],
+            [13.37639, 52.50959],
+            [13.37132, 52.5092],
+            [13.37077, 52.50911],
+            [13.37005, 52.50877]
+          ],
+          [
+            [13.44956, 52.50553],
+            [13.44652, 52.50552],
+            [13.44597, 52.50541],
+            [13.44561, 52.50517],
+            [13.44415, 52.50362],
+            [13.44192, 52.50438],
+            [13.43932, 52.50541],
+            [13.43843, 52.5059],
+            [13.43698, 52.50693],
+            [13.43494, 52.50852],
+            [13.43554, 52.50901],
+            [13.43072, 52.51106],
+            [13.43051, 52.51109],
+            [13.43025, 52.51048],
+            [13.42823, 52.51127],
+            [13.42645, 52.51209],
+            [13.42513, 52.51299],
+            [13.42415, 52.51355],
+            [13.41822, 52.51558],
+            [13.41827, 52.5171],
+            [13.41814, 52.51765],
+            [13.41786, 52.51827],
+            [13.41691, 52.51946],
+            [13.41513, 52.52097],
+            [13.41467, 52.52057],
+            [13.41408, 52.52023],
+            [13.40843, 52.51752],
+            [13.40708, 52.51853],
+            [13.40576, 52.51939],
+            [13.40482, 52.52016],
+            [13.40265, 52.51894],
+            [13.39927, 52.51775],
+            [13.39341, 52.51736],
+            [13.39285, 52.5174],
+            [13.38576, 52.51696],
+            [13.38621, 52.51457],
+            [13.38363, 52.51429],
+            [13.37802, 52.51315],
+            [13.37706, 52.51304],
+            [13.37701, 52.51222],
+            [13.37656, 52.5101],
+            [13.37657, 52.50959],
+            [13.3711, 52.50918],
+            [13.3707, 52.50909],
+            [13.37005, 52.50877]
+          ]
+        ]
+      },
+      "stops": [
+        {
+          "id": "s-u33d8nztse-philharmoniesüdberlin",
+          "onestopId": "s-u33d8nztse-philharmoniesüdberlin",
+          "name": "Philharmonie Süd (Berlin)",
+          "station": "Philharmonie Süd (Berlin)",
+          "position": [13.36987, 52.50874]
+        },
+        {
+          "id": "s-u33d8nztzm-philharmoniesüdberlin",
+          "onestopId": "s-u33d8nztzm-philharmoniesüdberlin",
+          "name": "Philharmonie Süd (Berlin)",
+          "station": "Philharmonie Süd (Berlin)",
+          "position": [13.36999, 52.5088]
+        },
+        {
+          "id": "s-u33d8r49sw-varian~fry~str~potsdamerplatzberlin",
+          "onestopId": "s-u33d8r49sw-varian~fry~str~potsdamerplatzberlin",
+          "name": "Varian-Fry-Str./Potsdamer Platz (Berlin)",
+          "station": "Varian-Fry-Str./Potsdamer Platz (Berlin)",
+          "position": [13.37399, 52.50945]
+        },
+        {
+          "id": "s-u33d8r50qn-varian~fry~str~potsdamerplatzberlin",
+          "onestopId": "s-u33d8r50qn-varian~fry~str~potsdamerplatzberlin",
+          "name": "Varian-Fry-Str./Potsdamer Platz (Berlin)",
+          "station": "Varian-Fry-Str./Potsdamer Platz (Berlin)",
+          "position": [13.37474, 52.50923]
+        },
+        {
+          "id": "s-u33d8rhqpg-spotsdamerplatzbhf~voßstrberlin",
+          "onestopId": "s-u33d8rhqpg-spotsdamerplatzbhf~voßstrberlin",
+          "name": "S Potsdamer Platz Bhf/Voßstr. (Berlin)",
+          "station": "S Potsdamer Platz Bhf/Voßstr. (Berlin)",
+          "position": [13.37654, 52.51021]
+        },
+        {
+          "id": "s-u33d8rhtvh-spotsdamerplatzbhf~voßstrberlin",
+          "onestopId": "s-u33d8rhtvh-spotsdamerplatzbhf~voßstrberlin",
+          "name": "S Potsdamer Platz Bhf/Voßstr. (Berlin)",
+          "station": "S Potsdamer Platz Bhf/Voßstr. (Berlin)",
+          "position": [13.37676, 52.51017]
+        },
+        {
+          "id": "s-u33d8rjehv-supotsdamerplatzbhfberlin",
+          "onestopId": "s-u33d8rjehv-supotsdamerplatzbhfberlin",
+          "name": "S+U Potsdamer Platz Bhf (Berlin)",
+          "station": "S+U Potsdamer Platz Bhf (Berlin)",
+          "position": [13.37812, 52.5097]
+        },
+        {
+          "id": "s-u33d8rjfqg-supotsdamerplatzbhfberlin",
+          "onestopId": "s-u33d8rjfqg-supotsdamerplatzbhfberlin",
+          "name": "S+U Potsdamer Platz Bhf (Berlin)",
+          "station": "S+U Potsdamer Platz Bhf (Berlin)",
+          "position": [13.37855, 52.50956]
+        },
+        {
+          "id": "s-u33d8x0u3t-leipzigerstr~wilhelmstrberlin",
+          "onestopId": "s-u33d8x0u3t-leipzigerstr~wilhelmstrberlin",
+          "name": "Leipziger Str./Wilhelmstr. (Berlin)",
+          "station": "Leipziger Str./Wilhelmstr. (Berlin)",
+          "position": [13.38245, 52.50992]
+        },
+        {
+          "id": "s-u33d8x1h5x-leipzigerstr~wilhelmstrberlin",
+          "onestopId": "s-u33d8x1h5x-leipzigerstr~wilhelmstrberlin",
+          "name": "Leipziger Str./Wilhelmstr. (Berlin)",
+          "station": "Leipziger Str./Wilhelmstr. (Berlin)",
+          "position": [13.38288, 52.50988]
+        },
+        {
+          "id": "s-u33d8x3ecy-uanton~wilhelm~amo~strberlin",
+          "onestopId": "s-u33d8x3ecy-uanton~wilhelm~amo~strberlin",
+          "name": "U Anton-Wilhelm-Amo-Str. (Berlin)",
+          "station": "U Anton-Wilhelm-Amo-Str. (Berlin)",
+          "position": [13.38349, 52.51121]
+        },
+        {
+          "id": "s-u33d8x3rw4-uanton~wilhelm~amo~strberlin",
+          "onestopId": "s-u33d8x3rw4-uanton~wilhelm~amo~strberlin",
+          "name": "U Anton-Wilhelm-Amo-Str. (Berlin)",
+          "station": "U Anton-Wilhelm-Amo-Str. (Berlin)",
+          "position": [13.38332, 52.51183]
+        },
+        {
+          "id": "s-u33d8rtx1g-berlinhannah~arendt~str",
+          "onestopId": "s-u33d8rtx1g-berlinhannah~arendt~str",
+          "name": "Berlin, Hannah-Arendt-Str.",
+          "station": "Berlin, Hannah-Arendt-Str.",
+          "position": [13.378, 52.51312]
+        },
+        {
+          "id": "s-u33d8xct9f-behrenstr~wilhelmstrberlin",
+          "onestopId": "s-u33d8xct9f-behrenstr~wilhelmstrberlin",
+          "name": "Behrenstr./Wilhelmstr. (Berlin)",
+          "station": "Behrenstr./Wilhelmstr. (Berlin)",
+          "position": [13.38349, 52.51423]
+        },
+        {
+          "id": "s-u33d8ry95b-berlinhannah~arendt~str",
+          "onestopId": "s-u33d8ry95b-berlinhannah~arendt~str",
+          "name": "Berlin, Hannah-Arendt-Str.",
+          "station": "Berlin, Hannah-Arendt-Str.",
+          "position": [13.37945, 52.51345]
+        },
+        {
+          "id": "s-u33db800yj-behrenstr~wilhelmstrberlin",
+          "onestopId": "s-u33db800yj-behrenstr~wilhelmstrberlin",
+          "name": "Behrenstr./Wilhelmstr. (Berlin)",
+          "station": "Behrenstr./Wilhelmstr. (Berlin)",
+          "position": [13.38161, 52.51481]
+        },
+        {
+          "id": "s-u33db80en4-behrenstr~wilhelmstrberlin",
+          "onestopId": "s-u33db80en4-behrenstr~wilhelmstrberlin",
+          "name": "Behrenstr./Wilhelmstr. (Berlin)",
+          "station": "Behrenstr./Wilhelmstr. (Berlin)",
+          "position": [13.3823, 52.51517]
+        },
+        {
+          "id": "s-u33db8ky83-uunterdenlindenberlin",
+          "onestopId": "s-u33db8ky83-uunterdenlindenberlin",
+          "name": "U Unter den Linden (Berlin)",
+          "station": "U Unter den Linden (Berlin)",
+          "position": [13.38789, 52.51715]
+        },
+        {
+          "id": "s-u33db8mecw-uunterdenlindenberlin",
+          "onestopId": "s-u33db8mecw-uunterdenlindenberlin",
+          "name": "U Unter den Linden (Berlin)",
+          "station": "U Unter den Linden (Berlin)",
+          "position": [13.38897, 52.5167]
+        },
+        {
+          "id": "s-u33db8qhz9-uunterdenlindenberlin",
+          "onestopId": "s-u33db8qhz9-uunterdenlindenberlin",
+          "name": "U Unter den Linden (Berlin)",
+          "station": "U Unter den Linden (Berlin)",
+          "position": [13.38992, 52.51685]
+        },
+        {
+          "id": "s-u33dbb3nfw-staatsoperberlin",
+          "onestopId": "s-u33dbb3nfw-staatsoperberlin",
+          "name": "Staatsoper (Berlin)",
+          "station": "Staatsoper (Berlin)",
+          "position": [13.39382, 52.51721]
+        },
+        {
+          "id": "s-u33dbb92mg-staatsoperberlin",
+          "onestopId": "s-u33dbb92mg-staatsoperberlin",
+          "name": "Staatsoper (Berlin)",
+          "station": "Staatsoper (Berlin)",
+          "position": [13.3943, 52.51746]
+        },
+        {
+          "id": "s-u33dbbtesp-umuseumsinselberlin",
+          "onestopId": "s-u33dbbtesp-umuseumsinselberlin",
+          "name": "U Museumsinsel (Berlin)",
+          "station": "U Museumsinsel (Berlin)",
+          "position": [13.40007, 52.51804]
+        },
+        {
+          "id": "s-u33dbbwvb2-umuseumsinselberlin",
+          "onestopId": "s-u33dbbwvb2-umuseumsinselberlin",
+          "name": "U Museumsinsel (Berlin)",
+          "station": "U Museumsinsel (Berlin)",
+          "position": [13.40162, 52.51839]
+        },
+        {
+          "id": "s-u33dc11c1h-spandauerstr~marienkircheberlin",
+          "onestopId": "s-u33dc11c1h-spandauerstr~marienkircheberlin",
+          "name": "Spandauer Str./Marienkirche (Berlin)",
+          "station": "Spandauer Str./Marienkirche (Berlin)",
+          "position": [13.40577, 52.52034]
+        },
+        {
+          "id": "s-u33dc0f0tk-urotesrathausberlin",
+          "onestopId": "s-u33dc0f0tk-urotesrathausberlin",
+          "name": "U Rotes Rathaus (Berlin)",
+          "station": "U Rotes Rathaus (Berlin)",
+          "position": [13.4063, 52.51888]
+        },
+        {
+          "id": "s-u33dc0f2vh-urotesrathausberlin",
+          "onestopId": "s-u33dc0f2vh-urotesrathausberlin",
+          "name": "U Rotes Rathaus (Berlin)",
+          "station": "U Rotes Rathaus (Berlin)",
+          "position": [13.40663, 52.51892]
+        },
+        {
+          "id": "s-u33dc0kz0j-jüdenstrberlin",
+          "onestopId": "s-u33dc0kz0j-jüdenstrberlin",
+          "name": "Jüdenstr. (Berlin)",
+          "station": "Jüdenstr. (Berlin)",
+          "position": [13.40985, 52.51725]
+        },
+        {
+          "id": "s-u33dc0tjkg-jüdenstrberlin",
+          "onestopId": "s-u33dc0tjkg-jüdenstrberlin",
+          "name": "Jüdenstr. (Berlin)",
+          "station": "Jüdenstr. (Berlin)",
+          "position": [13.41039, 52.51831]
+        },
+        {
+          "id": "s-u33dc0zt0y-littenstrberlin",
+          "onestopId": "s-u33dc0zt0y-littenstrberlin",
+          "name": "Littenstr. (Berlin)",
+          "station": "Littenstr. (Berlin)",
+          "position": [13.41365, 52.51966]
+        },
+        {
+          "id": "s-u33dc1p8mg-sualexanderplatzbhf~grunerstrberlin",
+          "onestopId": "s-u33dc1p8mg-sualexanderplatzbhf~grunerstrberlin",
+          "name": "S+U Alexanderplatz Bhf/Grunerstr. (Berlin)",
+          "station": "S+U Alexanderplatz Bhf/Grunerstr. (Berlin)",
+          "position": [13.41387, 52.5202]
+        },
+        {
+          "id": "s-u33dc2cq9p-sualexanderplatzbhf~grunerstrberlin",
+          "onestopId": "s-u33dc2cq9p-sualexanderplatzbhf~grunerstrberlin",
+          "name": "S+U Alexanderplatz Bhf/Grunerstr. (Berlin)",
+          "station": "S+U Alexanderplatz Bhf/Grunerstr. (Berlin)",
+          "position": [13.41607, 52.51993]
+        },
+        {
+          "id": "s-u33dc2df1x-alexanderstrberlin",
+          "onestopId": "s-u33dc2df1x-alexanderstrberlin",
+          "name": "Alexanderstr. (Berlin)",
+          "station": "Alexanderstr. (Berlin)",
+          "position": [13.41815, 52.51778]
+        },
+        {
+          "id": "s-u33dc26sxw-alexanderstrberlin",
+          "onestopId": "s-u33dc26sxw-alexanderstrberlin",
+          "name": "Alexanderstr. (Berlin)",
+          "station": "Alexanderstr. (Berlin)",
+          "position": [13.41807, 52.51683]
+        },
+        {
+          "id": "s-u33dc24zvc-sujannowitzbrückeberlin",
+          "onestopId": "s-u33dc24zvc-sujannowitzbrückeberlin",
+          "name": "S+U Jannowitzbrücke (Berlin)",
+          "station": "S+U Jannowitzbrücke (Berlin)",
+          "position": [13.41833, 52.51599]
+        },
+        {
+          "id": "s-u33dc254zf-sujannowitzbrückeberlin",
+          "onestopId": "s-u33dc254zf-sujannowitzbrückeberlin",
+          "name": "S+U Jannowitzbrücke (Berlin)",
+          "station": "S+U Jannowitzbrücke (Berlin)",
+          "position": [13.41876, 52.51514]
+        },
+        {
+          "id": "s-u33d9ryhcd-holzmarktstrberlin",
+          "onestopId": "s-u33d9ryhcd-holzmarktstrberlin",
+          "name": "Holzmarktstr. (Berlin)",
+          "station": "Holzmarktstr. (Berlin)",
+          "position": [13.42262, 52.5141]
+        },
+        {
+          "id": "s-u33d9ryc3w-holzmarktstrberlin",
+          "onestopId": "s-u33d9ryc3w-holzmarktstrberlin",
+          "name": "Holzmarktstr. (Berlin)",
+          "station": "Holzmarktstr. (Berlin)",
+          "position": [13.42365, 52.51353]
+        },
+        {
+          "id": "s-u33d9xk558-stralauerplatzberlin",
+          "onestopId": "s-u33d9xk558-stralauerplatzberlin",
+          "name": "Stralauer Platz (Berlin)",
+          "station": "Stralauer Platz (Berlin)",
+          "position": [13.43094, 52.51105]
+        },
+        {
+          "id": "s-u33d9xk4j4-stralauerplatzberlin",
+          "onestopId": "s-u33d9xk4j4-stralauerplatzberlin",
+          "name": "Stralauer Platz (Berlin)",
+          "station": "Stralauer Platz (Berlin)",
+          "position": [13.431, 52.51089]
+        },
+        {
+          "id": "s-u33d9xn5nj-sostbahnhofberlin",
+          "onestopId": "s-u33d9xn5nj-sostbahnhofberlin",
+          "name": "S Ostbahnhof (Berlin)",
+          "station": "S Ostbahnhof (Berlin)",
+          "position": [13.4338, 52.5097]
+        },
+        {
+          "id": "s-u33d9xnd7j-sostbahnhofberlin",
+          "onestopId": "s-u33d9xnd7j-sostbahnhofberlin",
+          "name": "S Ostbahnhof (Berlin)",
+          "station": "S Ostbahnhof (Berlin)",
+          "position": [13.43435, 52.50957]
+        },
+        {
+          "id": "s-u33d9y899h-rummelsburgerplatzberlin",
+          "onestopId": "s-u33d9y899h-rummelsburgerplatzberlin",
+          "name": "Rummelsburger Platz (Berlin)",
+          "station": "Rummelsburger Platz (Berlin)",
+          "position": [13.43701, 52.50669]
+        },
+        {
+          "id": "s-u33d9y8dq9-rummelsburgerplatzberlin",
+          "onestopId": "s-u33d9y8dq9-rummelsburgerplatzberlin",
+          "name": "Rummelsburger Platz (Berlin)",
+          "station": "Rummelsburger Platz (Berlin)",
+          "position": [13.43725, 52.5068]
+        },
+        {
+          "id": "s-u33d9y3nh8-berlineastsidegallery",
+          "onestopId": "s-u33d9y3nh8-berlineastsidegallery",
+          "name": "Berlin, East Side Gallery",
+          "station": "Berlin, East Side Gallery",
+          "position": [13.43785, 52.50607]
+        },
+        {
+          "id": "s-u33d9y64u2-berlineastsidegallery",
+          "onestopId": "s-u33d9y64u2-berlineastsidegallery",
+          "name": "Berlin, East Side Gallery",
+          "station": "Berlin, East Side Gallery",
+          "position": [13.43922, 52.50551]
+        },
+        {
+          "id": "s-u33d9yn48d-tamara~danz~strberlin",
+          "onestopId": "s-u33d9yn48d-tamara~danz~strberlin",
+          "name": "Tamara-Danz-Str. (Berlin)",
+          "station": "Tamara-Danz-Str. (Berlin)",
+          "position": [13.44455, 52.50411]
+        },
+        {
+          "id": "s-u33d9yn5hb-tamara~danz~strberlin",
+          "onestopId": "s-u33d9yn5hb-tamara~danz~strberlin",
+          "name": "Tamara-Danz-Str. (Berlin)",
+          "station": "Tamara-Danz-Str. (Berlin)",
+          "position": [13.44473, 52.50418]
+        },
+        {
+          "id": "s-u33ddn3ej2-suwarschauerstrberlin",
+          "onestopId": "s-u33ddn3ej2-suwarschauerstrberlin",
+          "name": "S+U Warschauer Str. (Berlin)",
+          "station": "S+U Warschauer Str. (Berlin)",
+          "position": [13.44956, 52.50555]
+        },
+        {
+          "id": "s-u33ddn3g1b-suwarschauerstrberlin",
+          "onestopId": "s-u33ddn3g1b-suwarschauerstrberlin",
+          "name": "S+U Warschauer Str. (Berlin)",
+          "station": "S+U Warschauer Str. (Berlin)",
+          "position": [13.44975, 52.50555]
+        }
+      ]
+    },
+    {
+      "route": {
         "id": "r-u336-m19",
         "onestopId": "r-u336-m19",
         "networkId": "o-u33d-berlinerverkehrsbetriebe~sample",
@@ -4846,585 +5425,6 @@
           "name": "S Lichterfelde Süd (Berlin)",
           "station": "S Lichterfelde Süd (Berlin)",
           "position": [13.30847, 52.41093]
-        }
-      ]
-    },
-    {
-      "route": {
-        "id": "r-u33d9-300",
-        "onestopId": "r-u33d9-300",
-        "networkId": "o-u33d-berlinerverkehrsbetriebe~sample",
-        "shortName": "300",
-        "longName": "",
-        "mode": "bus",
-        "color": null,
-        "textColor": null
-      },
-      "geometry": {
-        "type": "MultiLineString",
-        "coordinates": [
-          [
-            [13.37012, 52.50856],
-            [13.37106, 52.50897],
-            [13.37635, 52.50939],
-            [13.37796, 52.5096],
-            [13.38422, 52.51001],
-            [13.38149, 52.51514],
-            [13.38606, 52.51545],
-            [13.38582, 52.51667],
-            [13.39932, 52.51763],
-            [13.40288, 52.51896],
-            [13.40481, 52.51992],
-            [13.40576, 52.51939],
-            [13.40657, 52.51882],
-            [13.40661, 52.51869],
-            [13.40826, 52.51751],
-            [13.40831, 52.51737],
-            [13.40877, 52.51692],
-            [13.40873, 52.51675],
-            [13.40567, 52.51412],
-            [13.40583, 52.51399],
-            [13.40868, 52.51634],
-            [13.40901, 52.51651],
-            [13.41053, 52.51788],
-            [13.41086, 52.51857],
-            [13.41219, 52.5192],
-            [13.41253, 52.51925],
-            [13.41404, 52.51988],
-            [13.41489, 52.52034],
-            [13.41526, 52.52069],
-            [13.41669, 52.51949],
-            [13.41729, 52.51881],
-            [13.41774, 52.51815],
-            [13.41812, 52.51702],
-            [13.41807, 52.5158],
-            [13.418, 52.51547],
-            [13.41886, 52.51523],
-            [13.42391, 52.51349],
-            [13.42463, 52.5131],
-            [13.4264, 52.51195],
-            [13.42866, 52.51081],
-            [13.43011, 52.51019],
-            [13.43051, 52.51109],
-            [13.43072, 52.51106],
-            [13.43544, 52.50905],
-            [13.43463, 52.50846],
-            [13.4354, 52.50801],
-            [13.43792, 52.50607],
-            [13.43925, 52.50532],
-            [13.44174, 52.50434],
-            [13.44407, 52.50353],
-            [13.44561, 52.50517],
-            [13.44597, 52.50541],
-            [13.44652, 52.50552],
-            [13.44975, 52.50552]
-          ],
-          [
-            [13.37012, 52.50856],
-            [13.37106, 52.50897],
-            [13.37681, 52.50945],
-            [13.3767, 52.5101],
-            [13.37719, 52.51236],
-            [13.37721, 52.51303],
-            [13.38391, 52.51434],
-            [13.38493, 52.51447],
-            [13.38918, 52.51476],
-            [13.38914, 52.51541],
-            [13.38904, 52.51565],
-            [13.38883, 52.51685],
-            [13.39297, 52.51715],
-            [13.39337, 52.51724],
-            [13.39932, 52.51763],
-            [13.40288, 52.51896],
-            [13.40481, 52.51992],
-            [13.40576, 52.51939],
-            [13.40657, 52.51882],
-            [13.40661, 52.51869],
-            [13.40826, 52.51751],
-            [13.40831, 52.51737],
-            [13.40877, 52.51692],
-            [13.40873, 52.51675],
-            [13.40567, 52.51412],
-            [13.40583, 52.51399],
-            [13.40868, 52.51634],
-            [13.40901, 52.51651],
-            [13.41053, 52.51788],
-            [13.41086, 52.51857],
-            [13.41219, 52.5192],
-            [13.41253, 52.51925],
-            [13.41404, 52.51988],
-            [13.41489, 52.52034],
-            [13.41526, 52.52069],
-            [13.41669, 52.51949],
-            [13.41729, 52.51881],
-            [13.41774, 52.51815],
-            [13.41812, 52.51702],
-            [13.41807, 52.5158],
-            [13.418, 52.51547],
-            [13.41886, 52.51523],
-            [13.42391, 52.51349],
-            [13.42463, 52.5131],
-            [13.4264, 52.51195],
-            [13.42866, 52.51081],
-            [13.43011, 52.51019],
-            [13.43051, 52.51109],
-            [13.43072, 52.51106],
-            [13.43544, 52.50905],
-            [13.43463, 52.50846],
-            [13.4354, 52.50801],
-            [13.43792, 52.50607],
-            [13.43925, 52.50532],
-            [13.44174, 52.50434],
-            [13.44407, 52.50353],
-            [13.44561, 52.50517],
-            [13.44597, 52.50541],
-            [13.44652, 52.50552],
-            [13.44975, 52.50552]
-          ],
-          [
-            [13.44956, 52.50553],
-            [13.44652, 52.50552],
-            [13.44597, 52.50541],
-            [13.44561, 52.50517],
-            [13.44415, 52.50362],
-            [13.44192, 52.50438],
-            [13.43932, 52.50541],
-            [13.43843, 52.5059],
-            [13.43698, 52.50693],
-            [13.43494, 52.50852],
-            [13.43554, 52.50901],
-            [13.43072, 52.51106],
-            [13.43051, 52.51109],
-            [13.43025, 52.51048],
-            [13.42823, 52.51127],
-            [13.42645, 52.51209],
-            [13.42513, 52.51299],
-            [13.42415, 52.51355],
-            [13.41822, 52.51558],
-            [13.41827, 52.5171],
-            [13.41814, 52.51765],
-            [13.41786, 52.51827],
-            [13.41691, 52.51946],
-            [13.41513, 52.52097],
-            [13.41467, 52.52057],
-            [13.41408, 52.52023],
-            [13.40843, 52.51752],
-            [13.40708, 52.51853],
-            [13.40576, 52.51939],
-            [13.40482, 52.52016],
-            [13.40265, 52.51894],
-            [13.39927, 52.51775],
-            [13.39341, 52.51736],
-            [13.39285, 52.5174],
-            [13.38576, 52.51696],
-            [13.38606, 52.51545],
-            [13.38149, 52.51514],
-            [13.38422, 52.51001],
-            [13.37796, 52.5096],
-            [13.37639, 52.50959],
-            [13.37132, 52.5092],
-            [13.37077, 52.50911],
-            [13.37005, 52.50877]
-          ],
-          [
-            [13.44956, 52.50553],
-            [13.44652, 52.50552],
-            [13.44597, 52.50541],
-            [13.44561, 52.50517],
-            [13.44415, 52.50362],
-            [13.44192, 52.50438],
-            [13.43932, 52.50541],
-            [13.43843, 52.5059],
-            [13.43698, 52.50693],
-            [13.43494, 52.50852],
-            [13.43554, 52.50901],
-            [13.43072, 52.51106],
-            [13.43051, 52.51109],
-            [13.43025, 52.51048],
-            [13.42823, 52.51127],
-            [13.42645, 52.51209],
-            [13.42513, 52.51299],
-            [13.42415, 52.51355],
-            [13.41822, 52.51558],
-            [13.41827, 52.5171],
-            [13.41814, 52.51765],
-            [13.41786, 52.51827],
-            [13.41691, 52.51946],
-            [13.41513, 52.52097],
-            [13.41467, 52.52057],
-            [13.41408, 52.52023],
-            [13.40843, 52.51752],
-            [13.40708, 52.51853],
-            [13.40576, 52.51939],
-            [13.40482, 52.52016],
-            [13.40265, 52.51894],
-            [13.39927, 52.51775],
-            [13.39341, 52.51736],
-            [13.39285, 52.5174],
-            [13.38576, 52.51696],
-            [13.38621, 52.51457],
-            [13.38363, 52.51429],
-            [13.37802, 52.51315],
-            [13.37706, 52.51304],
-            [13.37701, 52.51222],
-            [13.37656, 52.5101],
-            [13.37657, 52.50959],
-            [13.3711, 52.50918],
-            [13.3707, 52.50909],
-            [13.37005, 52.50877]
-          ]
-        ]
-      },
-      "stops": [
-        {
-          "id": "s-u33d8nztse-philharmoniesüdberlin",
-          "onestopId": "s-u33d8nztse-philharmoniesüdberlin",
-          "name": "Philharmonie Süd (Berlin)",
-          "station": "Philharmonie Süd (Berlin)",
-          "position": [13.36987, 52.50874]
-        },
-        {
-          "id": "s-u33d8nztzm-philharmoniesüdberlin",
-          "onestopId": "s-u33d8nztzm-philharmoniesüdberlin",
-          "name": "Philharmonie Süd (Berlin)",
-          "station": "Philharmonie Süd (Berlin)",
-          "position": [13.36999, 52.5088]
-        },
-        {
-          "id": "s-u33d8r49sw-varian~fry~str~potsdamerplatzberlin",
-          "onestopId": "s-u33d8r49sw-varian~fry~str~potsdamerplatzberlin",
-          "name": "Varian-Fry-Str./Potsdamer Platz (Berlin)",
-          "station": "Varian-Fry-Str./Potsdamer Platz (Berlin)",
-          "position": [13.37399, 52.50945]
-        },
-        {
-          "id": "s-u33d8r50qn-varian~fry~str~potsdamerplatzberlin",
-          "onestopId": "s-u33d8r50qn-varian~fry~str~potsdamerplatzberlin",
-          "name": "Varian-Fry-Str./Potsdamer Platz (Berlin)",
-          "station": "Varian-Fry-Str./Potsdamer Platz (Berlin)",
-          "position": [13.37474, 52.50923]
-        },
-        {
-          "id": "s-u33d8rhqpg-spotsdamerplatzbhf~voßstrberlin",
-          "onestopId": "s-u33d8rhqpg-spotsdamerplatzbhf~voßstrberlin",
-          "name": "S Potsdamer Platz Bhf/Voßstr. (Berlin)",
-          "station": "S Potsdamer Platz Bhf/Voßstr. (Berlin)",
-          "position": [13.37654, 52.51021]
-        },
-        {
-          "id": "s-u33d8rhtvh-spotsdamerplatzbhf~voßstrberlin",
-          "onestopId": "s-u33d8rhtvh-spotsdamerplatzbhf~voßstrberlin",
-          "name": "S Potsdamer Platz Bhf/Voßstr. (Berlin)",
-          "station": "S Potsdamer Platz Bhf/Voßstr. (Berlin)",
-          "position": [13.37676, 52.51017]
-        },
-        {
-          "id": "s-u33d8rjehv-supotsdamerplatzbhfberlin",
-          "onestopId": "s-u33d8rjehv-supotsdamerplatzbhfberlin",
-          "name": "S+U Potsdamer Platz Bhf (Berlin)",
-          "station": "S+U Potsdamer Platz Bhf (Berlin)",
-          "position": [13.37812, 52.5097]
-        },
-        {
-          "id": "s-u33d8rjfqg-supotsdamerplatzbhfberlin",
-          "onestopId": "s-u33d8rjfqg-supotsdamerplatzbhfberlin",
-          "name": "S+U Potsdamer Platz Bhf (Berlin)",
-          "station": "S+U Potsdamer Platz Bhf (Berlin)",
-          "position": [13.37855, 52.50956]
-        },
-        {
-          "id": "s-u33d8x0u3t-leipzigerstr~wilhelmstrberlin",
-          "onestopId": "s-u33d8x0u3t-leipzigerstr~wilhelmstrberlin",
-          "name": "Leipziger Str./Wilhelmstr. (Berlin)",
-          "station": "Leipziger Str./Wilhelmstr. (Berlin)",
-          "position": [13.38245, 52.50992]
-        },
-        {
-          "id": "s-u33d8x1h5x-leipzigerstr~wilhelmstrberlin",
-          "onestopId": "s-u33d8x1h5x-leipzigerstr~wilhelmstrberlin",
-          "name": "Leipziger Str./Wilhelmstr. (Berlin)",
-          "station": "Leipziger Str./Wilhelmstr. (Berlin)",
-          "position": [13.38288, 52.50988]
-        },
-        {
-          "id": "s-u33d8x3ecy-uanton~wilhelm~amo~strberlin",
-          "onestopId": "s-u33d8x3ecy-uanton~wilhelm~amo~strberlin",
-          "name": "U Anton-Wilhelm-Amo-Str. (Berlin)",
-          "station": "U Anton-Wilhelm-Amo-Str. (Berlin)",
-          "position": [13.38349, 52.51121]
-        },
-        {
-          "id": "s-u33d8x3rw4-uanton~wilhelm~amo~strberlin",
-          "onestopId": "s-u33d8x3rw4-uanton~wilhelm~amo~strberlin",
-          "name": "U Anton-Wilhelm-Amo-Str. (Berlin)",
-          "station": "U Anton-Wilhelm-Amo-Str. (Berlin)",
-          "position": [13.38332, 52.51183]
-        },
-        {
-          "id": "s-u33d8rtx1g-berlinhannah~arendt~str",
-          "onestopId": "s-u33d8rtx1g-berlinhannah~arendt~str",
-          "name": "Berlin, Hannah-Arendt-Str.",
-          "station": "Berlin, Hannah-Arendt-Str.",
-          "position": [13.378, 52.51312]
-        },
-        {
-          "id": "s-u33d8xct9f-behrenstr~wilhelmstrberlin",
-          "onestopId": "s-u33d8xct9f-behrenstr~wilhelmstrberlin",
-          "name": "Behrenstr./Wilhelmstr. (Berlin)",
-          "station": "Behrenstr./Wilhelmstr. (Berlin)",
-          "position": [13.38349, 52.51423]
-        },
-        {
-          "id": "s-u33d8ry95b-berlinhannah~arendt~str",
-          "onestopId": "s-u33d8ry95b-berlinhannah~arendt~str",
-          "name": "Berlin, Hannah-Arendt-Str.",
-          "station": "Berlin, Hannah-Arendt-Str.",
-          "position": [13.37945, 52.51345]
-        },
-        {
-          "id": "s-u33db800yj-behrenstr~wilhelmstrberlin",
-          "onestopId": "s-u33db800yj-behrenstr~wilhelmstrberlin",
-          "name": "Behrenstr./Wilhelmstr. (Berlin)",
-          "station": "Behrenstr./Wilhelmstr. (Berlin)",
-          "position": [13.38161, 52.51481]
-        },
-        {
-          "id": "s-u33db80en4-behrenstr~wilhelmstrberlin",
-          "onestopId": "s-u33db80en4-behrenstr~wilhelmstrberlin",
-          "name": "Behrenstr./Wilhelmstr. (Berlin)",
-          "station": "Behrenstr./Wilhelmstr. (Berlin)",
-          "position": [13.3823, 52.51517]
-        },
-        {
-          "id": "s-u33db8ky83-uunterdenlindenberlin",
-          "onestopId": "s-u33db8ky83-uunterdenlindenberlin",
-          "name": "U Unter den Linden (Berlin)",
-          "station": "U Unter den Linden (Berlin)",
-          "position": [13.38789, 52.51715]
-        },
-        {
-          "id": "s-u33db8mecw-uunterdenlindenberlin",
-          "onestopId": "s-u33db8mecw-uunterdenlindenberlin",
-          "name": "U Unter den Linden (Berlin)",
-          "station": "U Unter den Linden (Berlin)",
-          "position": [13.38897, 52.5167]
-        },
-        {
-          "id": "s-u33db8qhz9-uunterdenlindenberlin",
-          "onestopId": "s-u33db8qhz9-uunterdenlindenberlin",
-          "name": "U Unter den Linden (Berlin)",
-          "station": "U Unter den Linden (Berlin)",
-          "position": [13.38992, 52.51685]
-        },
-        {
-          "id": "s-u33dbb3nfw-staatsoperberlin",
-          "onestopId": "s-u33dbb3nfw-staatsoperberlin",
-          "name": "Staatsoper (Berlin)",
-          "station": "Staatsoper (Berlin)",
-          "position": [13.39382, 52.51721]
-        },
-        {
-          "id": "s-u33dbb92mg-staatsoperberlin",
-          "onestopId": "s-u33dbb92mg-staatsoperberlin",
-          "name": "Staatsoper (Berlin)",
-          "station": "Staatsoper (Berlin)",
-          "position": [13.3943, 52.51746]
-        },
-        {
-          "id": "s-u33dbbtesp-umuseumsinselberlin",
-          "onestopId": "s-u33dbbtesp-umuseumsinselberlin",
-          "name": "U Museumsinsel (Berlin)",
-          "station": "U Museumsinsel (Berlin)",
-          "position": [13.40007, 52.51804]
-        },
-        {
-          "id": "s-u33dbbwvb2-umuseumsinselberlin",
-          "onestopId": "s-u33dbbwvb2-umuseumsinselberlin",
-          "name": "U Museumsinsel (Berlin)",
-          "station": "U Museumsinsel (Berlin)",
-          "position": [13.40162, 52.51839]
-        },
-        {
-          "id": "s-u33dc11c1h-spandauerstr~marienkircheberlin",
-          "onestopId": "s-u33dc11c1h-spandauerstr~marienkircheberlin",
-          "name": "Spandauer Str./Marienkirche (Berlin)",
-          "station": "Spandauer Str./Marienkirche (Berlin)",
-          "position": [13.40577, 52.52034]
-        },
-        {
-          "id": "s-u33dc0f0tk-urotesrathausberlin",
-          "onestopId": "s-u33dc0f0tk-urotesrathausberlin",
-          "name": "U Rotes Rathaus (Berlin)",
-          "station": "U Rotes Rathaus (Berlin)",
-          "position": [13.4063, 52.51888]
-        },
-        {
-          "id": "s-u33dc0f2vh-urotesrathausberlin",
-          "onestopId": "s-u33dc0f2vh-urotesrathausberlin",
-          "name": "U Rotes Rathaus (Berlin)",
-          "station": "U Rotes Rathaus (Berlin)",
-          "position": [13.40663, 52.51892]
-        },
-        {
-          "id": "s-u33dc0kz0j-jüdenstrberlin",
-          "onestopId": "s-u33dc0kz0j-jüdenstrberlin",
-          "name": "Jüdenstr. (Berlin)",
-          "station": "Jüdenstr. (Berlin)",
-          "position": [13.40985, 52.51725]
-        },
-        {
-          "id": "s-u33dc0tjkg-jüdenstrberlin",
-          "onestopId": "s-u33dc0tjkg-jüdenstrberlin",
-          "name": "Jüdenstr. (Berlin)",
-          "station": "Jüdenstr. (Berlin)",
-          "position": [13.41039, 52.51831]
-        },
-        {
-          "id": "s-u33dc0zt0y-littenstrberlin",
-          "onestopId": "s-u33dc0zt0y-littenstrberlin",
-          "name": "Littenstr. (Berlin)",
-          "station": "Littenstr. (Berlin)",
-          "position": [13.41365, 52.51966]
-        },
-        {
-          "id": "s-u33dc1p8mg-sualexanderplatzbhf~grunerstrberlin",
-          "onestopId": "s-u33dc1p8mg-sualexanderplatzbhf~grunerstrberlin",
-          "name": "S+U Alexanderplatz Bhf/Grunerstr. (Berlin)",
-          "station": "S+U Alexanderplatz Bhf/Grunerstr. (Berlin)",
-          "position": [13.41387, 52.5202]
-        },
-        {
-          "id": "s-u33dc2cq9p-sualexanderplatzbhf~grunerstrberlin",
-          "onestopId": "s-u33dc2cq9p-sualexanderplatzbhf~grunerstrberlin",
-          "name": "S+U Alexanderplatz Bhf/Grunerstr. (Berlin)",
-          "station": "S+U Alexanderplatz Bhf/Grunerstr. (Berlin)",
-          "position": [13.41607, 52.51993]
-        },
-        {
-          "id": "s-u33dc2df1x-alexanderstrberlin",
-          "onestopId": "s-u33dc2df1x-alexanderstrberlin",
-          "name": "Alexanderstr. (Berlin)",
-          "station": "Alexanderstr. (Berlin)",
-          "position": [13.41815, 52.51778]
-        },
-        {
-          "id": "s-u33dc26sxw-alexanderstrberlin",
-          "onestopId": "s-u33dc26sxw-alexanderstrberlin",
-          "name": "Alexanderstr. (Berlin)",
-          "station": "Alexanderstr. (Berlin)",
-          "position": [13.41807, 52.51683]
-        },
-        {
-          "id": "s-u33dc24zvc-sujannowitzbrückeberlin",
-          "onestopId": "s-u33dc24zvc-sujannowitzbrückeberlin",
-          "name": "S+U Jannowitzbrücke (Berlin)",
-          "station": "S+U Jannowitzbrücke (Berlin)",
-          "position": [13.41833, 52.51599]
-        },
-        {
-          "id": "s-u33dc254zf-sujannowitzbrückeberlin",
-          "onestopId": "s-u33dc254zf-sujannowitzbrückeberlin",
-          "name": "S+U Jannowitzbrücke (Berlin)",
-          "station": "S+U Jannowitzbrücke (Berlin)",
-          "position": [13.41876, 52.51514]
-        },
-        {
-          "id": "s-u33d9ryhcd-holzmarktstrberlin",
-          "onestopId": "s-u33d9ryhcd-holzmarktstrberlin",
-          "name": "Holzmarktstr. (Berlin)",
-          "station": "Holzmarktstr. (Berlin)",
-          "position": [13.42262, 52.5141]
-        },
-        {
-          "id": "s-u33d9ryc3w-holzmarktstrberlin",
-          "onestopId": "s-u33d9ryc3w-holzmarktstrberlin",
-          "name": "Holzmarktstr. (Berlin)",
-          "station": "Holzmarktstr. (Berlin)",
-          "position": [13.42365, 52.51353]
-        },
-        {
-          "id": "s-u33d9xk558-stralauerplatzberlin",
-          "onestopId": "s-u33d9xk558-stralauerplatzberlin",
-          "name": "Stralauer Platz (Berlin)",
-          "station": "Stralauer Platz (Berlin)",
-          "position": [13.43094, 52.51105]
-        },
-        {
-          "id": "s-u33d9xk4j4-stralauerplatzberlin",
-          "onestopId": "s-u33d9xk4j4-stralauerplatzberlin",
-          "name": "Stralauer Platz (Berlin)",
-          "station": "Stralauer Platz (Berlin)",
-          "position": [13.431, 52.51089]
-        },
-        {
-          "id": "s-u33d9xn5nj-sostbahnhofberlin",
-          "onestopId": "s-u33d9xn5nj-sostbahnhofberlin",
-          "name": "S Ostbahnhof (Berlin)",
-          "station": "S Ostbahnhof (Berlin)",
-          "position": [13.4338, 52.5097]
-        },
-        {
-          "id": "s-u33d9xnd7j-sostbahnhofberlin",
-          "onestopId": "s-u33d9xnd7j-sostbahnhofberlin",
-          "name": "S Ostbahnhof (Berlin)",
-          "station": "S Ostbahnhof (Berlin)",
-          "position": [13.43435, 52.50957]
-        },
-        {
-          "id": "s-u33d9y899h-rummelsburgerplatzberlin",
-          "onestopId": "s-u33d9y899h-rummelsburgerplatzberlin",
-          "name": "Rummelsburger Platz (Berlin)",
-          "station": "Rummelsburger Platz (Berlin)",
-          "position": [13.43701, 52.50669]
-        },
-        {
-          "id": "s-u33d9y8dq9-rummelsburgerplatzberlin",
-          "onestopId": "s-u33d9y8dq9-rummelsburgerplatzberlin",
-          "name": "Rummelsburger Platz (Berlin)",
-          "station": "Rummelsburger Platz (Berlin)",
-          "position": [13.43725, 52.5068]
-        },
-        {
-          "id": "s-u33d9y3nh8-berlineastsidegallery",
-          "onestopId": "s-u33d9y3nh8-berlineastsidegallery",
-          "name": "Berlin, East Side Gallery",
-          "station": "Berlin, East Side Gallery",
-          "position": [13.43785, 52.50607]
-        },
-        {
-          "id": "s-u33d9y64u2-berlineastsidegallery",
-          "onestopId": "s-u33d9y64u2-berlineastsidegallery",
-          "name": "Berlin, East Side Gallery",
-          "station": "Berlin, East Side Gallery",
-          "position": [13.43922, 52.50551]
-        },
-        {
-          "id": "s-u33d9yn48d-tamara~danz~strberlin",
-          "onestopId": "s-u33d9yn48d-tamara~danz~strberlin",
-          "name": "Tamara-Danz-Str. (Berlin)",
-          "station": "Tamara-Danz-Str. (Berlin)",
-          "position": [13.44455, 52.50411]
-        },
-        {
-          "id": "s-u33d9yn5hb-tamara~danz~strberlin",
-          "onestopId": "s-u33d9yn5hb-tamara~danz~strberlin",
-          "name": "Tamara-Danz-Str. (Berlin)",
-          "station": "Tamara-Danz-Str. (Berlin)",
-          "position": [13.44473, 52.50418]
-        },
-        {
-          "id": "s-u33ddn3ej2-suwarschauerstrberlin",
-          "onestopId": "s-u33ddn3ej2-suwarschauerstrberlin",
-          "name": "S+U Warschauer Str. (Berlin)",
-          "station": "S+U Warschauer Str. (Berlin)",
-          "position": [13.44956, 52.50555]
-        },
-        {
-          "id": "s-u33ddn3g1b-suwarschauerstrberlin",
-          "onestopId": "s-u33ddn3g1b-suwarschauerstrberlin",
-          "name": "S+U Warschauer Str. (Berlin)",
-          "station": "S+U Warschauer Str. (Berlin)",
-          "position": [13.44975, 52.50555]
         }
       ]
     }

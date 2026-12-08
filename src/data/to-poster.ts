@@ -1,37 +1,197 @@
-// Agent A (data) owns this file. PLACEHOLDER: replace the bodies, keep the exported signatures.
+// Agent A (data) owns this file. Turns provider data into poster pieces (src/domain/poster.ts).
+// Pure functions: the editor calls them and puts the result in its store.
 //
-// Turns provider data into poster pieces. The real version assigns a palette color when the feed
-// has none, merges a station's platform pairs into one stop, and places labels.
+//   - toPosterNetwork: the network and the credit the poster must show;
+//   - toPosterRoute: one route with ONE line, its longest (what transit-braid draws);
+//   - toPosterStops: a route's stops, a station's platforms merged into one stop, with labels
+//     that drop a suffix every stop repeats ("(Berlin)", "Underground Station");
+//   - mergePosterStops / removeRouteStops: keep the poster's stops in step as routes come and go.
 
-import type { HexColor } from '@/domain/geo';
-import type { RouteGeometry, RouteSummary, StopSummary } from '@/domain/network';
-import type { PosterRoute, PosterStop } from '@/domain/poster';
+import type { HexColor, LonLat } from '@/domain/geo';
+import type { NetworkSummary, RouteGeometry, RouteSummary, StopSummary } from '@/domain/network';
+import {
+  POSTER_LIMITS,
+  type PosterNetwork,
+  type PosterRoute,
+  type PosterStop,
+} from '@/domain/poster';
+import { distanceMeters, longestLine } from './geometry';
 
-/** A poster route from a route and its geometry. `color` is used when the feed has none. */
+/**
+ * How far apart two stops with the same name can be and still be one station on the poster
+ * (a station's platforms, one per direction, are usually 10 to 100 m apart).
+ */
+export const PLATFORM_MERGE_METERS = 250;
+
+/** Where a new label sits: to the right of its dot, in poster units. */
+export const DEFAULT_LABEL_OFFSET: [number, number] = [12, 0];
+
+/** The poster's network, with the credit it must show. */
+export function toPosterNetwork(network: NetworkSummary): PosterNetwork {
+  return {
+    source: network.source,
+    id: network.id,
+    name: network.name,
+    attribution: network.attribution,
+  };
+}
+
+/**
+ * A poster route from a route and its geometry. `color` is used when the feed has none (see
+ * pickRouteColor). The geometry keeps only the longest line, which transit-braid draws; the
+ * stops were sorted along that same line.
+ */
 export function toPosterRoute(
   route: RouteSummary,
   geometry: RouteGeometry,
   color: HexColor,
 ): PosterRoute {
+  if (geometry.routeId !== route.id) {
+    throw new Error(`Geometry of route ${geometry.routeId} given for route ${route.id}`);
+  }
+  const line = longestLine(geometry.geometry.coordinates) ?? geometry.geometry.coordinates[0]!;
   return {
     id: route.id,
     onestopId: route.onestopId,
     shortName: route.shortName,
-    name: route.longName,
+    name: route.longName || route.shortName,
     mode: route.mode,
     color: route.color ?? color,
-    geometry: geometry.geometry,
+    geometry: { type: 'MultiLineString', coordinates: [line] },
   };
 }
 
-/** Poster stops for a route's stops (in route order), each served by `routeId`. */
+/** Suffixes we may drop from labels: a parenthesised place, or "… Station". */
+const DROPPABLE_SUFFIX = /^ (?:\([^()]+\)|(?:\S+ ){0,2}[Ss]tation)$/u;
+
+/**
+ * The suffix that at least 60 % of `names` share and that only qualifies the name ("(Berlin)",
+ * "Underground Station"), or null. The longest such suffix wins.
+ */
+export function sharedSuffix(names: readonly string[]): string | null {
+  const unique = [...new Set(names)];
+  if (unique.length < 3) return null;
+  const counts = new Map<string, number>();
+  for (const name of unique) {
+    const words = name.split(' ');
+    for (let k = 1; k < Math.min(4, words.length); k++) {
+      const suffix = ` ${words.slice(-k).join(' ')}`;
+      if (DROPPABLE_SUFFIX.test(suffix)) counts.set(suffix, (counts.get(suffix) ?? 0) + 1);
+    }
+  }
+  let best: string | null = null;
+  for (const [suffix, count] of counts) {
+    if (count >= unique.length * 0.6 && (!best || suffix.length > best.length)) best = suffix;
+  }
+  return best;
+}
+
+/** Label texts for `names`, without the suffix most of them repeat (see sharedSuffix). */
+export function stopLabels(names: readonly string[]): string[] {
+  const suffix = sharedSuffix(names);
+  return names.map((name) =>
+    suffix && name.endsWith(suffix) ? name.slice(0, -suffix.length).trimEnd() : name,
+  );
+}
+
+function average(points: readonly LonLat[]): LonLat {
+  let lon = 0;
+  let lat = 0;
+  for (const [x, y] of points) {
+    lon += x;
+    lat += y;
+  }
+  return [lon / points.length, lat / points.length];
+}
+
+// Endings that name the kind of stop or its town, not the stop itself.
+const QUALIFIER =
+  /\s*(?:\([^()]*\)|\b(?:(?:underground|tube|rail|railway|train|bus|tram|metro|subway|u-bahn|s-bahn)\s+)?station|\bbhf\.?|\bbahnhof)$/iu;
+
+/**
+ * A stop name without its qualifiers, folded for comparing: "S+U Zoologischer Garten Bhf
+ * (Berlin)" → "s+u zoologischer garten", "South Kenton Underground Station" and "South Kenton
+ * Station" → "south kenton". Two stops are the same station when these match and they are close.
+ */
+export function baseName(name: string): string {
+  let base = name.trim();
+  for (let i = 0; i < 3; i++) {
+    const stripped = base.replace(QUALIFIER, '').trim();
+    if (stripped === base || stripped === '') break;
+    base = stripped;
+  }
+  return base.replaceAll(/\s+/gu, ' ').toLowerCase();
+}
+
+function sameStation(a: { name: string; position: LonLat }, b: { name: string; position: LonLat }) {
+  return (
+    baseName(a.name) === baseName(b.name) &&
+    distanceMeters(a.position, b.position) <= PLATFORM_MERGE_METERS
+  );
+}
+
+/**
+ * Poster stops for a route's stops (in route order), each served by `routeId`. Stops of the same
+ * station (same baseName, within PLATFORM_MERGE_METERS) become one stop at their middle, keyed by
+ * the first one's id, with the shortest of their labels. Labels are visible, right of the dot.
+ */
 export function toPosterStops(stops: readonly StopSummary[], routeId: string): PosterStop[] {
-  return stops.map((stop) => ({
-    id: stop.id,
-    name: stop.name,
-    position: stop.position,
+  const named = stops.map((stop) => ({ ...stop, name: stop.station ?? stop.name }));
+  const labels = stopLabels(named.map((stop) => stop.name));
+  const groups: { first: (typeof named)[number]; label: string; points: LonLat[] }[] = [];
+  named.forEach((stop, i) => {
+    const label = labels[i]!;
+    const group = groups.find((g) => sameStation(g.first, stop));
+    if (!group) {
+      groups.push({ first: stop, label, points: [stop.position] });
+      return;
+    }
+    group.points.push(stop.position);
+    if (label.length < group.label.length) group.label = label;
+  });
+  return groups.slice(0, POSTER_LIMITS.stops).map((group) => ({
+    id: group.first.id,
+    name: group.first.name.slice(0, POSTER_LIMITS.name),
+    position: average(group.points),
     routeIds: [routeId],
     dot: null,
-    label: { text: stop.station ?? stop.name, visible: true, offset: [12, 0], anchor: 'start' },
+    label: {
+      text: group.label.slice(0, POSTER_LIMITS.label),
+      visible: true,
+      offset: [...DEFAULT_LABEL_OFFSET],
+      anchor: 'start',
+    },
   }));
+}
+
+/**
+ * The poster's stops after adding a route's stops (from toPosterStops). A stop the poster already
+ * has (same id, or the same station: an interchange) keeps its place and label and gains the new
+ * route; other stops are added, up to POSTER_LIMITS.stops.
+ */
+export function mergePosterStops(
+  existing: readonly PosterStop[],
+  incoming: readonly PosterStop[],
+): PosterStop[] {
+  const out = existing.map((stop) => ({ ...stop, routeIds: [...stop.routeIds] }));
+  for (const stop of incoming) {
+    const match = out.find((s) => s.id === stop.id) ?? out.find((s) => sameStation(s, stop));
+    if (match) {
+      for (const routeId of stop.routeIds) {
+        if (!match.routeIds.includes(routeId)) match.routeIds.push(routeId);
+      }
+    } else if (out.length < POSTER_LIMITS.stops) {
+      out.push({ ...stop, routeIds: [...stop.routeIds] });
+    }
+  }
+  return out;
+}
+
+/** The poster's stops after removing a route: stops no other route serves go too. */
+export function removeRouteStops(stops: readonly PosterStop[], routeId: string): PosterStop[] {
+  return stops.flatMap((stop) => {
+    if (!stop.routeIds.includes(routeId)) return [stop];
+    const routeIds = stop.routeIds.filter((id) => id !== routeId);
+    return routeIds.length > 0 ? [{ ...stop, routeIds }] : [];
+  });
 }
