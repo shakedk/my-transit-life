@@ -3,7 +3,8 @@ import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/te
 // End-to-end tests: start the production build (`pnpm build` first; `pnpm check` does) and
 // check it in a real Chromium. They use the bundled sample data and the plain background, so
 // they need no network and no keys.
-const port = 3100;
+// E2E_PORT lets several checkouts run e2e at the same time without sharing a server.
+const port = Number(process.env['E2E_PORT'] ?? 3100);
 const url = `http://localhost:${port}`;
 
 const config: PlaywrightTestConfig = defineConfig({
@@ -28,7 +29,7 @@ const config: PlaywrightTestConfig = defineConfig({
     },
   ],
   webServer: {
-    command: 'pnpm start',
+    command: `pnpm exec next start --port ${port}`,
     url,
     reuseExistingServer: !process.env['CI'],
     timeout: 60_000,
