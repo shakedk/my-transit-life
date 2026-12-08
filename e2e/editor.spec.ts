@@ -1,9 +1,7 @@
 // The editor end to end, on the plain background and with no network access (the fixture blocks
 // every other host). Two ways in:
-//   - the main flow on the bundled sample networks (agent A's data layer). While A's provider is
-//     still a placeholder there are no sample networks, and that test skips itself;
-//   - the same edits on a poster imported from a file built here, so the editor is covered
-//     whatever the data layer does.
+//   - the main flow on a bundled sample network (public/samples, through the data layer);
+//   - the same edits on a poster imported from a file built here.
 // Each test checks that the work survives a reload (IndexedDB autosave).
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
@@ -28,7 +26,8 @@ function posterFile(): string {
     updatedAt: now,
     network: {
       source: 'sample',
-      id: 'o-u33d-testtransit',
+      // Not one of the bundled samples: the routes list says so, and nothing goes to the live API.
+      id: 'o-u33d-testtransit~sample',
       name: 'Test Transit',
       attribution: null,
     },
@@ -155,20 +154,29 @@ async function styleAndCheck(page: Page, routeCount: number) {
 
 test('main flow on a sample network persists across a reload', async ({ page }) => {
   await newPlainPoster(page);
-  const samples = page.getByTestId('sample-networks');
-  await expect(samples).toHaveAttribute('data-state', /success|error/);
-  const options = samples.getByRole('button');
-  test.skip((await options.count()) === 0, 'No sample networks yet (agent A’s data layer).');
-
-  await options.first().click();
+  await page
+    .getByTestId('sample-networks')
+    .getByRole('button', { name: /Berliner Verkehrsbetriebe/ })
+    .click();
   await expect(page.getByRole('heading', { name: 'Pick routes' })).toBeVisible();
-  const checkboxes = page.getByRole('list', { name: /^Routes of / }).getByRole('checkbox');
-  await checkboxes.nth(0).check();
-  await checkboxes.nth(1).check();
+  await expect(page.getByText('Sample data').first()).toBeVisible();
+  // The poster carries the sample's license credit.
+  await expect(page.getByTestId('inspector')).toContainText('DELFI');
+
+  // Ticking a route loads its shape and stops; the box is checked once it is on the poster.
+  const routes = page.getByRole('list', { name: 'Routes of Berliner Verkehrsbetriebe' });
+  const u1 = routes.getByRole('checkbox', { name: /Metro U1$/ });
+  const u2 = routes.getByRole('checkbox', { name: /Metro U2$/ });
+  await u1.click();
+  await expect(u1).toBeChecked({ timeout: 15_000 });
+  await u2.click();
+  await expect(u2).toBeChecked({ timeout: 15_000 });
   const onPoster = page.getByRole('list', { name: 'Routes on this poster' }).getByRole('listitem');
-  await expect(onPoster).toHaveCount(2, { timeout: 15_000 });
+  await expect(onPoster).toHaveCount(2);
+  await expect(onPoster.first()).toContainText(/\d+ stops/);
 
   await step(page, 3).click();
+  await expect(page.getByText(/of \d+ stops shown/)).toBeVisible();
   await page
     .getByRole('group', { name: 'Show stops of every route' })
     .getByRole('button', { name: 'Ends' })
