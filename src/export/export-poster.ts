@@ -1,0 +1,420 @@
+// exportPoster: a print-ready PNG or PDF of a poster, made in the browser.
+//
+//   1. Size: paper and DPI → pixels, lowered to what this device can manage (plan.ts, limits.ts).
+//   2. Frame: the same computeFrame + fitFrame + canvasMeasure as the screen, after the fonts load.
+//   3. Bands: the poster is painted one horizontal band at a time on one canvas: paper, the
+//      frame under the map, the map's tiles (map-renderer.ts), the Mapbox logo when Mapbox, the
+//      frame over the map, the stickers. Each band is read out in strips and streamed to the
+//      encoder (a worker), so no canvas is ever as big as the poster.
+//   4. File: the encoder's zlib stream becomes the PNG's IDAT chunks or the PDF's image.
+// Cancel with `signal`: the promise rejects with an AbortError and everything is cleaned up.
+
+import { paperMm } from '@/domain/paper';
+import type { PaperSize } from '@/domain/paper';
+import type { Poster } from '@/domain/poster';
+import { basemapAttribution, basemapBackground } from '@/map/basemaps';
+import { computeFrame } from '@/poster/compute-frame';
+import { displayText, fitFrame, type FittedFrame } from '@/poster/fit-frame';
+import type { PosterFrame } from '@/poster/layout-spec';
+import type { RenderLayoutId } from '@/poster/layouts';
+import { canvasMeasure } from '@/poster/measure';
+import { posterAttribution } from '@/poster/content';
+import { sleep, throwIfAborted } from './abort';
+import { loadPosterFonts, loadStickers, type StickerImages } from './assets';
+import { createStreamEncoder, type StreamEncoder } from './encode-client';
+import { probeLimits } from './limits';
+import { MapRenderer } from './map-renderer';
+import {
+  frameTextRuns,
+  paintItems,
+  paintPaper,
+  paintStickers,
+  type PaintOptions,
+} from './paint-frame';
+import { buildPdf } from './pdf';
+import {
+  defaultDpi,
+  planExport,
+  resolveDpi,
+  type DeviceLimits,
+  type ExportFormat,
+  type ExportPlan,
+  type ResolvedDpi,
+} from './plan';
+import { pngParts } from './png';
+
+export interface ExportProgress {
+  phase: 'prepare' | 'map' | 'encode' | 'finish';
+  /** 0–1, for a progress bar. */
+  fraction: number;
+  /** What is happening, for people. */
+  message: string;
+  tilesDone: number;
+  tiles: number;
+  /** The output's size and DPI (known from the first report on). */
+  width: number;
+  height: number;
+  dpi: number;
+}
+
+export interface ExportOptions {
+  format: ExportFormat;
+  /** Paper size; default: the poster's. (A sizes share an aspect, so the layout is the same.) */
+  paper?: PaperSize | undefined;
+  /** Dots per inch; default: defaultDpi(paper). Lowered if the device cannot manage it. */
+  dpi?: number | undefined;
+  signal?: AbortSignal | undefined;
+  onProgress?: ((progress: ExportProgress) => void) | undefined;
+  /** Something was left out or drawn differently (a sticker that failed to load, …). */
+  onWarning?: ((message: string) => void) | undefined;
+  /** NEXT_PUBLIC_MAPBOX_TOKEN when set: without it a Mapbox background prints its color only. */
+  mapboxToken?: string | null | undefined;
+  /** Uploaded sticker images by asset id (blob: URLs), as the editor gives PosterView. */
+  stickerImages?: StickerImages | undefined;
+  /** PosterView's layoutOverride (a layout the schema does not have yet). */
+  layoutId?: RenderLayoutId | undefined;
+  /** Largest map tile side in pixels (tests); default: what the GPU allows, up to 4096. */
+  tileSize?: number | undefined;
+  /** The device's limits; default: measured (limits.ts). */
+  limits?: DeviceLimits | undefined;
+  /** Encode in a worker (default true). */
+  useWorker?: boolean | undefined;
+}
+
+export class ExportError extends Error {
+  readonly code: 'too-large' | 'no-webgl' | 'failed';
+  constructor(code: ExportError['code'], message: string) {
+    super(message);
+    this.name = 'ExportError';
+    this.code = code;
+  }
+}
+
+/** Rows read from the band canvas and sent to the encoder at a time. */
+const STRIP_ROWS = 256;
+
+/** The poster as it will be exported: on the chosen paper. */
+function onPaper(poster: Poster, paper: PaperSize): Poster {
+  return paper === poster.layout.paper
+    ? poster
+    : { ...poster, layout: { ...poster.layout, paper } };
+}
+
+/** The size an export will have: the requested DPI lowered to the device's limits. */
+export function exportSize(
+  poster: Poster,
+  options: { paper?: PaperSize | undefined; dpi?: number | undefined; limits?: DeviceLimits },
+): ResolvedDpi {
+  const limits = options.limits ?? probeLimits();
+  const paper = options.paper ?? poster.layout.paper;
+  return resolveDpi(
+    paper,
+    poster.layout.orientation,
+    options.dpi ?? defaultDpi(paper, limits.lowMemory),
+    limits,
+  );
+}
+
+/** Every string the frame shows (to load the font files their characters need). */
+function frameTexts(frame: PosterFrame, poster: Poster): string[] {
+  const texts: string[] = poster.stops.map((s) => s.label.text);
+  for (const item of [...frame.under, ...frame.over]) {
+    if (item.kind === 'text' || item.kind === 'badge')
+      texts.push(displayText(item.text, item.style));
+    if (item.kind === 'legend') {
+      for (const e of item.entries) texts.push(displayText(`${e.label} ${e.detail}`, item.style));
+      texts.push('+0123456789 more');
+    }
+  }
+  return texts;
+}
+
+/** A canvas `width` × `height` that really works (drawn on and read back), or null. */
+function createBandCanvas(width: number, height: number): CanvasRenderingContext2D | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+  if (!ctx) return null;
+  try {
+    ctx.fillStyle = '#ff0000';
+    ctx.fillRect(width - 1, height - 1, 1, 1);
+    const pixel = ctx.getImageData(width - 1, height - 1, 1, 1).data;
+    if (pixel[0] !== 255) throw new Error('unreadable');
+    return ctx;
+  } catch {
+    canvas.width = 0;
+    canvas.height = 0;
+    return null;
+  }
+}
+
+/** The Mapbox wordmark's box (output px): bottom left of the map, a legible physical size. */
+function logoRect(plan: ExportPlan, paperWidthMm: number, aspect: number) {
+  const widthMm = Math.max(22, paperWidthMm * 0.05);
+  const width = Math.round((widthMm / 25.4) * plan.dpi);
+  const height = Math.round(width * aspect);
+  const margin = Math.round(height * 0.45);
+  return {
+    x: plan.map.x + margin,
+    y: plan.map.y + plan.map.height - margin - height,
+    width,
+    height,
+  };
+}
+
+interface Session {
+  renderer: MapRenderer | null;
+  encoder: StreamEncoder | null;
+  band: CanvasRenderingContext2D | null;
+}
+
+/** Paints one band (see the top of the file) on `ctx`, whose first row is output row band.y. */
+async function paintBand(
+  ctx: CanvasRenderingContext2D,
+  band: ExportPlan['bands'][number],
+  plan: ExportPlan,
+  fitted: FittedFrame,
+  session: Session,
+  extras: {
+    stickers: Parameters<typeof paintStickers>[1];
+    logo: HTMLImageElement | null;
+    paperWidthMm: number;
+    onTile: () => void;
+  },
+): Promise<void> {
+  const o: PaintOptions = { scale: plan.scale, offsetY: band.y };
+  paintPaper(ctx, fitted, { width: plan.width, height: band.height });
+  paintItems(ctx, fitted.under, o);
+  // The map's own background, then its tiles.
+  const { map } = plan;
+  const top = Math.max(map.y, band.y);
+  const bottom = Math.min(map.y + map.height, band.y + band.height);
+  if (bottom > top && map.width > 0) {
+    ctx.save();
+    ctx.fillStyle = fitted.map.background;
+    ctx.fillRect(map.x, top - band.y, map.width, bottom - top);
+    ctx.restore();
+    for (const tile of band.tiles) {
+      if (!session.renderer) break;
+      // oxlint-disable-next-line no-await-in-loop -- tiles share one offscreen map: one at a time
+      await session.renderer.renderTile(tile, ctx, band.y);
+      extras.onTile();
+    }
+    if (extras.logo) {
+      const aspect = extras.logo.naturalHeight / Math.max(1, extras.logo.naturalWidth) || 23 / 88;
+      const r = logoRect(plan, extras.paperWidthMm, aspect);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(map.x, map.y - band.y, map.width, map.height);
+      ctx.clip();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(extras.logo, r.x, r.y - band.y, r.width, r.height);
+      ctx.restore();
+    }
+  }
+  paintItems(ctx, fitted.over, o);
+  paintStickers(ctx, extras.stickers, { width: plan.width, height: plan.height }, band.y);
+}
+
+/**
+ * Exports `poster` as a PNG or PDF Blob (see the top of the file). Rejects with an AbortError
+ * when cancelled, or an ExportError.
+ */
+export async function exportPoster(poster: Poster, options: ExportOptions): Promise<Blob> {
+  const signal = options.signal ?? new AbortController().signal;
+  throwIfAborted(signal);
+  const warn = (message: string) => options.onWarning?.(message);
+  const limits = options.limits ?? probeLimits();
+  const paper = options.paper ?? poster.layout.paper;
+  const doc = onPaper(poster, paper);
+  const size = exportSize(doc, { paper, dpi: options.dpi, limits });
+  if (size.limited) {
+    warn(
+      `This browser can make ${paper} at up to ${size.dpi} dpi, so the file is ${size.dpi} dpi (${size.width} × ${size.height} px).`,
+    );
+  }
+
+  let tilesDone = 0;
+  let tiles = 0;
+  const report = (phase: ExportProgress['phase'], fraction: number, message: string) =>
+    options.onProgress?.({
+      phase,
+      fraction: Math.max(0, Math.min(1, fraction)),
+      message,
+      tilesDone,
+      tiles,
+      width: size.width,
+      height: size.height,
+      dpi: size.dpi,
+    });
+  report('prepare', 0, 'Loading fonts and images');
+
+  // The frame, exactly as the screen computes it (no stand-in text).
+  const token = options.mapboxToken ?? null;
+  const mapBackground = basemapBackground(doc.basemap, doc.palette.paper);
+  const mapCredit =
+    doc.basemap.kind === 'mapbox' && !token ? null : basemapAttribution(doc.basemap);
+  const frame = computeFrame(doc, {
+    mapBackground,
+    mapAttribution: mapCredit,
+    layoutId: options.layoutId,
+    placeholders: false,
+  });
+  await loadPosterFonts(doc, frameTexts(frame, doc), signal);
+  const fitted = fitFrame(frame, canvasMeasure);
+  const stickers = await loadStickers(doc, options.stickerImages, signal, warn);
+
+  const session: Session = { renderer: null, encoder: null, band: null };
+  try {
+    // A band canvas that really works: halve the tiles (bands are tile rows) until one does.
+    let plan: ExportPlan | null = null;
+    for (let tileSize = options.tileSize; ;) {
+      const candidate = planExport({
+        width: size.width,
+        height: size.height,
+        dpi: size.dpi,
+        mapRect: frame.map.rect,
+        tiledBasemap: doc.basemap.kind !== 'plain',
+        limits,
+        tileSize,
+      });
+      session.band = createBandCanvas(candidate.width, candidate.tile.inner);
+      if (session.band) {
+        plan = candidate;
+        break;
+      }
+      if (candidate.tile.size <= 256) break;
+      tileSize = Math.floor(candidate.tile.size / 2);
+    }
+    if (!plan || !session.band) {
+      throw new ExportError(
+        'too-large',
+        `This browser cannot make a canvas ${size.width} px wide. Try a lower DPI.`,
+      );
+    }
+    tiles = plan.tileCount;
+    if (tiles > 0 && limits.maxGlSize <= 0) {
+      throw new ExportError('no-webgl', 'This browser has no WebGL 2, which the map needs.');
+    }
+    report('prepare', 0.03, 'Starting the map');
+    session.renderer =
+      tiles > 0
+        ? await MapRenderer.create({
+            poster: doc,
+            plan,
+            mapBackground,
+            mapboxToken: token,
+            signal,
+            onWarning: warn,
+          })
+        : null;
+    session.encoder = await createStreamEncoder({
+      width: plan.width,
+      useWorker: options.useWorker,
+      signal,
+    });
+
+    const paperWidthMm = paperMm(paper, doc.layout.orientation).width;
+    const ctx = session.band;
+    const encoder = session.encoder;
+    const progress = () => {
+      const mapPart = tiles > 0 ? tilesDone / tiles : 1;
+      const encoded = encoder.rows() / plan.height;
+      return 0.05 + 0.9 * (tiles > 0 ? 0.8 * mapPart + 0.2 * encoded : encoded);
+    };
+    for (const band of plan.bands) {
+      throwIfAborted(signal);
+      // oxlint-disable-next-line no-await-in-loop -- bands share one canvas: one at a time, in order
+      await paintBand(ctx, band, plan, fitted, session, {
+        stickers,
+        logo: session.renderer?.logo() ?? null,
+        paperWidthMm,
+        onTile: () => {
+          tilesDone += 1;
+          report('map', progress(), `Drawing the map: tile ${tilesDone} of ${tiles}`);
+        },
+      });
+      for (let y = 0; y < band.height; y += STRIP_ROWS) {
+        const rows = Math.min(STRIP_ROWS, band.height - y);
+        const strip = ctx.getImageData(0, y, plan.width, rows);
+        // oxlint-disable-next-line no-await-in-loop -- rows must reach the encoder in order
+        await encoder.push(strip.data, rows);
+        throwIfAborted(signal);
+      }
+      report(
+        tiles > 0 && tilesDone < tiles ? 'map' : 'encode',
+        progress(),
+        tiles > 0 && tilesDone < tiles
+          ? `Drawing the map: tile ${tilesDone} of ${tiles}`
+          : 'Compressing the image',
+      );
+      // Let the page paint between bands.
+      // oxlint-disable-next-line no-await-in-loop -- a pause between bands, on purpose
+      await sleep(0, signal);
+    }
+    const basemapError = session.renderer?.basemapError();
+    if (basemapError) warn(`The street map did not load everywhere: ${basemapError}`);
+    report('encode', 0.95, 'Compressing the image');
+    const zlib = await encoder.finish();
+    throwIfAborted(signal);
+    report('finish', 0.97, options.format === 'pdf' ? 'Writing the PDF' : 'Writing the PNG');
+
+    const title = doc.text.title.trim() || doc.name.trim() || 'Transit Life poster';
+    const credits = posterAttribution(doc, mapCredit);
+    let blob: Blob;
+    if (options.format === 'png') {
+      const parts = pngParts(
+        {
+          width: plan.width,
+          height: plan.height,
+          dpi: plan.dpi,
+          text: { Title: title, Software: 'Transit Life (transitlife.co)', Copyright: credits },
+        },
+        zlib,
+      );
+      blob = new Blob(parts, { type: 'image/png' });
+    } else {
+      const bytes = await buildPdf({
+        width: plan.width,
+        height: plan.height,
+        paper,
+        orientation: doc.layout.orientation,
+        zlib,
+        title,
+        subject: credits ? `Transit Life poster. ${credits}` : 'Transit Life poster',
+        keywords: ['transit', 'poster', doc.network?.name ?? ''].filter(Boolean),
+        textRuns: frameTextRuns(fitted, canvasMeasure),
+      });
+      blob = new Blob([bytes], { type: 'application/pdf' });
+    }
+    report('finish', 1, 'Done');
+    return blob;
+  } finally {
+    session.renderer?.destroy();
+    session.encoder?.dispose();
+    if (session.band) {
+      session.band.canvas.width = 0;
+      session.band.canvas.height = 0;
+    }
+  }
+}
+
+/** A file name for an export: "berlin-u-bahn-a2-300dpi.png". */
+export function exportFileName(
+  poster: Poster,
+  paper: PaperSize,
+  dpi: number,
+  format: ExportFormat,
+): string {
+  const base =
+    (poster.text.title.trim() || poster.name.trim() || 'poster')
+      .normalize('NFKD')
+      .replaceAll(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replaceAll(/[^a-z0-9]+/g, '-')
+      .replaceAll(/^-+|-+$/g, '')
+      .slice(0, 60) || 'poster';
+  return `${base}-${paper.toLowerCase()}-${dpi}dpi.${format}`;
+}

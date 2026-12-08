@@ -11,6 +11,13 @@ import { Zlib } from 'fflate';
 
 export type CompressionLevel = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
+const LEVELS: readonly CompressionLevel[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+/** A zlib level from any number (6, the default, for anything out of range). */
+export function compressionLevel(level: number): CompressionLevel {
+  return LEVELS.find((l) => l === level) ?? 6;
+}
+
 /** PNG filter types (per row). */
 export const FILTER = { none: 0, sub: 1, up: 2, average: 3, paeth: 4 } as const;
 
@@ -102,7 +109,7 @@ export interface EncoderOptions {
   /** zlib level (default 6). */
   level?: CompressionLevel | undefined;
   /** Receives the zlib stream in pieces, in order; `final` on the last. */
-  onData: (chunk: Uint8Array, final: boolean) => void;
+  onData: (chunk: Uint8Array<ArrayBuffer>, final: boolean) => void;
 }
 
 /** How many filtered bytes to collect before handing them to zlib. */

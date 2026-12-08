@@ -80,7 +80,7 @@ function encodable(text: string, supported: ReadonlySet<number>): string {
 }
 
 /** Builds the PDF file (see the top of the file). */
-export async function buildPdf(input: PdfInput): Promise<Uint8Array> {
+export async function buildPdf(input: PdfInput): Promise<Uint8Array<ArrayBuffer>> {
   const { width, height } = input;
   const page = pagePoints(input.paper, input.orientation);
   const doc = await PDFDocument.create();
@@ -137,5 +137,9 @@ export async function buildPdf(input: PdfInput): Promise<Uint8Array> {
       );
     }
   }
-  return doc.save({ useObjectStreams: false });
+  const bytes = await doc.save({ useObjectStreams: false });
+  // pdf-lib returns a view of a plain ArrayBuffer; say so without copying tens of megabytes.
+  return bytes.buffer instanceof ArrayBuffer
+    ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    : new Uint8Array(bytes);
 }

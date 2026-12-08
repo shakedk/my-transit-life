@@ -5,7 +5,10 @@
 //   · iTXt (title, software, credits) · IDAT … · IEND
 // Spec: https://www.w3.org/TR/png-3/ . Pure: runs in Node, a worker or the page.
 
-const SIGNATURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+/** Bytes backed by a plain ArrayBuffer (what Blob accepts). */
+export type Bytes = Uint8Array<ArrayBuffer>;
+
+const SIGNATURE: Bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 let crcTable: Uint32Array | null = null;
 
@@ -38,20 +41,20 @@ export function crc32(...parts: Uint8Array[]): number {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-const ascii = (text: string): Uint8Array => {
+const ascii = (text: string): Bytes => {
   const out = new Uint8Array(text.length);
   for (let i = 0; i < text.length; i += 1) out[i] = text.charCodeAt(i) & 0x7f;
   return out;
 };
 
-function u32(value: number): Uint8Array {
+function u32(value: number): Bytes {
   const out = new Uint8Array(4);
   new DataView(out.buffer).setUint32(0, value >>> 0);
   return out;
 }
 
 /** One PNG chunk: length, type, data, CRC (over type and data). */
-export function pngChunk(type: string, data: Uint8Array): Uint8Array {
+export function pngChunk(type: string, data: Uint8Array): Bytes {
   if (!/^[A-Za-z]{4}$/.test(type)) throw new Error(`Bad PNG chunk type ${type}`);
   const typeBytes = ascii(type);
   const out = new Uint8Array(12 + data.length);
@@ -63,7 +66,7 @@ export function pngChunk(type: string, data: Uint8Array): Uint8Array {
 }
 
 /** IHDR for 8-bit RGB (color type 2), no interlace. */
-export function ihdr(width: number, height: number): Uint8Array {
+export function ihdr(width: number, height: number): Bytes {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
     throw new RangeError(`Bad PNG size ${width} × ${height}`);
   }
@@ -86,7 +89,7 @@ export function pixelsPerMeter(dpi: number): number {
 }
 
 /** pHYs: the physical pixel size, so print and image apps know the DPI. */
-export function phys(dpi: number): Uint8Array {
+export function phys(dpi: number): Bytes {
   const data = new Uint8Array(9);
   const view = new DataView(data.buffer);
   const ppm = pixelsPerMeter(dpi);
@@ -97,7 +100,7 @@ export function phys(dpi: number): Uint8Array {
 }
 
 /** iTXt: an uncompressed UTF-8 text entry (keyword in Latin-1, 1–79 chars). */
-export function itxt(keyword: string, text: string): Uint8Array {
+export function itxt(keyword: string, text: string): Bytes {
   const key = ascii(keyword.slice(0, 79));
   const value = new TextEncoder().encode(text);
   // keyword \0 compressionFlag(0) compressionMethod(0) languageTag \0 translatedKeyword \0 text
@@ -122,7 +125,7 @@ export interface PngHeaderOptions {
 }
 
 /** Everything before the image data: signature, IHDR, pHYs, text. */
-export function pngHeader(options: PngHeaderOptions): Uint8Array[] {
+export function pngHeader(options: PngHeaderOptions): Bytes[] {
   const parts = [SIGNATURE, ihdr(options.width, options.height), phys(options.dpi)];
   for (const [key, value] of Object.entries(options.text ?? {})) {
     if (value) parts.push(itxt(key, value));
@@ -131,7 +134,7 @@ export function pngHeader(options: PngHeaderOptions): Uint8Array[] {
 }
 
 /** The end of the file. */
-export function iend(): Uint8Array {
+export function iend(): Bytes {
   return pngChunk('IEND', new Uint8Array(0));
 }
 
@@ -142,8 +145,8 @@ const IDAT_MAX = 1 << 20;
  * Wraps a zlib stream, given in pieces, into IDAT chunks of at most 1 MiB. Small pieces are
  * joined so the file does not carry a chunk header every few bytes.
  */
-export function idatChunks(zlibParts: readonly Uint8Array[]): Uint8Array[] {
-  const out: Uint8Array[] = [];
+export function idatChunks(zlibParts: readonly Uint8Array[]): Bytes[] {
+  const out: Bytes[] = [];
   let pending: Uint8Array[] = [];
   let pendingSize = 0;
   const flush = () => {
@@ -172,9 +175,6 @@ export function idatChunks(zlibParts: readonly Uint8Array[]): Uint8Array[] {
 }
 
 /** A whole PNG file's parts, from the header options and the encoder's zlib stream. */
-export function pngParts(
-  options: PngHeaderOptions,
-  zlibParts: readonly Uint8Array[],
-): Uint8Array[] {
+export function pngParts(options: PngHeaderOptions, zlibParts: readonly Uint8Array[]): Bytes[] {
   return [...pngHeader(options), ...idatChunks(zlibParts), iend()];
 }
