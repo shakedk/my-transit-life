@@ -11,7 +11,7 @@
 //   useLiveStatus()         'checking' | 'available' | 'unavailable'
 //
 // Every hook takes an optional `{ provider }` (tests pass their own); by default it is
-// getNetworkProvider().
+// getNetworkProvider(). `{ retry }` is a counter: bump it (a "Try again" button) to load again.
 
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -35,6 +35,8 @@ export type AsyncState<T> =
 
 export interface HookOptions {
   provider?: AppNetworkProvider;
+  /** Change it to load again, for example after an error (starts at 0). */
+  retry?: number;
 }
 
 /** How long useNetworks waits after the last keystroke before searching. */
@@ -54,6 +56,11 @@ export function errorMessage(error: unknown): string {
   return error instanceof NetworkError
     ? error.message
     : 'Something went wrong while loading transit data. Try again.';
+}
+
+/** The request key for attempt `retry` (null stays null: nothing to load). */
+function attempt(key: string | null, retry = 0): string | null {
+  return key === null || retry === 0 ? key : `${key}#${retry}`;
 }
 
 /**
@@ -106,7 +113,7 @@ export function useNetworks(
     },
     [provider, query],
   );
-  return useAsync(query.toLowerCase(), load, SEARCH_DEBOUNCE_MS);
+  return useAsync(attempt(query.toLowerCase(), options.retry), load, SEARCH_DEBOUNCE_MS);
 }
 
 /** One network with its full credit (use it for poster.network), or idle while null. */
@@ -121,7 +128,7 @@ export function useNetwork(
     }),
     [provider, networkId],
   );
-  return useAsync(networkId, load);
+  return useAsync(attempt(networkId, options.retry), load);
 }
 
 /** All routes of a network, or idle while `networkId` is null. */
@@ -136,7 +143,7 @@ export function useRoutes(
     }),
     [provider, networkId],
   );
-  return useAsync(networkId, load);
+  return useAsync(attempt(networkId, options.retry), load);
 }
 
 /** A route's stops in order along it, or idle while `routeId` is null. */
@@ -151,7 +158,7 @@ export function useStops(
     }),
     [provider, routeId],
   );
-  return useAsync(routeId, load);
+  return useAsync(attempt(routeId, options.retry), load);
 }
 
 /** Whether live Transitland data can be used: 'checking' until the server answers. */

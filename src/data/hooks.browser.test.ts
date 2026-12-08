@@ -144,6 +144,27 @@ describe('useRoutes and useStops', () => {
     await expect.poll(() => statusOf(result.current)).toBe('error');
     expect(result.current).toEqual({ status: 'error', error: 'No key.' });
   });
+
+  it('load again when `retry` changes, after an error', async () => {
+    let calls = 0;
+    const { provider } = fakeApi(() => {
+      calls += 1;
+      return Promise.resolve(
+        calls === 1
+          ? Response.json({ error: { code: 'timeout', message: 'Too slow.' } }, { status: 504 })
+          : Response.json({ routes: [liveRoute(LIVE_A, '7')] }),
+      );
+    });
+    const { result, rerender } = await renderHook(
+      (props?: { retry: number }) => useRoutes(LIVE_A, { provider, retry: props?.retry ?? 0 }),
+      { initialProps: { retry: 0 } },
+    );
+    await expect.poll(() => statusOf(result.current)).toBe('error');
+    await rerender({ retry: 1 });
+    expect(result.current.status).toBe('loading');
+    await expect.poll(() => statusOf(result.current)).toBe('success');
+    expect(calls).toBe(2);
+  });
 });
 
 describe('useNetwork and useLiveStatus', () => {
