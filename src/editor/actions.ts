@@ -25,6 +25,8 @@ import { countPoints } from '@/domain/geo';
 import type { PosterSelection } from '@/poster/PosterView';
 import { fitView, metresBetween, nudgeLonLat, orderAlong } from './geo';
 
+const close = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
+
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
 
@@ -346,15 +348,26 @@ export function setStyle(poster: Poster, patch: Partial<PosterStyle>): Poster {
   };
 }
 
+/**
+ * Sets the map view. A view equal to the current one (a map reporting where it already is, as
+ * maps do when they mount) changes nothing, so it makes no undo step and no unsaved change.
+ */
 export function setView(poster: Poster, view: PosterView): Poster {
-  return {
-    ...poster,
-    view: {
-      center: [clamp(view.center[0], -180, 180), clamp(view.center[1], -90, 90)],
-      zoom: clamp(view.zoom, 0, 22),
-      bearing: clamp(view.bearing, -180, 180),
-    },
+  const next: PosterView = {
+    center: [clamp(view.center[0], -180, 180), clamp(view.center[1], -90, 90)],
+    zoom: clamp(view.zoom, 0, 22),
+    bearing: clamp(view.bearing, -180, 180),
   };
+  const now = poster.view;
+  if (
+    close(now.center[0], next.center[0]) &&
+    close(now.center[1], next.center[1]) &&
+    close(now.zoom, next.zoom) &&
+    close(now.bearing, next.bearing)
+  ) {
+    return poster;
+  }
+  return { ...poster, view: next };
 }
 
 /**

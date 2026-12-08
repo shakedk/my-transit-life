@@ -15,6 +15,7 @@ import {
   setNetwork,
   setStopShown,
   setStyle,
+  setView,
   stopsOfRoute,
   updateSticker,
 } from './actions';
@@ -229,5 +230,19 @@ describe('style', () => {
     const poster = setStyle(testPoster(), { lineWidth: 999, lineGap: -4, labelSize: 1 });
     expect(poster.style).toMatchObject({ lineWidth: 60, lineGap: 0, labelSize: 4 });
     expectValid(poster);
+  });
+});
+
+describe('view', () => {
+  it('ignores a view equal to the current one (a map reporting where it is)', () => {
+    const poster = testPoster();
+    expect(setView(poster, { ...poster.view })).toBe(poster);
+    const moved = setView(poster, { ...poster.view, zoom: poster.view.zoom + 1 });
+    expect(moved.view.zoom).toBe(poster.view.zoom + 1);
+    expect(setView(poster, { center: [500, -500], zoom: 99, bearing: 720 }).view).toEqual({
+      center: [180, -90],
+      zoom: 22,
+      bearing: 180,
+    });
   });
 });
