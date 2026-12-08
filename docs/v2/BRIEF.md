@@ -127,3 +127,24 @@ original (simple SVGs we draw, shipped as static files) or come from an openly l
   `docs/v2/QUESTIONS.md`, each with the assumption you took meanwhile.
 - When you finish, write a detailed report to the scratchpad `reports/` dir and reply with a short
   summary (at most 200 words): what is done, what is not, and anything that blocks others.
+
+## Research results (read the reports before phase 2/3 work)
+
+Reports are in the scratchpad `reports/`: `export-research.md`, `braid-integration.md` and
+`samples.md`. Sample networks (licensed for redistribution, with `ATTRIBUTION.md`) are in
+`ref/samples/`.
+
+- **The old Mapbox token is revoked** (HTTP 401, verified 2026-12-08). Basemaps therefore come
+  from a provider abstraction with three kinds: `plain` (deck.gl only, no tiles, used in tests),
+  `openfreemap` (MapLibre GL + OpenFreeMap styles, keyless, OSM attribution, the default street
+  background), and `mapbox` (Mapbox GL v3, offered only when `NEXT_PUBLIC_MAPBOX_TOKEN` is set
+  and valid). Mapbox posters show the Mapbox logo and "© Mapbox © OpenStreetMap".
+- **Braid in Next:** load the map with `dynamic(..., { ssr: false })`. The CSP `script-src` needs
+  `'wasm-unsafe-eval'`, and map libraries need `worker-src blob:`. Feed braid one LineString per
+  route (the longest part), not every part. Key routes by Transitland's numeric `id`, because
+  `onestop_id` is not unique. Width and spacing are in pixels and depend on zoom. Stop dots must
+  snap to the shifted lanes: subclass BraidLayer and read `state.result`. See the report.
+- **Stops** come in internal-id order: order them by projecting onto the route line. Colors are
+  often null, so assign a palette.
+- **Export:** tiled offscreen rendering, frame painted on canvas, streamed PNG/PDF
+  (`@cantoo/pdf-lib`). A0 defaults to 150 to 200 DPI. See the report.
