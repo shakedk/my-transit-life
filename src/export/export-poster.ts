@@ -92,6 +92,12 @@ export class ExportError extends Error {
 
 /** Rows read from the band canvas and sent to the encoder at a time. */
 const STRIP_ROWS = 256;
+/**
+ * Rows painted above and below each band and thrown away: text and shapes that cross a band's
+ * edge are then drawn with the same context in both bands (canvas anti-aliasing near a canvas
+ * edge can differ, which showed as faint seams through big letters).
+ */
+const BAND_MARGIN = 64;
 
 /** The poster as it will be exported: on the chosen paper. */
 function onPaper(poster: Poster, paper: PaperSize): Poster {
@@ -169,7 +175,10 @@ interface Session {
   band: CanvasRenderingContext2D | null;
 }
 
-/** Paints one band (see the top of the file) on `ctx`, whose first row is output row band.y. */
+/**
+ * Paints one band (see the top of the file) on `ctx`, whose first row is output row
+ * band.y − BAND_MARGIN.
+ */
 async function paintBand(
   ctx: CanvasRenderingContext2D,
   band: ExportPlan['bands'][number],
@@ -183,8 +192,9 @@ async function paintBand(
     onTile: () => void;
   },
 ): Promise<void> {
-  const o: PaintOptions = { scale: plan.scale, offsetY: band.y };
-  paintPaper(ctx, fitted, { width: plan.width, height: band.height });
+  const top0 = band.y - BAND_MARGIN;
+  const o: PaintOptions = { scale: plan.scale, offsetY: top0 };
+  paintPaper(ctx, fitted, { width: plan.width, height: band.height + 2 * BAND_MARGIN });
   paintItems(ctx, fitted.under, o);
   // The map's own background, then its tiles.
   const { map } = plan;
@@ -193,12 +203,12 @@ async function paintBand(
   if (bottom > top && map.width > 0) {
     ctx.save();
     ctx.fillStyle = fitted.map.background;
-    ctx.fillRect(map.x, top - band.y, map.width, bottom - top);
+    ctx.fillRect(map.x, top - top0, map.width, bottom - top);
     ctx.restore();
     for (const tile of band.tiles) {
       if (!session.renderer) break;
       // oxlint-disable-next-line no-await-in-loop -- tiles share one offscreen map: one at a time
-      await session.renderer.renderTile(tile, ctx, band.y);
+      await session.renderer.renderTile(tile, ctx, top0);
       extras.onTile();
     }
     if (extras.logo) {
@@ -206,16 +216,16 @@ async function paintBand(
       const r = logoRect(plan, extras.paperWidthMm, aspect);
       ctx.save();
       ctx.beginPath();
-      ctx.rect(map.x, map.y - band.y, map.width, map.height);
+      ctx.rect(map.x, map.y - top0, map.width, map.height);
       ctx.clip();
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(extras.logo, r.x, r.y - band.y, r.width, r.height);
+      ctx.drawImage(extras.logo, r.x, r.y - top0, r.width, r.height);
       ctx.restore();
     }
   }
   paintItems(ctx, fitted.over, o);
-  paintStickers(ctx, extras.stickers, { width: plan.width, height: plan.height }, band.y);
+  paintStickers(ctx, extras.stickers, { width: plan.width, height: plan.height }, top0);
 }
 
 /**
@@ -280,7 +290,7 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
         limits,
         tileSize,
       });
-      session.band = createBandCanvas(candidate.width, candidate.tile.inner);
+      session.band = createBandCanvas(candidate.width, candidate.tile.inner + 2 * BAND_MARGIN);
       if (session.band) {
         plan = candidate;
         break;
@@ -338,7 +348,7 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
       });
       for (let y = 0; y < band.height; y += STRIP_ROWS) {
         const rows = Math.min(STRIP_ROWS, band.height - y);
-        const strip = ctx.getImageData(0, y, plan.width, rows);
+        const strip = ctx.getImageData(0, BAND_MARGIN + y, plan.width, rows);
         // oxlint-disable-next-line no-await-in-loop -- rows must reach the encoder in order
         await encoder.push(strip.data, rows);
         throwIfAborted(signal);
