@@ -1,0 +1,46 @@
+{
+  "operators": [
+    {
+      "agencies": [
+        {
+          "agency_id": "OP14161",
+          "agency_name": "London Underground (TfL)",
+          "geometry": {
+            "coordinates": [
+              [
+                [-0.19482833393, 51.40242079442],
+                [-0.4458631996, 51.45836287772],
+                [-0.49048970761, 51.47000631166],
+                [-0.61124673115, 51.70520771113],
+                [0.1137738958, 51.69350913044],
+                [0.25135678905, 51.55933287601],
+                [-0.19482833393, 51.40242079442]
+              ]
+            ],
+            "type": "Polygon"
+          },
+          "id": 4138923,
+          "places": [
+            { "adm0_name": "United Kingdom", "adm1_name": "Westminster", "city_name": "London" }
+          ],
+          "route_types": [1],
+          "route_types_basic": [1]
+        }
+      ],
+      "feeds": [
+        {
+          "id": 1341,
+          "name": "United Kingdom Department for Transport Bus Open Data Service",
+          "onestop_id": "f-bus~dft~gov~uk",
+          "spec": "GTFS"
+        }
+      ],
+      "id": 14417854,
+      "name": "London Underground (TfL)",
+      "onestop_id": "o-gcpv-londonundergroundtfl",
+      "short_name": null,
+      "tags": null,
+      "website": null
+    }
+  ]
+}

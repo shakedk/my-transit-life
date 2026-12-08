@@ -1,21 +1,49 @@
-// Agent A (data) owns this file. PLACEHOLDER: replace the body, keep the exported signature.
+// Agent A (data) owns this file. The one provider the editor uses, and the step that turns a
+// picked route into poster pieces.
 //
-// The one provider the editor uses. The real one combines the bundled sample networks (always
-// there, no key) with the live Transitland data from our /api routes (when the server has a key),
-// and caches results in memory.
+// getNetworkProvider() combines the bundled sample networks (always there, no key) with live
+// Transitland data from our /api routes (when the server has a key); see app-provider.ts.
 
-import type { NetworkProvider } from '@/domain/network';
+import type { HexColor } from '@/domain/geo';
+import type { CallOptions, RouteSummary } from '@/domain/network';
+import type { PosterRoute, PosterStop } from '@/domain/poster';
+import { createAppProvider, type AppNetworkProvider } from './app-provider';
+import { createLiveProvider } from './live-provider';
+import { createSampleProvider } from './sample-provider';
+import { toPosterRoute, toPosterStops } from './to-poster';
 
-const emptyProvider: NetworkProvider = {
-  source: 'sample',
-  listNetworks: () => Promise.resolve([]),
-  listRoutes: () => Promise.resolve([]),
-  getRouteGeometry: (routeId) =>
-    Promise.reject(new Error(`No data provider yet (route ${routeId}).`)),
-  listStops: () => Promise.resolve([]),
-};
+export type { AppNetworkProvider, LiveStatus, NetworkSearchResult } from './app-provider';
+export { LIVE_OFF_NOTICE } from './app-provider';
 
-/** The app's network data provider (one per page). */
-export function getNetworkProvider(): NetworkProvider {
-  return emptyProvider;
+let shared: AppNetworkProvider | undefined;
+
+/** The app's network data provider (one per page, so its caches are shared). */
+export function getNetworkProvider(): AppNetworkProvider {
+  shared ??= createAppProvider(createLiveProvider(), createSampleProvider());
+  return shared;
+}
+
+/** A picked route, ready for the poster. */
+export interface LoadedRoute {
+  route: PosterRoute;
+  /** Its stops in order along it, platforms merged; add them with mergePosterStops. */
+  stops: PosterStop[];
+}
+
+/**
+ * Loads a route's geometry and stops (in parallel) and converts them for the poster.
+ * `color` is used when the feed has none: pass pickRouteColor(route, poster's route colors).
+ */
+export async function loadPosterRoute(
+  route: RouteSummary,
+  color: HexColor,
+  options: CallOptions & { provider?: AppNetworkProvider } = {},
+): Promise<LoadedRoute> {
+  const provider = options.provider ?? getNetworkProvider();
+  const call: CallOptions = options.signal ? { signal: options.signal } : {};
+  const [geometry, stops] = await Promise.all([
+    provider.getRouteGeometry(route.id, call),
+    provider.listStops(route.id, call),
+  ]);
+  return { route: toPosterRoute(route, geometry, color), stops: toPosterStops(stops, route.id) };
 }

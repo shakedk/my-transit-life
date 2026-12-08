@@ -1,0 +1,241 @@
+import { describe, expect, it } from 'vitest';
+import type { LonLat } from '@/domain/geo';
+import type { RouteSummary, StopSummary } from '@/domain/network';
+import {
+  createPoster,
+  parsePoster,
+  PLAIN_BASEMAP,
+  POSTER_LIMITS,
+  posterRouteSchema,
+  posterStopSchema,
+  type PosterStop,
+} from '@/domain/poster';
+import { lineLengthMeters } from './geometry';
+import { pickRouteColor } from './palette';
+import { BVG_SAMPLE, diskSampleProvider, LONDON_SAMPLE } from './test-samples';
+import {
+  baseName,
+  mergePosterStops,
+  removeRouteStops,
+  sharedSuffix,
+  stopLabels,
+  toPosterNetwork,
+  toPosterRoute,
+  toPosterStops,
+} from './to-poster';
+
+const samples = diskSampleProvider();
+
+async function sampleRoute(networkId: string, shortName: string) {
+  const routes = await samples.listRoutes(networkId);
+  const route = routes.find((r) => r.shortName === shortName);
+  if (!route) throw new Error(`No sample route ${shortName}`);
+  const [geometry, stops] = await Promise.all([
+    samples.getRouteGeometry(route.id),
+    samples.listStops(route.id),
+  ]);
+  return { route, geometry, stops };
+}
+
+function stop(id: string, name: string, position: LonLat, station: string | null = null) {
+  const summary: StopSummary = { id, onestopId: null, name, station, position };
+  return summary;
+}
+
+describe('toPosterNetwork', () => {
+  it('keeps the source and the credit', async () => {
+    const network = await samples.getNetwork(BVG_SAMPLE);
+    expect(toPosterNetwork(network)).toEqual({
+      source: 'sample',
+      id: BVG_SAMPLE,
+      name: 'Berliner Verkehrsbetriebe',
+      attribution: network.attribution,
+    });
+  });
+});
+
+describe('toPosterRoute', () => {
+  it("keeps only the longest line and the feed's color", async () => {
+    const { route, geometry } = await sampleRoute(BVG_SAMPLE, 'U1');
+    const poster = toPosterRoute(route, geometry, '#000000');
+    expect(posterRouteSchema.parse(poster)).toEqual(poster);
+    expect(poster.color).toBe('#7DAD4C');
+    expect(poster.name).toBe('U1');
+    expect(poster.geometry.coordinates).toHaveLength(1);
+    const longest = Math.max(...geometry.geometry.coordinates.map((l) => lineLengthMeters(l)));
+    expect(lineLengthMeters(poster.geometry.coordinates[0]!)).toBe(longest);
+  });
+
+  it('uses the given color when the feed has none', async () => {
+    const { route, geometry } = await sampleRoute(LONDON_SAMPLE, 'Circle');
+    expect(route.color).toBeNull();
+    const color = pickRouteColor(route, []);
+    expect(toPosterRoute(route, geometry, color).color).toBe(color);
+  });
+
+  it("refuses another route's geometry", async () => {
+    const u1 = await sampleRoute(BVG_SAMPLE, 'U1');
+    const u2 = await sampleRoute(BVG_SAMPLE, 'U2');
+    expect(() => toPosterRoute(u1.route, u2.geometry, '#000000')).toThrow(/Geometry of route/u);
+  });
+});
+
+describe('labels', () => {
+  it('drop a qualifier most stops repeat', () => {
+    expect(
+      stopLabels(['U Uhlandstr. (Berlin)', 'U Kurfürstendamm (Berlin)', 'Zoo (Berlin)']),
+    ).toEqual(['U Uhlandstr.', 'U Kurfürstendamm', 'Zoo']);
+    expect(
+      stopLabels([
+        'Kenton Underground Station',
+        'South Kenton Station',
+        'Warwick Avenue',
+        'Baker Street Underground Station',
+        'Oxford Circus Underground Station',
+      ]),
+    ).toEqual([
+      'Kenton',
+      'South Kenton Station',
+      'Warwick Avenue',
+      'Baker Street',
+      'Oxford Circus',
+    ]);
+  });
+
+  it('keep street names and short lists as they are', () => {
+    const streets = ['Berliner Straße', 'Frankfurter Straße', 'Karl-Marx-Straße', 'Alexanderplatz'];
+    expect(stopLabels(streets)).toEqual(streets);
+    expect(sharedSuffix(['A (X)', 'B (X)'])).toBeNull();
+    expect(sharedSuffix([])).toBeNull();
+    expect(sharedSuffix(['A (X)', 'B (Y)', 'C (Z)', 'D'])).toBeNull();
+  });
+
+  it('compare stations without their qualifiers', () => {
+    expect(baseName('S+U Zoologischer Garten Bhf (Berlin)')).toBe('s+u zoologischer garten');
+    expect(baseName('South Kenton Underground Station')).toBe('south kenton');
+    expect(baseName('South Kenton Station')).toBe('south kenton');
+    expect(baseName('Edgware Road (Bakerloo) Underground Station')).toBe('edgware road');
+    expect(baseName('Station')).toBe('station');
+    expect(baseName('  ')).toBe('');
+  });
+});
+
+describe('toPosterStops', () => {
+  it("merges U1's platform pairs into its 13 stations, in order", async () => {
+    const { route, stops } = await sampleRoute(BVG_SAMPLE, 'U1');
+    expect(stops).toHaveLength(27);
+    const poster = toPosterStops(stops, route.id);
+    for (const s of poster) expect(posterStopSchema.parse(s)).toEqual(s);
+    expect(poster.map((s) => s.label.text)).toEqual([
+      'U Uhlandstr.',
+      'U Kurfürstendamm',
+      'U Wittenbergplatz',
+      'U Nollendorfplatz',
+      'U Kurfürstenstr.',
+      'U Gleisdreieck',
+      'U Möckernbrücke',
+      'U Hallesches Tor',
+      'U Prinzenstr.',
+      'U Kottbusser Tor',
+      'U Görlitzer Bahnhof',
+      'U Schlesisches Tor',
+      'S+U Warschauer Str.',
+    ]);
+    expect(poster[0]).toMatchObject({
+      id: stops[0]!.id,
+      name: 'U Uhlandstr. (Berlin)',
+      routeIds: [route.id],
+      dot: null,
+      label: { visible: true, offset: [12, 0], anchor: 'start' },
+    });
+    // The merged stop sits between its platforms.
+    const [a, b] = stops.slice(0, 2).map((s) => s.position);
+    expect(poster[0]!.position[0]).toBeCloseTo((a![0] + b![0]) / 2, 9);
+  });
+
+  it("merges London's 'X Station' and 'X Underground Station' with the shorter label", async () => {
+    const { route, stops } = await sampleRoute(LONDON_SAMPLE, 'Bakerloo');
+    const poster = toPosterStops(stops, route.id);
+    expect(poster.length).toBeLessThan(stops.length);
+    const kenton = poster.filter((s) => baseName(s.name) === 'south kenton');
+    expect(kenton).toHaveLength(1);
+    expect(kenton[0]!.label.text).toBe('South Kenton');
+    expect(new Set(poster.map((s) => s.id)).size).toBe(poster.length);
+  });
+
+  it('keeps same-name stops far apart separate, and handles no stops', () => {
+    const far = toPosterStops(
+      [stop('1', 'Bahnhof', [13, 52]), stop('2', 'Bahnhof', [13, 52.01])],
+      'r',
+    );
+    expect(far.map((s) => s.id)).toEqual(['1', '2']);
+    expect(toPosterStops([], 'r')).toEqual([]);
+  });
+
+  it('caps long names and labels', () => {
+    const [s] = toPosterStops([stop('1', 'x'.repeat(200), [13, 52])], 'r');
+    expect(s!.label.text).toHaveLength(POSTER_LIMITS.label);
+  });
+});
+
+describe('mergePosterStops and removeRouteStops', () => {
+  it('share interchange stations between U1 and U2', async () => {
+    const u1 = await sampleRoute(BVG_SAMPLE, 'U1');
+    const u2 = await sampleRoute(BVG_SAMPLE, 'U2');
+    const first = toPosterStops(u1.stops, u1.route.id);
+    const second = toPosterStops(u2.stops, u2.route.id);
+    const merged = mergePosterStops(first, second);
+    const shared = merged.filter((s) => s.routeIds.length === 2).map((s) => s.label.text);
+    expect(shared).toEqual(['U Wittenbergplatz', 'U Nollendorfplatz', 'U Gleisdreieck']);
+    expect(merged).toHaveLength(first.length + second.length - 3);
+    // The inputs are not changed.
+    expect(first.every((s) => s.routeIds.length === 1)).toBe(true);
+
+    const back = removeRouteStops(merged, u2.route.id);
+    expect(back).toEqual(first);
+    expect(removeRouteStops(back, u1.route.id)).toEqual([]);
+  });
+
+  it('merges the same id, adds nothing twice, and stops at the cap', () => {
+    const one = toPosterStops([stop('a', 'A', [13, 52])], 'r1');
+    const again = toPosterStops([stop('a', 'A elsewhere', [14, 53])], 'r2');
+    expect(mergePosterStops(one, again)).toEqual([{ ...one[0], routeIds: ['r1', 'r2'] }]);
+    expect(mergePosterStops(one, one)).toEqual(one);
+
+    const full: PosterStop[] = Array.from({ length: POSTER_LIMITS.stops }, (_, i) => ({
+      ...one[0]!,
+      id: `s${i}`,
+      name: `S${i}`,
+      position: [i / 1000, 0],
+    }));
+    expect(mergePosterStops(full, toPosterStops([stop('new', 'New', [50, 50])], 'r'))).toHaveLength(
+      POSTER_LIMITS.stops,
+    );
+  });
+});
+
+describe('a poster built from sample data', () => {
+  it('passes the poster schema', async () => {
+    const network = await samples.getNetwork(BVG_SAMPLE);
+    const picked: { route: RouteSummary; color: string }[] = [];
+    let poster = createPoster({ id: 'test', basemap: PLAIN_BASEMAP });
+    poster = { ...poster, network: toPosterNetwork(network) };
+    for (const name of ['U1', 'M10', '100']) {
+      // oxlint-disable-next-line no-await-in-loop -- each route's color depends on the ones before
+      const { route, geometry, stops } = await sampleRoute(BVG_SAMPLE, name);
+      const color = pickRouteColor(
+        route,
+        poster.routes.map((r) => r.color),
+      );
+      picked.push({ route, color });
+      poster = {
+        ...poster,
+        routes: [...poster.routes, toPosterRoute(route, geometry, color)],
+        stops: mergePosterStops(poster.stops, toPosterStops(stops, route.id)),
+      };
+    }
+    const parsed = parsePoster(poster);
+    expect(parsed.ok).toBe(true);
+    expect(new Set(picked.map((p) => p.color)).size).toBe(3);
+  });
+});

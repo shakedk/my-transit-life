@@ -1,11 +1,10 @@
-// Agent A (data) owns src/app/api. PLACEHOLDER: the real handler validates `search` with zod,
-// calls Transitland with the server-only key (src/server), caches, rate-limits and times out.
+// GET /api/networks: the Transitland proxy (see src/server/handlers.ts for the parameters).
+// Agent A (data) owns src/app/api. Server-only: the key never leaves src/server.
+import { apiContext } from '@/server/context';
+import { handleNetworks } from '@/server/handlers';
 
-import type { ApiError } from '@/domain/network';
+export const dynamic = 'force-dynamic';
 
-export function GET(): Response {
-  const body: ApiError = {
-    error: { code: 'unavailable', message: 'Live network search is not ready yet.' },
-  };
-  return Response.json(body, { status: 503 });
+export function GET(request: Request): Promise<Response> {
+  return handleNetworks(request, apiContext());
 }

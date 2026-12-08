@@ -1,0 +1,144 @@
+{
+  "feeds": [
+    {
+      "authorization": { "info_url": "", "param_name": "token", "type": "query_param" },
+      "feed_state": {
+        "feed_version": {
+          "feed_version_gtfs_import": {
+            "exception_log": "",
+            "id": 698028,
+            "in_progress": false,
+            "success": true
+          },
+          "fetched_at": "2026-12-02T09:21:00.710112Z",
+          "geometry": {
+            "coordinates": [
+              [
+                [0.000017, 0.000054],
+                [-25.409689, 0.003881],
+                [-8.579715, 41.759879],
+                [-0.149079, 51.492186],
+                [10.759301, 59.911605],
+                [24.91466, 60.151279],
+                [159.282178, 51.261044],
+                [0.000017, 0.000054]
+              ]
+            ],
+            "type": "Polygon"
+          },
+          "id": 760888,
+          "sha1": "be159eac8e63e03f91a5a3138450368bb5073529",
+          "url": "https://gtfs-source-feeds.transit.land/delfi-germany.zip"
+        }
+      },
+      "feed_versions": [
+        {
+          "earliest_calendar_date": "2026-11-14",
+          "fetched_at": "2026-12-02T09:21:00.710112Z",
+          "id": 760888,
+          "latest_calendar_date": "2027-03-31",
+          "sha1": "be159eac8e63e03f91a5a3138450368bb5073529",
+          "url": "https://gtfs-source-feeds.transit.land/delfi-germany.zip"
+        },
+        {
+          "earliest_calendar_date": "2026-11-07",
+          "fetched_at": "2026-11-24T21:25:11.596441Z",
+          "id": 757204,
+          "latest_calendar_date": "2027-03-31",
+          "sha1": "4378328d9f0985445f7cc6e3472f66cb5833618e",
+          "url": "https://gtfs-source-feeds.transit.land/delfi-germany.zip"
+        },
+        {
+          "earliest_calendar_date": "2026-10-31",
+          "fetched_at": "2026-11-19T23:00:26.870288Z",
+          "id": 754666,
+          "latest_calendar_date": "2027-03-31",
+          "sha1": "cd55abf41100658b2e4486568501435bacf70d72",
+          "url": "https://gtfs-source-feeds.transit.land/delfi-germany.zip"
+        },
+        {
+          "earliest_calendar_date": "2026-10-24",
+          "fetched_at": "2026-11-11T03:49:06.001196Z",
+          "id": 749885,
+          "latest_calendar_date": "2026-12-12",
+          "sha1": "ae3fd72eb03798b90c5a94c0067dbb2944a1fa30",
+          "url": "https://gtfs-source-feeds.transit.land/delfi-germany.zip"
+        },
+        {
+          "earliest_calendar_date": "2026-10-17",
+          "fetched_at": "2026-11-03T21:07:35.842835Z",
+          "id": 746180,
+          "latest_calendar_date": "2026-12-12",
+          "sha1": "83ac16c0a0927e3809cc51b204287ec879da1ec5",
+          "url": "https://gtfs-source-feeds.transit.land/delfi-germany.zip"
+        },
+        {
+          "earliest_calendar_date": "2026-10-10",
+          "fetched_at": "2026-10-28T03:18:00.444824Z",
+          "id": 742546,
+          "latest_calendar_date": "2026-12-12",
+          "sha1": "df43638af7887d353a8acffd1a4d17ce307a7cbd",
+          "url": "https://gtfs-source-feeds.transit.land/delfi-germany.zip"
+        },
+        {
+          "earliest_calendar_date": "2026-10-03",
+          "fetched_at": "2026-10-21T22:42:39.322114Z",
+          "id": 739585,
+          "latest_calendar_date": "2026-12-12",
+          "sha1": "3f1009acdb43825034aab677d439d45830331ea0",
+          "url": "https://gtfs-source-feeds.transit.land/delfi-germany.zip"
+        },
+        {
+          "earliest_calendar_date": "2026-09-26",
+          "fetched_at": "2026-10-17T18:15:08.189774Z",
+          "id": 737745,
+          "latest_calendar_date": "2026-12-12",
+          "sha1": "581d1b85902ba6b6eb99f3c9621a203991e6338d",
+          "url": "https://gtfs-source-feeds.transit.land/delfi-germany.zip"
+        }
+      ],
+      "id": 11475,
+      "languages": null,
+      "license": {
+        "attribution_instructions": "",
+        "attribution_text": "Data source: DELFI e.V. (www.delfi.de), via www.opendata-oepnv.de, licensed under CC BY 4.0. Contains shapes derived from OpenStreetMap, (c) OpenStreetMap contributors, available under the Open Database License.",
+        "commercial_use_allowed": "yes",
+        "create_derived_product": "yes",
+        "redistribution_allowed": "yes",
+        "share_alike_optional": "no",
+        "spdx_identifier": "",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "use_without_attribution": "no"
+      },
+      "name": "Germany (DELFI)",
+      "onestop_id": "f-delfi~de",
+      "spec": "GTFS",
+      "tags": null,
+      "urls": {
+        "gbfs_auto_discovery": "",
+        "mds_provider": "",
+        "realtime_alerts": "",
+        "realtime_trip_updates": "",
+        "realtime_vehicle_positions": "",
+        "static_current": "https://gtfs-source-feeds.transit.land/delfi-germany.zip",
+        "static_historic": [
+          "https://download.gtfs.de/germany/fv_free/latest.zip",
+          "https://download.gtfs.de/germany/rv_free/latest.zip",
+          "https://download.gtfs.de/germany/nv_free/latest.zip",
+          "https://www.avv-augsburg.de/fileadmin/user_upload/OpenData/GTFS_AVV.zip",
+          "https://projekte.kvv-efa.de/GTFS/google_transit.zip",
+          "https://www.mvv-muenchen.de/fileadmin/mediapool/developer/opendata/gesamt_gtfs.zip",
+          "https://www.mvv-muenchen.de/fileadmin/mediapool/developer/opendata/mvv_gtfs.zip",
+          "https://www.mvv-muenchen.de/fileadmin/mediapool/02-Fahrplanauskunft/03-Downloads/openData/mvv_gtfs.zip",
+          "https://www.mvv-muenchen.de/fileadmin/mediapool/02-Fahrplanauskunft/03-Downloads/openData/mvv_ohneShape_20241004095702.zip",
+          "https://www.mdv.de/media/file/f36bb2e5",
+          "https://opendata.leipzig.de/dataset/8803f612-2ce1-4643-82d1-213434889200/resource/b38955c4-431c-4e8b-a4ef-9964a3a2c95d/download/gtfsmdvlvb.zip",
+          "https://gtfs-sandbox-dds.rnv-online.de/latest/gtfs.zip",
+          "https://opendata.rnv-online.de/sites/default/files/2021_rnv-GTFS.zip",
+          "https://www.nvbw.de/fileadmin/user_upload/service/open_data/fahrplandaten_ohne_liniennetz/vgf.zip"
+        ],
+        "static_planned": []
+      }
+    }
+  ]
+}
