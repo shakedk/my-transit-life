@@ -7,6 +7,9 @@
     ".next/**",
     "next-env.d.ts",
     "test-results/**",
-    "playwright-report/**"
+    "playwright-report/**",
+    "docs/v2/BRIEF.md",
+    "docs/v2/DECISIONS.md",
+    "docs/v2/QUESTIONS.md"
   ]
 }
