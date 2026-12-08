@@ -1,65 +1,191 @@
 'use client';
-// Agent B (map/render) owns this file. PLACEHOLDER: replace the body, keep the props.
+// Draws a whole poster from its document: the paper at its exact aspect (A4–A0, portrait or
+// landscape) scaled to fit, the layout's frame (title, subtitle, badge, legend, facts, credits,
+// footer), the map (routes side by side with transit-braid, stops, labels) and the stickers.
+// It reads nothing but its props, so the editor preview and the export draw the same thing.
 //
-// Draws a whole poster from its document: paper, layout, map (basemap + routes side by side
-// with transit-braid + stops and labels), title, stickers. It reads nothing but its props, so
-// the editor preview and the export draw the same thing. The real map part must load on the
-// client only (next/dynamic with ssr: false): deck.gl, MapLibre and Mapbox need the browser.
+// Interaction (when `interactive`): pan/zoom the map, click to select, drag labels, stops and
+// stickers. Every change is reported through a callback; PosterView never edits the document.
+// The map loads on the client only (next/dynamic, ssr: false): deck.gl, MapLibre and Mapbox
+// need the browser.
 
-import type { CSSProperties } from 'react';
-import { FONTS } from '@/domain/fonts';
-import type { LonLat } from '@/domain/geo';
-import type { Poster, PosterView as MapView, Sticker } from '@/domain/poster';
+import dynamic from 'next/dynamic';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { posterUnits } from '@/domain/paper';
+import type { Poster } from '@/domain/poster';
+import { basemapAttribution, basemapBackground } from '@/map/basemaps';
+import { computeFrame } from './compute-frame';
+import { fitFrame } from './fit-frame';
+import { FrameItems } from './Frame';
+import type { RenderLayoutId } from './layouts';
+import { canvasMeasure } from './measure';
+import styles from './PosterView.module.css';
+import { Stickers } from './Stickers';
+import type { MapStatus, PosterCallbacks, PosterSelection } from './types';
+import { useFontsReady } from './use-fonts';
 
-/** Something on the poster the user can select (and, in phase 3, drag). */
-export type PosterSelection =
-  | { kind: 'route'; id: string }
-  | { kind: 'stop'; id: string }
-  | { kind: 'label'; id: string }
-  | { kind: 'sticker'; id: string };
+export type { MapStatus, PosterCallbacks, PosterSelection } from './types';
+export { fitPosterView, type FitOptions } from './fit';
+export { LAYOUTS, RENDER_LAYOUT_IDS, type RenderLayoutId } from './layouts';
 
-export interface PosterViewProps {
+const PosterMap = dynamic(() => import('@/map/PosterMap'), { ssr: false });
+
+export interface PosterViewProps extends PosterCallbacks {
   poster: Poster;
   /** NEXT_PUBLIC_MAPBOX_TOKEN when set; without it Mapbox backgrounds draw their fallback color. */
   mapboxToken?: string | null | undefined;
   /** True in the editor (pan, zoom, select, drag); false for thumbnails and export. */
   interactive?: boolean | undefined;
-  /** The user panned, zoomed or rotated the map (zoom at POSTER_WIDTH_UNITS, see paper.ts). */
-  onViewChange?: ((view: MapView) => void) | undefined;
-  onSelect?: ((selection: PosterSelection | null) => void) | undefined;
-  /** Phase 3 drags: a stop moved, a label moved (offset in poster units), a sticker changed. */
-  onStopMove?: ((stopId: string, position: LonLat) => void) | undefined;
-  onLabelMove?: ((stopId: string, offset: [number, number]) => void) | undefined;
-  onStickerChange?: ((sticker: Sticker) => void) | undefined;
+  /** What is selected: a stop or label gets a ring, a sticker its handles. */
+  selection?: PosterSelection | null | undefined;
+  /** Uploaded sticker images by asset id, as blob: URLs the editor made from checked bytes. */
+  stickerImages?: Readonly<Record<string, string>> | undefined;
+  /**
+   * `width` (default): the poster is as wide as its box (set the width with `className`) and as
+   * tall as its paper. `contain`: it fills its box and fits the paper inside, centered.
+   */
+  fit?: 'width' | 'contain' | undefined;
+  /** Draw with a layout the schema does not have yet (`swiss`); see layouts.ts. */
+  layoutOverride?: RenderLayoutId | undefined;
+  /** The map's progress: loading, ready (routes drawn), errors. */
+  onMapStatus?: ((status: MapStatus) => void) | undefined;
   className?: string | undefined;
 }
 
-export function PosterView({ poster, className }: PosterViewProps) {
-  const size = posterUnits(poster.layout.paper, poster.layout.orientation);
-  const background =
-    poster.basemap.kind === 'plain' ? poster.basemap.color : poster.basemap.fallbackColor;
-  const style: CSSProperties = {
-    aspectRatio: `${size.width} / ${size.height}`,
-    background: poster.palette.paper,
-    color: poster.palette.ink,
-    display: 'flex',
-    flexDirection: 'column',
-    padding: '4%',
-    gap: '3%',
+/** Watches an element's content size. */
+function useSize(): [React.RefObject<HTMLElement | null>, { width: number; height: number }] {
+  const ref = useRef<HTMLElement | null>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const update = () => {
+      const r = el.getBoundingClientRect();
+      setSize((s) =>
+        Math.abs(s.width - r.width) < 0.5 && Math.abs(s.height - r.height) < 0.5
+          ? s
+          : { width: r.width, height: r.height },
+      );
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, size];
+}
+
+export function PosterView(props: PosterViewProps) {
+  const {
+    poster,
+    mapboxToken = null,
+    interactive = false,
+    selection = null,
+    stickerImages,
+    fit = 'width',
+    layoutOverride,
+    onMapStatus,
+    className,
+    onViewChange,
+    onSelect,
+    onStopMove,
+    onLabelMove,
+    onStickerChange,
+  } = props;
+  const [rootRef, box] = useSize();
+  const units = posterUnits(poster.layout.paper, poster.layout.orientation);
+  const aspect = units.height / units.width;
+  const paperWidth = Math.max(
+    0,
+    fit === 'contain' ? Math.min(box.width, box.height / aspect) : box.width,
+  );
+  const paperHeight = paperWidth * aspect;
+  const scale = paperWidth / units.width;
+
+  const { basemap } = poster;
+  const mapBackground = basemapBackground(basemap, poster.palette.paper);
+  // Mapbox draws nothing without a token, so it needs no credit then.
+  const mapCredit = basemap.kind === 'mapbox' && !mapboxToken ? null : basemapAttribution(basemap);
+  const frame = useMemo(
+    () =>
+      computeFrame(poster, {
+        mapBackground,
+        mapAttribution: mapCredit,
+        layoutId: layoutOverride,
+        placeholders: interactive,
+      }),
+    [poster, mapBackground, mapCredit, layoutOverride, interactive],
+  );
+  const fontsReady = useFontsReady([poster.fonts.title, poster.fonts.body]);
+  const fitted = useMemo(
+    () => (fontsReady ? fitFrame(frame, canvasMeasure) : null),
+    [frame, fontsReady],
+  );
+
+  const mapRect = frame.map.rect;
+  const mapStyle: CSSProperties = {
+    left: `${mapRect.x * scale}px`,
+    top: `${mapRect.y * scale}px`,
+    width: `${mapRect.width * scale}px`,
+    height: `${mapRect.height * scale}px`,
+    background: mapBackground,
   };
+  const rootStyle: CSSProperties =
+    fit === 'contain' ? {} : { aspectRatio: `${units.width} / ${units.height}` };
+
   return (
     <figure
-      className={className}
-      style={{ ...style, margin: 0 }}
+      ref={rootRef}
+      className={`${styles.root} ${fit === 'contain' ? styles.contain : ''} ${className ?? ''}`}
+      style={rootStyle}
       aria-label={`Poster preview: ${poster.text.title || 'untitled'}`}
       data-testid="poster-view"
+      data-layout={frame.layoutId}
+      data-fonts-ready={fontsReady}
     >
-      <div style={{ flex: 1, background }} />
-      <div style={{ fontFamily: FONTS[poster.fonts.title].family, fontSize: '2rem' }}>
-        {poster.text.title || 'Your title'}
+      <div
+        className={styles.paper}
+        style={{
+          width: `${paperWidth}px`,
+          height: `${paperHeight}px`,
+          background: frame.background,
+        }}
+      >
+        {fitted ? <FrameItems items={fitted.under} scale={scale} /> : null}
+        <div className={styles.map} style={mapStyle}>
+          {paperWidth > 0 ? (
+            <PosterMap
+              poster={poster}
+              width={mapRect.width * scale}
+              height={mapRect.height * scale}
+              posterWidth={paperWidth}
+              mapBackground={mapBackground}
+              mapboxToken={mapboxToken}
+              interactive={interactive}
+              selection={selection}
+              fontsReady={fontsReady}
+              onViewChange={onViewChange}
+              onSelect={onSelect}
+              onStopMove={onStopMove}
+              onLabelMove={onLabelMove}
+              onStatus={onMapStatus}
+            />
+          ) : null}
+        </div>
+        {fitted ? <FrameItems items={fitted.over} scale={scale} /> : null}
+        {poster.stickers.length > 0 ? (
+          <Stickers
+            stickers={poster.stickers}
+            width={paperWidth}
+            height={paperHeight}
+            images={stickerImages}
+            interactive={interactive}
+            selectedId={selection?.kind === 'sticker' ? selection.id : null}
+            onSelect={onSelect}
+            onStickerChange={onStickerChange}
+          />
+        ) : null}
       </div>
-      <div style={{ fontFamily: FONTS[poster.fonts.body].family }}>{poster.text.subtitle}</div>
     </figure>
   );
 }
