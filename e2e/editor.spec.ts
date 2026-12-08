@@ -15,8 +15,8 @@ const stop = (id: string, name: string, lon: number, lat: number, routeIds: stri
   label: { text: name, visible: true, offset: [0, 0], anchor: 'start' },
 });
 
-/** A tiny poster file: two crossing routes, sharing one station. */
-function posterFile(): string {
+/** A tiny poster file: two crossing routes, sharing one station. `edit` changes the poster. */
+function posterFile(edit?: (poster: { stops: ReturnType<typeof stop>[] }) => void): string {
   const now = '2026-12-08T12:00:00.000Z';
   const poster = {
     schemaVersion: 1,
@@ -96,6 +96,7 @@ function posterFile(): string {
     stickers: [],
     view: { center: [13.4, 52.5], zoom: 10, bearing: 0 },
   };
+  edit?.(poster);
   return JSON.stringify({ format: 'transit-life-poster', poster, assets: [] });
 }
 
@@ -310,4 +311,60 @@ test('the home page lists saved posters: open, duplicate, delete', async ({ page
   await page.getByRole('link', { name: 'E2E poster' }).click();
   await expect(page).toHaveURL(/\/editor$/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('E2E poster');
+});
+
+test('a stop label dragged on the poster keeps its place after a reload', async ({ page }) => {
+  // Central's label is placed by hand, 30 units right of and 40 above the stop.
+  const file = posterFile((poster) => {
+    const central = poster.stops.find((s) => s.id === 's2');
+    if (central) central.label.offset = [30, -40];
+  });
+  await page.goto('/editor?new=1&background=plain');
+  await page.getByTestId('import-file-input').setInputFiles({
+    name: 'drag.transit-life.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(file),
+  });
+  await expect(page.getByRole('heading', { name: 'Pick routes' })).toBeVisible();
+  await expect(page.getByTestId('poster-map')).toHaveAttribute('data-status', 'ready');
+  await expect(page.getByTestId('poster-view')).toHaveAttribute('data-fonts-ready', 'true');
+
+  // Central is at the view's center, the middle of the map box; one poster unit is 1/1000 of
+  // the poster's width. Grab the label a little way into its text and drag it.
+  const map = await page.getByTestId('poster-map').boundingBox();
+  const poster = await page.getByTestId('poster-view').boundingBox();
+  if (!map || !poster) throw new Error('no poster on the page');
+  const u = poster.width / 1000;
+  const start = {
+    x: map.x + map.width / 2 + 30 * u + 18 * u * 1.2,
+    y: map.y + map.height / 2 - 40 * u,
+  };
+  const move = { x: 64, y: 48 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + move.x, start.y + move.y, { steps: 8 });
+  await page.mouse.up();
+
+  // The drag selected the label and stored its new offset (one undo step).
+  const inspector = page.getByTestId('inspector');
+  await expect(inspector).toContainText('Central');
+  const offsetX = inspector.getByRole('slider', { name: 'Offset X' });
+  const offsetY = inspector.getByRole('slider', { name: 'Offset Y' });
+  const expected = { x: 30 + move.x / u, y: -40 + move.y / u };
+  const near = async (slider: typeof offsetX, value: number) =>
+    expect.poll(async () => Math.abs(Number(await slider.inputValue()) - value)).toBeLessThan(4);
+  await near(offsetX, expected.x);
+  await near(offsetY, expected.y);
+  await waitSaved(page);
+
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await step(page, 3).click();
+  await page
+    .getByRole('button', { name: /^Central/ })
+    .first()
+    .click();
+  await expect(inspector).toContainText('By hand');
+  await near(offsetX, expected.x);
+  await near(offsetY, expected.y);
 });

@@ -507,13 +507,16 @@ export default function PosterMap(props: PosterMapProps) {
     latest.current.onStatus?.(status);
   }, [status]);
 
+  // The arrow keys pan the map only while nothing is selected: with a selection they belong to
+  // the editor, which nudges the selected stop, label or sticker.
+  const keyboardPans = selection === null;
   const controller = useMemo(
     () =>
       interactive
         ? {
             dragRotate: true,
             touchRotate: true,
-            keyboard: true,
+            keyboard: keyboardPans,
             // Off: with it, deck.gl holds every click back to see if a second one follows, and
             // selecting a stop or a line should be instant. Zoom with the wheel or the keys.
             doubleClickZoom: false,
@@ -521,7 +524,7 @@ export default function PosterMap(props: PosterMapProps) {
             inertia: false,
           }
         : false,
-    [interactive],
+    [interactive, keyboardPans],
   );
   const dragging = drag !== null;
   const getCursor = useCallback(
