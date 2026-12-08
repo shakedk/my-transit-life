@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { formatCoordinate, lineBadgeText, posterAttribution, posterFacts } from './content';
+import { TINY_ROUTES, tinyPoster } from './test-poster';
+
+const named = (n: string) => ({ ...TINY_ROUTES[0]!, id: n, shortName: n });
+
+describe('lineBadgeText', () => {
+  it('is empty without routes, the name for one route', () => {
+    expect(lineBadgeText(tinyPoster({ routes: [] }))).toBe('');
+    expect(lineBadgeText(tinyPoster({ routes: TINY_ROUTES.slice(0, 1) }))).toBe('A1');
+  });
+
+  it('uses the shared letter of numbered lines, else the count', () => {
+    expect(lineBadgeText(tinyPoster({ routes: [named('U1'), named('U8')] }))).toBe('U');
+    expect(lineBadgeText(tinyPoster({ routes: [named('M1'), named('U8')] }))).toBe('2');
+    expect(lineBadgeText(tinyPoster({ routes: [named('Circle'), named('District')] }))).toBe('2');
+  });
+});
+
+describe('posterFacts', () => {
+  it('counts lines and stations and gives the coordinates', () => {
+    const facts = posterFacts(tinyPoster());
+    expect(facts).toBe('2 lines · 3 stations · 52.5200° N  13.3950° E');
+  });
+
+  it('says stops for buses and handles the southern and western hemispheres', () => {
+    const bus = tinyPoster({
+      routes: [
+        { ...TINY_ROUTES[0]!, mode: 'bus' },
+        { ...TINY_ROUTES[1]!, mode: 'bus' },
+      ],
+      view: { center: [-58.38, -34.6], zoom: 12, bearing: 0 },
+    });
+    expect(posterFacts(bus)).toContain('3 stops');
+    expect(formatCoordinate(-34.6, 'N', 'S')).toBe('34.6000° S');
+  });
+
+  it('gives only coordinates for an empty poster', () => {
+    expect(posterFacts(tinyPoster({ routes: [], stops: [] }))).toMatch(/^52\.5200°/);
+  });
+});
+
+describe('posterAttribution', () => {
+  it('joins the data credit and the map credit', () => {
+    expect(posterAttribution(tinyPoster(), 'OSM')).toBe('Data: test feed · Map: OSM');
+  });
+
+  it('names the source of a network with no required credit, and is empty with no network', () => {
+    const live = tinyPoster({
+      network: { source: 'transitland', id: 'o-u33d-bvg', name: 'BVG', attribution: null },
+    });
+    expect(posterAttribution(live, null)).toBe('Transit data: BVG, via Transitland');
+    expect(posterAttribution(tinyPoster({ network: null }), null)).toBe('');
+  });
+});
