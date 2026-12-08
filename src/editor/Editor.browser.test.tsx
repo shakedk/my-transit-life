@@ -7,6 +7,7 @@ import { clear } from 'idb-keyval';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { createPoster, PLAIN_BASEMAP } from '@/domain/poster';
 import { isStopShown } from './actions';
 import { NetworkDataProvider } from './data/network-data';
 import { assetsStore, postersStore, prefsStore } from './persistence/db';
@@ -31,10 +32,13 @@ beforeEach(async () => {
   window.sessionStorage.clear();
 });
 
+/** New posters on the plain background: the street map would fetch tiles, and tests never do. */
+const plainPoster = () => createPoster({ basemap: PLAIN_BASEMAP });
+
 function renderEditor(options: FixtureProviderOptions = {}) {
   return render(
     <NetworkDataProvider provider={fixtureProvider({ delayMs: 10, ...options })}>
-      <Editor />
+      <Editor newPoster={plainPoster} />
     </NetworkDataProvider>,
   );
 }
@@ -43,6 +47,7 @@ describe('the editor', () => {
   it('builds a poster from a network, routes, stops, style and stickers, and autosaves it', async () => {
     const screen = await renderEditor();
     await expect.element(screen.getByRole('heading', { name: 'Choose a network' })).toBeVisible();
+    expect(poster().basemap.kind).toBe('plain');
 
     // Network: the sample list, with its badge.
     const samples = screen.getByTestId('sample-networks');

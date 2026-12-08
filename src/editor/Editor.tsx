@@ -4,6 +4,7 @@
 // It opens the right poster (useBoot), autosaves it (useAutosave) and handles the keyboard
 // shortcuts (useShortcuts). The document lives in store.ts; everything else is UI.
 
+import type { Poster } from '@/domain/poster';
 import { isStopShown } from './actions';
 import { PosterCanvas } from './canvas/PosterCanvas';
 import { useAutosave } from './hooks/useAutosave';
@@ -153,8 +154,13 @@ function Loading() {
   );
 }
 
-export function Editor() {
-  const boot = useBoot();
+export interface EditorProps {
+  /** Makes new posters; tests pass one on the plain background (no street tiles). */
+  newPoster?: (() => Poster) | undefined;
+}
+
+export function Editor({ newPoster }: EditorProps = {}) {
+  const boot = useBoot({ newPoster });
   const ready = boot === 'ready';
   useAutosave(ready);
   useShortcuts(ready);

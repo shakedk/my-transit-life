@@ -30,11 +30,19 @@ const config: ViteUserConfig = defineConfig({
         // and that file fails ("Vite unexpectedly reloaded a test"). Add new browser deps here.
         optimizeDeps: {
           include: [
+            '@deck.gl/core',
+            '@deck.gl/layers',
+            '@deck.gl/react',
             'idb-keyval',
+            'mapbox-gl',
+            'maplibre-gl',
+            'next/dynamic',
             'next/link',
             'react',
             'react-dom/client',
             'react/jsx-dev-runtime',
+            'transit-braid',
+            'transit-braid-deck',
             'vitest-browser-react',
             'zod',
             'zustand',
