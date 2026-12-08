@@ -1,0 +1,466 @@
+'use client';
+// Step 4: how the poster looks: text, layout and paper, map background, colors (palette presets
+// and each route's color), fonts, and line and stop sizes. Rapid changes (typing, dragging a
+// slider or the color picker) coalesce into one undo step per control.
+
+import { useId, useMemo, type CSSProperties } from 'react';
+import { FONT_IDS, FONTS, type FontId } from '@/domain/fonts';
+import type { HexColor } from '@/domain/geo';
+import { ORIENTATIONS, PAPER_SIZES } from '@/domain/paper';
+import {
+  DOT_SHAPES,
+  LAYOUT_IDS,
+  POSTER_LIMITS,
+  type Basemap,
+  type LayoutId,
+  type Palette,
+  type Poster,
+} from '@/domain/poster';
+import { basemapChoices, mapboxToken } from '@/map/basemaps';
+import {
+  applyPalette,
+  applyRouteColors,
+  setBasemap,
+  setFonts,
+  setLayoutId,
+  setOrientation,
+  setPalette,
+  setPaper,
+  setRouteColor,
+  setStyle,
+  setSubtitle,
+  setTitle,
+} from '../actions';
+import { useNetworkRoutes } from '../data/network-data';
+import { PALETTE_PRESETS, ROUTE_COLOR_SETS } from '../palettes';
+import { useEditorStore, type UpdateOptions } from '../store';
+import { ColorField, Group, Section, Segmented, Slider, TextField, cx } from '../ui/controls';
+import { RoutePill } from './RoutePill';
+import { basemapName, LayoutThumb, MapPreview, sameBasemapChoice } from './previews';
+import styles from './steps.module.css';
+
+const LAYOUT_LABELS: Record<LayoutId, string> = {
+  classic: 'Classic',
+  'full-bleed': 'Full bleed',
+  framed: 'Framed',
+};
+
+const DOT_LABELS: Record<(typeof DOT_SHAPES)[number], string> = {
+  circle: 'Circle',
+  ring: 'Ring',
+  square: 'Square',
+  bar: 'Bar',
+  none: 'None',
+};
+
+const PALETTE_FIELDS: readonly { key: keyof Palette; label: string }[] = [
+  { key: 'paper', label: 'Paper' },
+  { key: 'ink', label: 'Text' },
+  { key: 'accent', label: 'Accent' },
+  { key: 'stopFill', label: 'Stop fill' },
+  { key: 'stopStroke', label: 'Stop outline' },
+];
+
+function useEdit() {
+  const update = useEditorStore((s) => s.update);
+  return (edit: (p: Poster) => Poster, coalesce?: string) => {
+    const options: UpdateOptions = coalesce ? { coalesce } : {};
+    update(edit, options);
+  };
+}
+
+function TextSection() {
+  const text = useEditorStore((s) => s.poster.text);
+  const edit = useEdit();
+  return (
+    <Section title="Text">
+      <TextField
+        label="Title"
+        value={text.title}
+        maxLength={POSTER_LIMITS.title}
+        placeholder="Your city, your line"
+        onChange={(v) => edit((p) => setTitle(p, v), 'text.title')}
+      />
+      <TextField
+        label="Subtitle"
+        value={text.subtitle}
+        maxLength={POSTER_LIMITS.subtitle}
+        placeholder="A line about it"
+        multiline
+        onChange={(v) => edit((p) => setSubtitle(p, v), 'text.subtitle')}
+      />
+    </Section>
+  );
+}
+
+function LayoutSection() {
+  const layout = useEditorStore((s) => s.poster.layout);
+  const palette = useEditorStore((s) => s.poster.palette);
+  const basemap = useEditorStore((s) => s.poster.basemap);
+  const edit = useEdit();
+  const name = useId();
+  const mapColor = basemap.kind === 'plain' ? basemap.color : basemap.fallbackColor;
+  const thumbColors: CSSProperties & Record<`--thumb-${'paper' | 'ink' | 'map'}`, string> = {
+    '--thumb-paper': palette.paper,
+    '--thumb-ink': palette.ink,
+    '--thumb-map': mapColor,
+  };
+  return (
+    <Section title="Layout">
+      <fieldset className={styles.fieldset}>
+        <legend className={styles.visuallyHidden}>Layout</legend>
+        <div className={styles.layoutGrid} style={thumbColors}>
+          {LAYOUT_IDS.map((id) => (
+            <label key={id} className={cx(styles.layoutCard, layout.id === id && styles.cardOn)}>
+              <input
+                type="radio"
+                name={name}
+                className={styles.visuallyHidden}
+                checked={layout.id === id}
+                onChange={() => edit((p) => setLayoutId(p, id))}
+              />
+              <span className={styles.layoutThumb}>
+                <LayoutThumb id={id} landscape={layout.orientation === 'landscape'} />
+              </span>
+              <span className={styles.cardLabel}>{LAYOUT_LABELS[id]}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <Segmented
+        label="Paper size"
+        value={layout.paper}
+        options={PAPER_SIZES.map((size) => ({ value: size, label: size }))}
+        onChange={(paper) => edit((p) => setPaper(p, paper))}
+      />
+      <Segmented
+        label="Orientation"
+        value={layout.orientation}
+        options={ORIENTATIONS.map((o) => ({
+          value: o,
+          label: o === 'portrait' ? 'Portrait' : 'Landscape',
+          icon: o,
+        }))}
+        onChange={(orientation) => edit((p) => setOrientation(p, orientation))}
+      />
+    </Section>
+  );
+}
+
+function BackgroundSection() {
+  const basemap = useEditorStore((s) => s.poster.basemap);
+  const edit = useEdit();
+  const name = useId();
+  const choices = useMemo(() => basemapChoices(mapboxToken()), []);
+  const plain = choices.filter((c) => c.basemap.kind === 'plain');
+  const tiled = choices.filter((c) => c.basemap.kind !== 'plain');
+
+  const pick = (choice: Basemap) => {
+    edit((p) => {
+      const current = p.basemap.kind === 'plain' ? p.basemap.color : p.basemap.fallbackColor;
+      // Keep the poster's current map color for the plain background.
+      const next: Basemap = choice.kind === 'plain' ? { kind: 'plain', color: current } : choice;
+      return setBasemap(p, next);
+    });
+  };
+
+  const card = (choice: { label: string; basemap: Basemap }) => {
+    const on = sameBasemapChoice(basemap, choice.basemap);
+    const shown =
+      choice.basemap.kind === 'plain' && basemap.kind === 'plain' ? basemap : choice.basemap;
+    return (
+      <label key={choice.label} className={cx(styles.mapCard, on && styles.cardOn)}>
+        <input
+          type="radio"
+          name={name}
+          className={styles.visuallyHidden}
+          checked={on}
+          onChange={() => pick(choice.basemap)}
+        />
+        <span className={styles.mapPreview}>
+          <MapPreview basemap={shown} />
+        </span>
+        <span className={styles.cardLabel}>{basemapName(choice.basemap, choice.label)}</span>
+      </label>
+    );
+  };
+
+  return (
+    <Section title="Map background">
+      <fieldset className={styles.fieldset}>
+        <legend className={styles.visuallyHidden}>Map background</legend>
+        <p className={styles.groupLabel}>Plain</p>
+        <div className={styles.mapGrid}>{plain.map(card)}</div>
+        <p className={styles.groupLabel}>Streets</p>
+        <div className={styles.mapGrid}>{tiled.map(card)}</div>
+      </fieldset>
+      {basemap.kind === 'plain' ? (
+        <ColorField
+          label="Background color"
+          value={basemap.color}
+          onChange={(color) =>
+            edit((p) => setBasemap(p, { kind: 'plain', color }), 'basemap.color')
+          }
+        />
+      ) : (
+        <p className={styles.tip}>
+          Street maps © OpenStreetMap contributors
+          {basemap.kind === 'openfreemap' ? ', via OpenFreeMap' : ', © Mapbox'}.
+        </p>
+      )}
+    </Section>
+  );
+}
+
+function ColorsSection() {
+  const palette = useEditorStore((s) => s.poster.palette);
+  const routes = useEditorStore((s) => s.poster.routes);
+  const network = useEditorStore((s) => s.poster.network);
+  const edit = useEdit();
+  const name = useId();
+  const networkRoutes = useNetworkRoutes(routes.length > 0 ? (network?.id ?? null) : null);
+
+  const feedColors = useMemo(() => {
+    if (networkRoutes.status !== 'success') return null;
+    const byId = new Map(networkRoutes.data.map((r) => [r.id, r.color]));
+    const colors = routes.map((r) => byId.get(r.id) ?? null);
+    return colors.some((c) => c !== null) ? colors : null;
+  }, [networkRoutes, routes]);
+
+  const presetOn = (preset: (typeof PALETTE_PRESETS)[number]) =>
+    PALETTE_FIELDS.every(
+      ({ key }) => preset.palette[key].toLowerCase() === palette[key].toLowerCase(),
+    );
+
+  return (
+    <>
+      <Section title="Palette">
+        <fieldset className={styles.fieldset}>
+          <legend className={styles.visuallyHidden}>Palette presets</legend>
+          <div className={styles.paletteGrid}>
+            {PALETTE_PRESETS.map((preset) => (
+              <label
+                key={preset.id}
+                className={cx(styles.paletteCard, presetOn(preset) && styles.cardOn)}
+              >
+                <input
+                  type="radio"
+                  name={name}
+                  className={styles.visuallyHidden}
+                  checked={presetOn(preset)}
+                  onChange={() => edit((p) => applyPalette(p, preset.palette, preset.mapColor))}
+                />
+                <span
+                  className={styles.paletteSwatch}
+                  style={{ background: preset.palette.paper }}
+                  aria-hidden="true"
+                >
+                  <span style={{ background: preset.mapColor }} />
+                  <span style={{ background: preset.palette.ink }} />
+                  <span style={{ background: preset.palette.accent }} />
+                </span>
+                <span className={styles.cardLabel}>{preset.label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className={styles.colorList}>
+          {PALETTE_FIELDS.map(({ key, label }) => (
+            <ColorField
+              key={key}
+              label={label}
+              value={palette[key]}
+              onChange={(color) => edit((p) => setPalette(p, { [key]: color }), `palette.${key}`)}
+            />
+          ))}
+        </div>
+      </Section>
+      <Section title="Route colors">
+        {routes.length === 0 ? (
+          <p className={styles.muted}>Add routes to color them.</p>
+        ) : (
+          <>
+            <Group label="Recolor every route" className={styles.colorSets}>
+              {feedColors ? (
+                <button
+                  type="button"
+                  className={styles.colorSet}
+                  onClick={() =>
+                    edit((p) => ({
+                      ...p,
+                      routes: p.routes.map((r, i) => ({ ...r, color: feedColors[i] ?? r.color })),
+                    }))
+                  }
+                >
+                  <span className={styles.colorSetSwatches} aria-hidden="true">
+                    {routes.slice(0, 4).map((r, i) => (
+                      <span key={r.id} style={{ background: feedColors[i] ?? '#cfcbc1' }} />
+                    ))}
+                  </span>
+                  Network colors
+                </button>
+              ) : null}
+              {ROUTE_COLOR_SETS.map((set) => (
+                <button
+                  key={set.id}
+                  type="button"
+                  className={styles.colorSet}
+                  onClick={() => edit((p) => applyRouteColors(p, set.colors))}
+                >
+                  <span className={styles.colorSetSwatches} aria-hidden="true">
+                    {set.colors.slice(0, 4).map((c) => (
+                      <span key={c} style={{ background: c }} />
+                    ))}
+                  </span>
+                  {set.label}
+                </button>
+              ))}
+            </Group>
+            <div className={styles.colorList}>
+              {routes.map((route) => (
+                <div key={route.id} className={styles.routeColorRow}>
+                  <RoutePill name={route.shortName} color={route.color} />
+                  <ColorField
+                    label={route.name || route.shortName}
+                    value={route.color}
+                    onChange={(color: HexColor) =>
+                      edit((p) => setRouteColor(p, route.id, color), `route.color.${route.id}`)
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </Section>
+    </>
+  );
+}
+
+function FontPicker({
+  label,
+  value,
+  sample,
+  onChange,
+}: {
+  label: string;
+  value: FontId;
+  sample: string;
+  onChange: (font: FontId) => void;
+}) {
+  const name = useId();
+  return (
+    <fieldset className={styles.fieldset}>
+      <legend className={styles.groupLabel}>{label}</legend>
+      <div className={styles.fontGrid}>
+        {FONT_IDS.map((id) => (
+          <label key={id} className={cx(styles.fontCard, value === id && styles.cardOn)}>
+            <input
+              type="radio"
+              name={name}
+              className={styles.visuallyHidden}
+              checked={value === id}
+              onChange={() => onChange(id)}
+            />
+            <span
+              className={styles.fontSample}
+              style={{ fontFamily: FONTS[id].family }}
+              aria-hidden="true"
+            >
+              {sample}
+            </span>
+            <span className={styles.fontName}>{FONTS[id].label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function FontsSection() {
+  const fonts = useEditorStore((s) => s.poster.fonts);
+  const edit = useEdit();
+  return (
+    <Section title="Fonts" description="Open-licensed typefaces, bundled with the app.">
+      <FontPicker
+        label="Title"
+        value={fonts.title}
+        sample="Aa"
+        onChange={(title) => edit((p) => setFonts(p, { title }))}
+      />
+      <FontPicker
+        label="Labels and subtitle"
+        value={fonts.body}
+        sample="Ag"
+        onChange={(body) => edit((p) => setFonts(p, { body }))}
+      />
+    </Section>
+  );
+}
+
+function LinesSection() {
+  const style = useEditorStore((s) => s.poster.style);
+  const checkpoint = useEditorStore((s) => s.checkpoint);
+  const edit = useEdit();
+  return (
+    <Section title="Lines and stops">
+      <Slider
+        label="Line width"
+        value={style.lineWidth}
+        min={1}
+        max={24}
+        step={0.5}
+        format={(v) => `${v}`}
+        onChange={(lineWidth) => edit((p) => setStyle(p, { lineWidth }), 'style.lineWidth')}
+        onCommit={checkpoint}
+      />
+      <Slider
+        label="Gap between lines"
+        value={style.lineGap}
+        min={0}
+        max={16}
+        step={0.5}
+        onChange={(lineGap) => edit((p) => setStyle(p, { lineGap }), 'style.lineGap')}
+        onCommit={checkpoint}
+      />
+      <Segmented
+        label="Stop shape"
+        value={style.dot.shape}
+        options={DOT_SHAPES.map((shape) => ({ value: shape, label: DOT_LABELS[shape] }))}
+        size="sm"
+        onChange={(shape) => edit((p) => setStyle(p, { dot: { ...p.style.dot, shape } }))}
+      />
+      <Slider
+        label="Stop size"
+        value={style.dot.size}
+        min={2}
+        max={40}
+        onChange={(size) =>
+          edit((p) => setStyle(p, { dot: { ...p.style.dot, size } }), 'style.dot.size')
+        }
+        onCommit={checkpoint}
+      />
+      <Slider
+        label="Label size"
+        value={style.labelSize}
+        min={6}
+        max={60}
+        onChange={(labelSize) => edit((p) => setStyle(p, { labelSize }), 'style.labelSize')}
+        onCommit={checkpoint}
+      />
+    </Section>
+  );
+}
+
+export function StyleStep() {
+  return (
+    <>
+      <TextSection />
+      <LayoutSection />
+      <BackgroundSection />
+      <ColorsSection />
+      <FontsSection />
+      <LinesSection />
+    </>
+  );
+}

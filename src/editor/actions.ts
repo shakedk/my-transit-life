@@ -310,6 +310,18 @@ export function setPalette(poster: Poster, patch: Partial<Palette>): Poster {
   return { ...poster, palette: { ...poster.palette, ...patch } };
 }
 
+/**
+ * A palette preset: the poster's colors, and the map color that suits them (the plain background,
+ * or the fallback a street map shows while it loads).
+ */
+export function applyPalette(poster: Poster, palette: Palette, mapColor: HexColor): Poster {
+  const basemap: Basemap =
+    poster.basemap.kind === 'plain'
+      ? { kind: 'plain', color: mapColor }
+      : { ...poster.basemap, fallbackColor: mapColor };
+  return { ...poster, palette: { ...palette }, basemap };
+}
+
 export function setFonts(poster: Poster, patch: Partial<PosterFonts>): Poster {
   return { ...poster, fonts: { ...poster.fonts, ...patch } };
 }
