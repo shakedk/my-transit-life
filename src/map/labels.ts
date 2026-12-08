@@ -210,8 +210,8 @@ export interface LabelLayout {
 
 /**
  * Places every visible label, avoiding collisions (see the top of the file). Order: the user's
- * labels and the forced one first, then interchanges (more routes first), then the rest in
- * document order.
+ * labels and the forced one first, then interchanges (more routes first), then the routes' end
+ * stops, then the rest in document order.
  */
 export function placeLabels(
   stops: readonly LabelStop[],
@@ -223,8 +223,22 @@ export function placeLabels(
   for (const [id, snapped] of snappedById) {
     if (ctx.dotSize(id) > 0) markers.set(id, markerBox(snapped, ctx));
   }
+  // A route's ends (its first and last stop in document order, which follows the route) are
+  // the names people look for after interchanges: they go before plain stops.
+  const ends = new Set<string>();
+  const firstOf = new Map<string, string>();
+  const lastOf = new Map<string, string>();
+  for (const stop of stops) {
+    for (const routeId of stop.routeIds) {
+      if (!firstOf.has(routeId)) firstOf.set(routeId, stop.id);
+      lastOf.set(routeId, stop.id);
+    }
+  }
+  for (const id of [...firstOf.values(), ...lastOf.values()]) ends.add(id);
   const rank = (s: LabelStop): number =>
-    !isAutoOffset(s.label.offset) || s.id === ctx.forcedStopId ? 1000 : s.routeIds.length;
+    !isAutoOffset(s.label.offset) || s.id === ctx.forcedStopId
+      ? 1000
+      : s.routeIds.length + (ends.has(s.id) ? 0.5 : 0);
   const order = stops
     .map((stop, index) => ({ stop, index }))
     .filter(

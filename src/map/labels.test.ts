@@ -115,6 +115,9 @@ const stopAt = (id: string, routes = 1, l = label(id)): LabelStop => ({
   routeIds: Array.from({ length: routes }, (_, i) => `r${i}`),
 });
 
+/** A stop on the one route `line`. */
+const onLine = (id: string): LabelStop => ({ ...stopAt(id), routeIds: ['line'] });
+
 describe('placeLabels', () => {
   it('moves a label to its next spot when the first is taken, and hides it when none is free', () => {
     // Three stops on one north-south line, 12 px apart: labels would stack on top of each other.
@@ -149,6 +152,13 @@ describe('placeLabels', () => {
     const { labels } = placeLabels(stops, snaps, ctx());
     expect(labels[0]?.stopId).toBe('mine');
     expect(labels[1]?.stopId).toBe('hub');
+  });
+
+  it("places a route's end stops before its plain stops", () => {
+    const stops = [onLine('first'), onLine('middle'), onLine('other'), onLine('last')];
+    const snaps = new Map(stops.map((s) => [s.id, snapped(s.id, [13.39, 52.52])] as const));
+    const { labels } = placeLabels(stops, snaps, ctx());
+    expect(labels.slice(0, 2).map((l) => l.stopId)).toEqual(['first', 'last']);
   });
 
   it('keeps automatic labels inside the map', () => {

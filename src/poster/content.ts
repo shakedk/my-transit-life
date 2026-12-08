@@ -26,19 +26,19 @@ export function formatCoordinate(value: number, positive: string, negative: stri
   return `${Math.abs(value).toFixed(4)}°${NBSP}${value >= 0 ? positive : negative}`;
 }
 
-/** The facts line: "8 lines · 158 stations · 52.5200° N 13.4050° E". */
+/**
+ * The facts line: "8 lines · 158 stations · 52.5200° N 13.4050° E". Hidden stops (dot shape
+ * `none`, kept so they can come back) are not counted.
+ */
 export function posterFacts(poster: Poster): string {
   const parts: string[] = [];
   if (poster.routes.length > 0) parts.push(plural(poster.routes.length, 'line', 'lines'));
-  if (poster.stops.length > 0) {
+  const shown = poster.stops.filter((s) => s.dot?.shape !== 'none').length;
+  if (shown > 0) {
     const rail =
       poster.routes.length > 0 &&
       poster.routes.every((r) => r.mode !== 'bus' && r.mode !== 'coach' && r.mode !== 'trolleybus');
-    parts.push(
-      rail
-        ? plural(poster.stops.length, 'station', 'stations')
-        : plural(poster.stops.length, 'stop', 'stops'),
-    );
+    parts.push(rail ? plural(shown, 'station', 'stations') : plural(shown, 'stop', 'stops'));
   }
   const [lon, lat] = poster.view.center;
   parts.push(`${formatCoordinate(lat, 'N', 'S')}${NBSP}${NBSP}${formatCoordinate(lon, 'E', 'W')}`);

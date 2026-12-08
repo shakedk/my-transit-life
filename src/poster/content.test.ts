@@ -23,6 +23,17 @@ describe('posterFacts', () => {
     expect(facts).toBe('2 lines · 3 stations · 52.5200° N  13.3950° E');
   });
 
+  it('leaves hidden stops out of the count', () => {
+    const poster = tinyPoster();
+    const [first, ...rest] = poster.stops;
+    if (!first) throw new Error('no stops');
+    const hidden = {
+      ...first,
+      dot: { shape: 'none' as const, size: 10, fill: null, stroke: null },
+    };
+    expect(posterFacts({ ...poster, stops: [hidden, ...rest] })).toContain('2 stations');
+  });
+
   it('says stops for buses and handles the southern and western hemispheres', () => {
     const bus = tinyPoster({
       routes: [

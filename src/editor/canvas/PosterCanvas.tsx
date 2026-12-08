@@ -31,7 +31,7 @@ function statusNote(status: MapStatus | null): string | null {
   if (status.braidProblem) return 'Lines drawn without side-by-side bundling';
   if (status.labelsHidden > 0) {
     const n = status.labelsHidden;
-    return `${n} label${n === 1 ? '' : 's'} left out for space: drag or hide some stops`;
+    return `${n} label${n === 1 ? '' : 's'} hidden where ${n === 1 ? 'it' : 'they'} would overlap`;
   }
   return null;
 }
@@ -126,7 +126,11 @@ export function PosterCanvas() {
             {mm.height} mm
           </p>
           {note ? (
-            <output className={styles.note} data-testid="map-note">
+            <output
+              className={styles.note}
+              data-testid="map-note"
+              title="Select a stop to show its label and drag it into place, or hide some stops."
+            >
               {note}
             </output>
           ) : null}
