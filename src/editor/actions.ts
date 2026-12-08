@@ -47,9 +47,13 @@ export function setSubtitle(poster: Poster, subtitle: string): Poster {
 
 // --- Network and routes ------------------------------------------------------------------------
 
+/** The name new posters get (createPoster); a poster still called this is renamed for its network. */
+const DEFAULT_NAME = 'Untitled poster';
+
 /**
  * Picks the poster's network. A different network removes the routes and stops (they belong to
- * the old one); an empty title gets the network's name.
+ * the old one). Empty text gets a start: the city as the title ("Berlin, Germany" → "Berlin"),
+ * the network as the subtitle; an untitled poster is named after the network.
  */
 export function setNetwork(poster: Poster, network: NetworkSummary): Poster {
   const next = {
@@ -59,10 +63,13 @@ export function setNetwork(poster: Poster, network: NetworkSummary): Poster {
     attribution: network.attribution,
   };
   const same = poster.network?.id === network.id && poster.network.source === network.source;
-  const title = poster.text.title || (network.shortName ?? network.name);
-  const subtitle = poster.text.subtitle || (network.place ?? '');
+  const city = network.place?.split(',')[0]?.trim();
+  const title = poster.text.title || city || network.shortName || network.name;
+  const subtitle = poster.text.subtitle || (title === network.name ? '' : network.name);
+  const name = poster.name === DEFAULT_NAME ? network.name : poster.name;
   return {
     ...poster,
+    name: name.slice(0, POSTER_LIMITS.name),
     network: next,
     routes: same ? poster.routes : [],
     stops: same ? poster.stops : [],

@@ -43,7 +43,8 @@ describe('the editor', () => {
     await samples.getByRole('button', { name: /Test Transit/ }).click();
     await expect.element(screen.getByRole('heading', { name: 'Pick routes' })).toBeVisible();
     expect(poster().network?.id).toBe('o-u33d-testtransit');
-    expect(poster().text.title).toBe('TT');
+    expect(poster().text.title).toBe('Testville');
+    expect(poster().name).toBe('Test Transit');
 
     // Routes: tick two; they load their shapes and stops.
     await screen.getByRole('checkbox', { name: /U1/ }).click();

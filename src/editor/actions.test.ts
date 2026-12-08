@@ -57,8 +57,9 @@ const sticker = (id: string) => ({
 describe('network', () => {
   it('fills an empty title and keeps routes when the network is the same', () => {
     const poster = withRoutes(0);
-    expect(poster.text.title).toBe('TT');
-    expect(poster.text.subtitle).toBe('Testville');
+    expect(poster.text.title).toBe('Testville');
+    expect(poster.text.subtitle).toBe('Test Transit');
+    expect(poster.name).toBe('Test Transit');
     expect(setNetwork(poster, SAMPLE_NETWORK).routes).toHaveLength(1);
   });
 
