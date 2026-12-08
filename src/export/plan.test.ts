@@ -1,0 +1,235 @@
+import { describe, expect, it } from 'vitest';
+import { PAPER_SIZES, ORIENTATIONS } from '@/domain/paper';
+import {
+  defaultDpi,
+  DESKTOP_LIMITS,
+  maxDpi,
+  MOBILE_LIMITS,
+  outputSize,
+  pagePoints,
+  pixelRatioFor,
+  planExport,
+  resolveDpi,
+  type DeviceLimits,
+  type ExportPlan,
+  type PixelRect,
+} from './plan';
+
+const MAP = { x: 40, y: 40, width: 920, height: 1000 };
+
+function plan(overrides: Partial<Parameters<typeof planExport>[0]> = {}): ExportPlan {
+  const size = outputSize('A4', 'portrait', 150);
+  return planExport({
+    ...size,
+    dpi: 150,
+    mapRect: MAP,
+    tiledBasemap: false,
+    limits: DESKTOP_LIMITS,
+    ...overrides,
+  });
+}
+
+/** Counts how many copy rects cover each pixel of `area` (sampled on a grid of every pixel). */
+function coverage(p: ExportPlan): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const band of p.bands) {
+    for (const tile of band.tiles) {
+      const r = tile.copy;
+      for (let y = r.y; y < r.y + r.height; y += 1) {
+        for (let x = r.x; x < r.x + r.width; x += 1) {
+          const key = `${x},${y}`;
+          counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+      }
+    }
+  }
+  return counts;
+}
+
+const contains = (outer: PixelRect, inner: PixelRect): boolean =>
+  inner.x >= outer.x &&
+  inner.y >= outer.y &&
+  inner.x + inner.width <= outer.x + outer.width &&
+  inner.y + inner.height <= outer.y + outer.height;
+
+describe('output size and page size', () => {
+  it('matches ISO paper at common DPIs', () => {
+    expect(outputSize('A4', 'portrait', 300)).toEqual({ width: 2480, height: 3508 });
+    expect(outputSize('A4', 'portrait', 150)).toEqual({ width: 1240, height: 1754 });
+    expect(outputSize('A2', 'portrait', 300)).toEqual({ width: 4961, height: 7016 });
+    expect(outputSize('A0', 'portrait', 300)).toEqual({ width: 9933, height: 14043 });
+    expect(outputSize('A3', 'landscape', 200)).toEqual({ width: 3307, height: 2339 });
+  });
+
+  it('gives PDF pages in points (1/72 inch)', () => {
+    const a4 = pagePoints('A4', 'portrait');
+    expect(a4.width).toBeCloseTo(595.276, 2);
+    expect(a4.height).toBeCloseTo(841.89, 2);
+    const a0 = pagePoints('A0', 'landscape');
+    expect(a0.width).toBeCloseTo(3370.394, 2);
+    expect(a0.height).toBeCloseTo(2383.937, 2);
+  });
+});
+
+describe('DPI defaults and limits', () => {
+  it('defaults to 300 up to A2, 300/200 for A1 and 200/150 for A0', () => {
+    for (const paper of ['A4', 'A3', 'A2'] as const) {
+      expect(defaultDpi(paper, false)).toBe(300);
+      expect(defaultDpi(paper, true)).toBe(300);
+    }
+    expect(defaultDpi('A1', false)).toBe(300);
+    expect(defaultDpi('A1', true)).toBe(200);
+    expect(defaultDpi('A0', false)).toBe(200);
+    expect(defaultDpi('A0', true)).toBe(150);
+  });
+
+  it('lets a desktop export every paper at its default and A0 at 300 dpi', () => {
+    for (const paper of PAPER_SIZES) {
+      for (const orientation of ORIENTATIONS) {
+        const r = resolveDpi(paper, orientation, defaultDpi(paper, false), DESKTOP_LIMITS);
+        expect(r.limited).toBe(false);
+      }
+    }
+    expect(resolveDpi('A0', 'portrait', 300, DESKTOP_LIMITS)).toMatchObject({
+      dpi: 300,
+      limited: false,
+      width: 9933,
+      height: 14043,
+    });
+  });
+
+  it('lowers the DPI to fit a phone and says so', () => {
+    const r = resolveDpi('A0', 'portrait', 300, MOBILE_LIMITS);
+    expect(r.limited).toBe(true);
+    expect(r.requested).toBe(300);
+    expect(r.width).toBeLessThanOrEqual(MOBILE_LIMITS.maxCanvasSide);
+    expect(r.width * r.height).toBeLessThanOrEqual(MOBILE_LIMITS.maxPixels);
+    // The next DPI up would not fit.
+    const next = outputSize('A0', 'portrait', r.dpi + 1);
+    expect(
+      next.width > MOBILE_LIMITS.maxCanvasSide ||
+        next.width * next.height > MOBILE_LIMITS.maxPixels,
+    ).toBe(true);
+    // A4 at 300 fits a phone.
+    expect(resolveDpi('A4', 'portrait', 300, MOBILE_LIMITS).limited).toBe(false);
+  });
+
+  it('respects the longest canvas side for landscape posters', () => {
+    const narrow: DeviceLimits = { ...DESKTOP_LIMITS, maxCanvasSide: 8192 };
+    const r = resolveDpi('A0', 'landscape', 300, narrow);
+    expect(r.width).toBeLessThanOrEqual(8192);
+    expect(r.limited).toBe(true);
+    expect(maxDpi('A0', 'landscape', narrow)).toBe(r.dpi);
+  });
+
+  it('clamps nonsense requests', () => {
+    expect(resolveDpi('A4', 'portrait', Number.NaN, DESKTOP_LIMITS).dpi).toBe(300);
+    expect(resolveDpi('A4', 'portrait', -5, DESKTOP_LIMITS).dpi).toBe(36);
+    expect(resolveDpi('A4', 'portrait', 10_000, DESKTOP_LIMITS).requested).toBe(600);
+  });
+});
+
+describe('the tile plan', () => {
+  it('rejects an empty poster', () => {
+    expect(() => plan({ width: 0, height: 0 })).toThrow(RangeError);
+  });
+
+  it('uses a whole pixel ratio near 1,000 CSS px of poster width', () => {
+    expect(pixelRatioFor(500)).toBe(1);
+    expect(pixelRatioFor(1240)).toBe(1);
+    expect(pixelRatioFor(2480)).toBe(2);
+    expect(pixelRatioFor(9933)).toBe(10);
+    const p = plan({ ...outputSize('A2', 'portrait', 300), dpi: 300 });
+    expect(p.ratio).toBe(5);
+    expect(p.cssWidth).toBeCloseTo(4961 / 5, 9);
+  });
+
+  it('puts the map on whole pixels', () => {
+    const p = plan();
+    for (const v of [p.map.x, p.map.y, p.map.width, p.map.height])
+      expect(Number.isInteger(v)).toBe(true);
+    expect(p.map.x).toBe(Math.round(40 * p.scale));
+    expect(p.map.width).toBe(Math.round(960 * p.scale) - Math.round(40 * p.scale));
+  });
+
+  it('keeps tiles whole in CSS and device pixels', () => {
+    for (const [paper, dpi] of [
+      ['A4', 150],
+      ['A4', 300],
+      ['A2', 300],
+      ['A0', 300],
+    ] as const) {
+      const size = outputSize(paper, 'portrait', dpi);
+      const p = plan({ ...size, dpi });
+      expect(p.tile.inner % p.ratio).toBe(0);
+      expect(p.tile.overlap % p.ratio).toBe(0);
+      expect(Number.isInteger(p.tile.cssSize)).toBe(true);
+      expect(p.tile.size).toBeLessThanOrEqual(4096);
+      expect(p.tile.size).toBe(p.tile.inner + 2 * p.tile.overlap);
+    }
+  });
+
+  it('bands cover every row exactly once', () => {
+    const p = plan({ tileSize: 256 });
+    let y = 0;
+    for (const band of p.bands) {
+      expect(band.y).toBe(y);
+      expect(band.height).toBeGreaterThan(0);
+      y += band.height;
+    }
+    expect(y).toBe(p.height);
+  });
+
+  it('tiles cover the map exactly once, with no gaps and no overlap', () => {
+    const p = plan({ ...outputSize('A4', 'portrait', 36), dpi: 36, tileSize: 64 });
+    expect(p.tileCount).toBeGreaterThan(4);
+    const counts = coverage(p);
+    expect(counts.size).toBe(p.map.width * p.map.height);
+    for (const n of counts.values()) expect(n).toBe(1);
+    for (const band of p.bands) {
+      for (const tile of band.tiles) {
+        expect(contains(p.map, tile.copy)).toBe(true);
+        expect(contains(tile.render, tile.copy)).toBe(true);
+        expect(tile.copy.y).toBeGreaterThanOrEqual(band.y);
+        expect(tile.copy.y + tile.copy.height).toBeLessThanOrEqual(band.y + band.height);
+      }
+    }
+  });
+
+  it('places each tile by its center relative to the map center', () => {
+    const p = plan({ tileSize: 256 });
+    const tile = p.bands.flatMap((b) => b.tiles)[0];
+    if (!tile) throw new Error('no tile');
+    const cx = tile.render.x + tile.render.width / 2;
+    const cy = tile.render.y + tile.render.height / 2;
+    expect(tile.offsetCss[0]).toBeCloseTo((cx - (p.map.x + p.map.width / 2)) / p.ratio, 9);
+    expect(tile.offsetCss[1]).toBeCloseTo((cy - (p.map.y + p.map.height / 2)) / p.ratio, 9);
+  });
+
+  it('draws the whole map in one tile when it fits', () => {
+    const p = plan({ ...outputSize('A4', 'portrait', 72), dpi: 72, tileSize: 4096 });
+    expect(p.tileCount).toBe(1);
+    expect(p.bands).toHaveLength(1);
+  });
+
+  it('a street background gets a wider overlap', () => {
+    const plain = plan({ tileSize: 1024 });
+    const tiled = plan({ tileSize: 1024, tiledBasemap: true });
+    expect(tiled.tile.overlap).toBeGreaterThan(plain.tile.overlap);
+    expect(tiled.tile.size).toBeLessThanOrEqual(1024);
+  });
+
+  it('keeps a band within the band budget and the GPU limit', () => {
+    const size = outputSize('A0', 'landscape', 300);
+    const p = plan({ ...size, dpi: 300 });
+    expect(p.width * p.tile.inner).toBeLessThanOrEqual(DESKTOP_LIMITS.maxBandPixels);
+    const small = plan({ ...size, dpi: 300, limits: { ...DESKTOP_LIMITS, maxGlSize: 2048 } });
+    expect(small.tile.size).toBeLessThanOrEqual(2048);
+  });
+
+  it('copes with a map box that has no area', () => {
+    const p = plan({ mapRect: { x: 0, y: 0, width: 0, height: 0 } });
+    expect(p.tileCount).toBe(0);
+    expect(p.bands.reduce((n, b) => n + b.height, 0)).toBe(p.height);
+  });
+});
