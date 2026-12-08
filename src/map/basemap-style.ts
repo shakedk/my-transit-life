@@ -79,6 +79,13 @@ function mapColors(value: unknown, change: (c: Rgba) => Rgba): unknown {
   return value;
 }
 
+/** How strongly the map's own place names show, per tone. */
+const TEXT_OPACITY: Readonly<Record<BasemapTone, number>> = {
+  natural: 0.85,
+  muted: 0.7,
+  faded: 0.5,
+};
+
 /** Turns a street style into a poster background (see the top of the file). */
 export function posterizeStyle<T extends StyleJson>(style: T, options: PosterStyleOptions): T {
   const paper = parseColor(options.paper) ?? { r: 244, g: 241, b: 234, a: 1 };
@@ -86,21 +93,17 @@ export function posterizeStyle<T extends StyleJson>(style: T, options: PosterSty
   const layers: StyleLayer[] = [];
   for (const layer of style.layers) {
     if (isClutter(layer, options.labels)) continue;
-    if (!change || !layer.paint) {
-      layers.push(layer);
-      continue;
-    }
     const paint: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(layer.paint)) {
-      paint[key] = key.endsWith('-color') ? mapColors(value, change) : value;
+    for (const [key, value] of Object.entries(layer.paint ?? {})) {
+      paint[key] = change && key.endsWith('-color') ? mapColors(value, change) : value;
     }
-    if (layer.type === 'raster') {
+    if (change && layer.type === 'raster') {
       paint['raster-saturation'] = options.tone === 'faded' ? -1 : -0.7;
       paint['raster-opacity'] = options.tone === 'faded' ? 0.35 : 0.7;
     }
     // The map's own place names step back behind the poster's stop labels.
-    if (layer.type === 'symbol') paint['text-opacity'] = options.tone === 'faded' ? 0.5 : 0.7;
-    layers.push({ ...layer, paint });
+    if (layer.type === 'symbol') paint['text-opacity'] = TEXT_OPACITY[options.tone];
+    layers.push(layer.paint || layer.type === 'symbol' ? { ...layer, paint } : layer);
   }
   return { ...style, layers };
 }
