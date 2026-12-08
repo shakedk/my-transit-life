@@ -50,7 +50,8 @@ async function firstImage(bytes: Uint8Array) {
   const xobjects = resources?.lookup(PDFName.of('XObject'), PDFDict);
   const key = xobjects?.keys()[0];
   if (!xobjects || !key) throw new Error('no image');
-  const stream = xobjects.lookup(key, PDFRawStream);
+  const stream = xobjects.lookup(key);
+  if (!(stream instanceof PDFRawStream)) throw new Error('the image is not a raw stream');
   return { doc, page, stream };
 }
 
