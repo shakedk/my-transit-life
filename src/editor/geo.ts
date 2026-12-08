@@ -1,7 +1,9 @@
 // Small map maths the editor needs, without a map library: ordering a route's stops, fitting the
-// view to the routes, and nudging a stop by poster units. Web Mercator with 512-pixel tiles, the
+// view to the routes, and nudging a stop by poster units (distances and a route's longest line
+// come from the data layer's src/data/geometry.ts). Web Mercator with 512-pixel tiles, the
 // same projection deck.gl, MapLibre and Mapbox use, so "zoom" means the same thing everywhere.
 
+import { longestLine } from '@/data/geometry';
 import type { LonLat, MultiLineString } from '@/domain/geo';
 import type { PosterView } from '@/domain/poster';
 
@@ -27,28 +29,6 @@ function unproject([x, y]: [number, number]): LonLat {
 function wrapLon(lon: number): number {
   if (lon >= -180 && lon <= 180) return lon;
   return ((((lon + 180) % 360) + 360) % 360) - 180;
-}
-
-/** The longest line of a route (feeds repeat each direction and branch as its own line). */
-export function longestLine(geometry: MultiLineString): LonLat[] {
-  let best: LonLat[] = [];
-  let bestLength = -1;
-  for (const line of geometry.coordinates) {
-    let length = 0;
-    for (let i = 1; i < line.length; i++) {
-      const from = line[i - 1];
-      const to = line[i];
-      if (!from || !to) continue;
-      const a = project(from);
-      const b = project(to);
-      length += Math.hypot(b[0] - a[0], b[1] - a[1]);
-    }
-    if (length > bestLength) {
-      best = line;
-      bestLength = length;
-    }
-  }
-  return best;
 }
 
 /**
@@ -91,22 +71,12 @@ export function orderAlong<T>(
   items: readonly T[],
   position: (item: T) => LonLat,
 ): T[] {
-  const line = longestLine(geometry);
+  const line = longestLine(geometry.coordinates) ?? [];
   if (line.length < 2) return [...items];
   return items
     .map((item, index) => ({ item, index, along: distanceAlong(line, position(item)) }))
     .toSorted((a, b) => a.along - b.along || a.index - b.index)
     .map((entry) => entry.item);
-}
-
-/** Distance between two points in metres (haversine). */
-export function metresBetween(a: LonLat, b: LonLat): number {
-  const rad = Math.PI / 180;
-  const dLat = (b[1] - a[1]) * rad;
-  const dLon = (b[0] - a[0]) * rad;
-  const h =
-    Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLon / 2) ** 2;
-  return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
 /**

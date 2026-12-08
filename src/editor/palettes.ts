@@ -1,5 +1,7 @@
 // Color presets for the style panel: whole-poster palettes and route color sets. All original.
+// A new route's own color comes from the data layer (pickRouteColor in src/data/palette.ts).
 
+import { ROUTE_PALETTE } from '@/data/palette';
 import type { HexColor } from '@/domain/geo';
 import { DEFAULT_PALETTE, type Palette } from '@/domain/poster';
 
@@ -83,24 +85,8 @@ export interface RouteColorSet {
 
 /** Route color sets. Routes take colors in order, cycling when there are more routes. */
 export const ROUTE_COLOR_SETS: readonly RouteColorSet[] = [
-  {
-    id: 'vivid',
-    label: 'Vivid',
-    colors: [
-      '#e4002b',
-      '#0072ce',
-      '#00a651',
-      '#ff8200',
-      '#7b2d8e',
-      '#00a3ad',
-      '#f2a900',
-      '#d6457f',
-      '#6d4c2f',
-      '#7a9a01',
-      '#1d428a',
-      '#8a8d8f',
-    ],
-  },
+  // The data layer's palette: the colors routes get when the feed has none (pickRouteColor).
+  { id: 'vivid', label: 'Vivid', colors: ROUTE_PALETTE },
   {
     id: 'pastel',
     label: 'Pastel',
@@ -117,23 +103,3 @@ export const ROUTE_COLOR_SETS: readonly RouteColorSet[] = [
     colors: ['#1d1d1b'],
   },
 ];
-
-/** The default colors for routes the feed gives no color. */
-export const DEFAULT_ROUTE_COLORS: readonly HexColor[] = ROUTE_COLOR_SETS[0]?.colors ?? [];
-
-/** The first default color not used yet (cycling when all are used). */
-export function nextRouteColor(used: readonly HexColor[]): HexColor {
-  const taken = new Set(used.map((c) => c.toLowerCase()));
-  const free = DEFAULT_ROUTE_COLORS.find((c) => !taken.has(c.toLowerCase()));
-  return free ?? DEFAULT_ROUTE_COLORS[used.length % DEFAULT_ROUTE_COLORS.length] ?? '#1d1d1b';
-}
-
-/** Black or white, whichever reads better on `background` (WCAG relative luminance). */
-export function readableOn(background: HexColor): '#000000' | '#ffffff' {
-  const channel = (i: number): number => {
-    const v = Number.parseInt(background.slice(1 + i * 2, 3 + i * 2), 16) / 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  };
-  const luminance = 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2);
-  return luminance > 0.179 ? '#000000' : '#ffffff';
-}

@@ -1,21 +1,18 @@
 'use client';
-// Step 2: choose the routes on the poster. The network's routes in a filterable list with type
-// chips; ticking a route loads its shape and stops and adds them (one undo step). The routes
-// already on the poster are listed on top, even when the network list is unavailable (offline,
-// or an imported poster).
+// Step 2: choose the routes on the poster. The network's routes (useRoutes) in a filterable list
+// with type chips; ticking a route loads its shape and stops (loadPosterRoute) and adds them (one
+// undo step). The routes already on the poster are listed on top, even when the network list is
+// unavailable (offline, or an imported poster).
 
 import { useId, useMemo, useState } from 'react';
+import { errorMessage, useRoutes } from '@/data/hooks';
+import { pickRouteColor, routeBadgeColors } from '@/data/palette';
+import { loadPosterRoute } from '@/data/provider';
 import type { RouteMode, RouteSummary } from '@/domain/network';
 import { POSTER_LIMITS } from '@/domain/poster';
 import { addRoute, addRouteProblem, fitToRoutes, removeRoute } from '../actions';
-import {
-  dataErrorMessage,
-  loadRouteForPoster,
-  useNetworkProvider,
-  useNetworkRoutes,
-} from '../data/network-data';
+import { useNetworkProvider } from '../data/network-data';
 import { MODE_LABELS, MODE_ORDER } from '../modes';
-import { nextRouteColor } from '../palettes';
 import { useEditorStore } from '../store';
 import { toast, useUiStore } from '../ui-store';
 import { Button, EmptyState, Group, IconButton, Section, Spinner, cx } from '../ui/controls';
@@ -100,7 +97,7 @@ export function RoutesStep() {
   const setStep = useUiStore((s) => s.setStep);
   const provider = useNetworkProvider();
   const [retry, setRetry] = useState(0);
-  const state = useNetworkRoutes(network?.id ?? null, retry);
+  const state = useRoutes(network?.id ?? null, { provider, retry });
   const [query, setQuery] = useState('');
   const [modes, setModes] = useState<ReadonlySet<RouteMode>>(new Set());
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
@@ -108,6 +105,8 @@ export function RoutesStep() {
   const filterId = useId();
 
   const all = useMemo(() => (state.status === 'success' ? state.data : []), [state]);
+  // A route's place in the network's list picks its badge color when the feed has none.
+  const listIndex = useMemo(() => new Map(all.map((route, i) => [route.id, i])), [all]);
   const counts = useMemo(() => {
     const map = new Map<RouteMode, number>();
     for (const route of all) map.set(route.mode, (map.get(route.mode) ?? 0) + 1);
@@ -153,21 +152,36 @@ export function RoutesStep() {
       return;
     }
     setBusy(route.id, true);
+    // Loading goes on when the user moves to another step, but stops if they switch networks.
+    const controller = new AbortController();
+    const stopIfSwitched = useEditorStore.subscribe((s) => {
+      if (s.poster.network?.id !== route.networkId) controller.abort();
+    });
     try {
-      const used = useEditorStore.getState().poster.routes.map((r) => r.color);
-      const loaded = await loadRouteForPoster(provider, route, nextRouteColor(used));
+      const taken = useEditorStore.getState().poster.routes.map((r) => r.color);
+      const loaded = await loadPosterRoute(route, pickRouteColor(route, taken), {
+        provider,
+        signal: controller.signal,
+      });
       const current = useEditorStore.getState().poster;
-      // The user may have switched networks while this loaded.
-      if (current.network?.id !== route.networkId) return;
-      const problem = addRouteProblem(current, loaded.route, loaded.stops);
+      if (controller.signal.aborted || current.network?.id !== route.networkId) return;
+      // Pick the color again: other routes may have been added while this one loaded.
+      const color = pickRouteColor(
+        route,
+        current.routes.map((r) => r.color),
+      );
+      const colored = { ...loaded.route, color };
+      const problem = addRouteProblem(current, colored, loaded.stops);
       if (problem) toast(problem, 'error');
-      else update((p) => addRoute(p, loaded.route, loaded.stops));
+      else update((p) => addRoute(p, colored, loaded.stops));
     } catch (error) {
+      if (controller.signal.aborted) return;
       toast(
-        `${route.shortName || 'The route'} could not be added. ${dataErrorMessage(error)}`,
+        `${route.shortName || 'The route'} could not be added. ${errorMessage(error)}`,
         'error',
       );
     } finally {
+      stopIfSwitched();
       setBusy(route.id, false);
     }
   };
@@ -247,6 +261,7 @@ export function RoutesStep() {
               {visible.slice(0, limit).map((route) => {
                 const checked = onPoster.has(route.id);
                 const busy = pending.has(route.id);
+                const badge = routeBadgeColors(route, listIndex.get(route.id) ?? 0);
                 return (
                   <li key={route.id}>
                     <label className={cx(styles.routeRow, checked && styles.routeRowOn)}>
@@ -265,7 +280,11 @@ export function RoutesStep() {
                         }
                         aria-hidden="true"
                       />
-                      <RoutePill name={route.shortName} color={route.color} />
+                      <RoutePill
+                        name={route.shortName}
+                        color={badge.background}
+                        text={badge.text}
+                      />
                       <span className={styles.rowText}>
                         <span className={styles.rowTitle}>
                           {route.longName || `${MODE_LABELS[route.mode]} ${route.shortName}`}

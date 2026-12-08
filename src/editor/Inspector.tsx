@@ -3,6 +3,7 @@
 // of the poster itself when nothing is.
 
 import { useState, type ReactNode } from 'react';
+import { ROUTE_PALETTE } from '@/data/palette';
 import {
   DOT_SHAPES,
   TEXT_ANCHORS,
@@ -27,7 +28,6 @@ import {
   type ZMove,
 } from './actions';
 import { MODE_LABELS } from './modes';
-import { ROUTE_COLOR_SETS } from './palettes';
 import { StickerThumb, stickerName } from './steps/StickersStep';
 import { RoutePill } from './steps/RoutePill';
 import { flippedSource } from './stickers/flip';
@@ -179,7 +179,8 @@ function RoutePanel({ poster, routeId }: { poster: Poster; routeId: string }) {
   const route = poster.routes.find((r) => r.id === routeId);
   if (!route) return null;
   const stops = poster.stops.filter((s) => s.routeIds.includes(route.id));
-  const swatches = ROUTE_COLOR_SETS[0]?.colors ?? [];
+  // Colors may come in either case (feeds use upper case): compare them folded.
+  const current = route.color.toLowerCase();
   return (
     <>
       <Header
@@ -194,17 +195,17 @@ function RoutePanel({ poster, routeId }: { poster: Poster; routeId: string }) {
       />
       <Section title="Color">
         <Group label="Quick colors" className={styles.swatches}>
-          {swatches.map((color) => (
+          {ROUTE_PALETTE.map((color) => (
             <button
               key={color}
               type="button"
               className={cx(
                 styles.swatchButton,
-                route.color.toLowerCase() === color && styles.swatchOn,
+                current === color.toLowerCase() && styles.swatchOn,
               )}
               style={{ background: color }}
               aria-label={`Use ${color}`}
-              aria-pressed={route.color.toLowerCase() === color}
+              aria-pressed={current === color.toLowerCase()}
               onClick={() => update((p) => setRouteColor(p, route.id, color))}
             />
           ))}

@@ -3,6 +3,7 @@
 // They never break the schema: sizes are capped and numbers clamped here, and an edit that
 // can't apply (over a cap, unknown id) returns the same poster object, which the store ignores.
 
+import { mergePosterStops, removeRouteStops, toPosterNetwork } from '@/data/to-poster';
 import type { HexColor, LonLat } from '@/domain/geo';
 import type { NetworkSummary } from '@/domain/network';
 import { posterUnits, type Orientation, type PaperSize } from '@/domain/paper';
@@ -23,7 +24,7 @@ import {
 } from '@/domain/poster';
 import { countPoints } from '@/domain/geo';
 import type { PosterSelection } from '@/poster/PosterView';
-import { fitView, metresBetween, nudgeLonLat, orderAlong } from './geo';
+import { fitView, nudgeLonLat, orderAlong } from './geo';
 
 const close = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
 
@@ -53,17 +54,14 @@ export function setSubtitle(poster: Poster, subtitle: string): Poster {
 const DEFAULT_NAME = 'Untitled poster';
 
 /**
- * Picks the poster's network. A different network removes the routes and stops (they belong to
- * the old one). Empty text gets a start: the city as the title ("Berlin, Germany" → "Berlin"),
- * the network as the subtitle; an untitled poster is named after the network.
+ * Picks the poster's network. Pass the network with its full credit (the data layer's
+ * getNetwork/useNetwork; search results carry a generic one). A different network removes the
+ * routes and stops (they belong to the old one). Empty text gets a start: the city as the title
+ * ("Berlin, Germany" → "Berlin"), the network as the subtitle; an untitled poster is named after
+ * the network.
  */
 export function setNetwork(poster: Poster, network: NetworkSummary): Poster {
-  const next = {
-    source: network.source,
-    id: network.id,
-    name: network.name.slice(0, POSTER_LIMITS.name),
-    attribution: network.attribution,
-  };
+  const next = { ...toPosterNetwork(network), name: network.name.slice(0, POSTER_LIMITS.name) };
   const same = poster.network?.id === network.id && poster.network.source === network.source;
   const city = network.place?.split(',')[0]?.trim();
   const title = poster.text.title || city || network.shortName || network.name;
@@ -96,68 +94,38 @@ export function addRouteProblem(
   if (points + countPoints(route.geometry) > POSTER_LIMITS.points) {
     return 'This route has too much detail to fit on the poster.';
   }
-  const newStops = stops.filter((s) => !findSameStop(poster.stops, s)).length;
-  if (poster.stops.length + newStops > POSTER_LIMITS.stops) {
+  // mergePosterStops stops adding at the cap: refuse rather than draw a route with stops missing.
+  const merged = mergePosterStops(poster.stops, stops);
+  const served = merged.filter((s) => s.routeIds.includes(route.id)).length;
+  if (merged.length >= POSTER_LIMITS.stops && served < stops.length) {
     return `A poster can show at most ${POSTER_LIMITS.stops} stops.`;
   }
   return null;
 }
 
-/** Two stops within this distance with the same name are one station (an interchange). */
-export const SAME_STATION_METRES = 250;
-
-function normalizeName(name: string): string {
-  return name.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
-}
-
-/** The poster stop that is the same station as `stop`: same key, or same name close by. */
-function findSameStop(stops: readonly PosterStop[], stop: PosterStop): PosterStop | undefined {
-  const byId = stops.find((s) => s.id === stop.id);
-  if (byId) return byId;
-  const name = normalizeName(stop.name);
-  if (!name) return undefined;
-  return stops.find(
-    (s) =>
-      normalizeName(s.name) === name &&
-      metresBetween(s.position, stop.position) <= SAME_STATION_METRES,
-  );
-}
-
 /**
- * Adds a route and its stops. A stop that is already on the poster (same key, or the same
- * station name within SAME_STATION_METRES) is shared: it gains this route instead of a copy, so
- * interchanges draw as one station. The first route also fits the map to it.
+ * Adds a route and its stops (from the data layer's loadPosterRoute). A stop that is already on
+ * the poster (same key, or the same station close by: an interchange) is shared: it gains this
+ * route instead of a copy (mergePosterStops). The first route also fits the map to it.
  */
 export function addRoute(poster: Poster, route: PosterRoute, stops: readonly PosterStop[]): Poster {
   if (addRouteProblem(poster, route, stops) !== null) return poster;
-  const merged = [...poster.stops];
-  for (const stop of stops) {
-    const same = findSameStop(merged, stop);
-    if (same) {
-      const index = merged.indexOf(same);
-      if (!same.routeIds.includes(route.id)) {
-        merged[index] = { ...same, routeIds: [...same.routeIds, route.id] };
-      }
-    } else {
-      merged.push({ ...stop, routeIds: [route.id] });
-    }
-  }
-  const next = { ...poster, routes: [...poster.routes, route], stops: merged };
+  const next = {
+    ...poster,
+    routes: [...poster.routes, route],
+    stops: mergePosterStops(poster.stops, stops),
+  };
   return poster.routes.length === 0 ? fitToRoutes(next) : next;
 }
 
-/** Removes a route, and the stops only it served. */
+/** Removes a route, and the stops only it served (removeRouteStops). */
 export function removeRoute(poster: Poster, routeId: string): Poster {
   if (!poster.routes.some((r) => r.id === routeId)) return poster;
-  const stops: PosterStop[] = [];
-  for (const stop of poster.stops) {
-    if (!stop.routeIds.includes(routeId)) {
-      stops.push(stop);
-    } else if (stop.routeIds.length > 1) {
-      stops.push({ ...stop, routeIds: stop.routeIds.filter((id) => id !== routeId) });
-    }
-  }
-  return { ...poster, routes: poster.routes.filter((r) => r.id !== routeId), stops };
+  return {
+    ...poster,
+    routes: poster.routes.filter((r) => r.id !== routeId),
+    stops: removeRouteStops(poster.stops, routeId),
+  };
 }
 
 export function setRouteColor(poster: Poster, routeId: string, color: HexColor): Poster {

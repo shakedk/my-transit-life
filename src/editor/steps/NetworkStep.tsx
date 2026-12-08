@@ -1,15 +1,18 @@
 'use client';
-// Step 1: pick the network (operator). Search is debounced and cancels stale requests; with an
-// empty search it lists recent networks and the bundled sample networks (no key needed).
-// Switching to another network removes the routes on the poster, so it asks first.
+// Step 1: pick the network (operator). The data layer's useNetworks debounces the search and
+// cancels stale requests; with an empty search it lists recent networks and the bundled sample
+// networks (no key needed), and its `notice` says when live data is off. A picked network is
+// loaded with getNetwork first, for the full credit its data's license asks for. Switching to
+// another network removes the routes on the poster, so it asks first.
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { errorMessage, useNetworks, type AsyncState } from '@/data/hooks';
 import type { NetworkSummary } from '@/domain/network';
 import { setNetwork } from '../actions';
-import { useNetworkSearch, type AsyncState } from '../data/network-data';
+import { useNetworkProvider } from '../data/network-data';
 import { recentNetworks, rememberNetwork } from '../persistence/prefs';
 import { useEditorStore } from '../store';
-import { useUiStore } from '../ui-store';
+import { toast, useUiStore } from '../ui-store';
 import { Badge, Button, Section, Spinner, cx } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import styles from './steps.module.css';
@@ -25,10 +28,12 @@ function SourceBadge({ network }: { network: Pick<NetworkSummary, 'source'> }) {
 function NetworkRow({
   network,
   current,
+  opening,
   onPick,
 }: {
   network: NetworkSummary;
   current: boolean;
+  opening: boolean;
   onPick: (network: NetworkSummary) => void;
 }) {
   const detail = [network.shortName, network.place].filter(Boolean).join(' · ');
@@ -48,6 +53,7 @@ function NetworkRow({
           {detail ? <span className={styles.networkDetail}>{detail}</span> : null}
         </span>
         <SourceBadge network={network} />
+        {opening ? <Spinner label={`Opening ${network.name}`} /> : null}
         {current ? <Icon name="check" size={16} className={styles.checkIcon} /> : null}
       </button>
     </li>
@@ -60,6 +66,7 @@ function NetworkList({
   state,
   filter,
   currentId,
+  openingId,
   onPick,
   empty,
   onRetry,
@@ -69,6 +76,7 @@ function NetworkList({
   state: AsyncState<NetworkSummary[]>;
   filter?: (n: NetworkSummary) => boolean;
   currentId: string | null;
+  openingId: string | null;
   onPick: (network: NetworkSummary) => void;
   empty: string;
   onRetry?: () => void;
@@ -105,6 +113,7 @@ function NetworkList({
               key={`${network.source}:${network.id}`}
               network={network}
               current={network.id === currentId}
+              opening={network.id === openingId}
               onPick={onPick}
             />
           ))}
@@ -123,14 +132,17 @@ export function NetworkStep() {
   const [retry, setRetry] = useState(0);
   const [recent, setRecent] = useState<NetworkSummary[]>([]);
   const [confirm, setConfirm] = useState<NetworkSummary | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  const openRequest = useRef<AbortController | null>(null);
   const searchId = useId();
   const confirmButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (confirm) confirmButton.current?.focus();
   }, [confirm]);
 
-  const results = useNetworkSearch(search, retry);
-  const featured = useNetworkSearch('', retry);
+  const provider = useNetworkProvider();
+  const results = useNetworks(search, { provider, retry });
+  const featured = useNetworks('', { provider, retry });
 
   useEffect(() => {
     let cancelled = false;
@@ -142,21 +154,41 @@ export function NetworkStep() {
     };
   }, []);
 
-  const choose = (next: NetworkSummary) => {
-    update((p) => setNetwork(p, next));
+  const choose = async (next: NetworkSummary) => {
     setConfirm(null);
-    void rememberNetwork(next).then(setRecent);
-    setStep('routes');
+    openRequest.current?.abort();
+    const request = new AbortController();
+    openRequest.current = request;
+    setOpening(next.id);
+    try {
+      // Search results carry a generic credit: the poster gets the network's full one.
+      const full = await provider.getNetwork(next.id, { signal: request.signal });
+      if (request.signal.aborted) return;
+      update((p) => setNetwork(p, full));
+      void rememberNetwork(full).then(setRecent);
+      setStep('routes');
+    } catch (error) {
+      if (!request.signal.aborted) {
+        toast(`${next.name} could not be opened. ${errorMessage(error)}`, 'error');
+      }
+    } finally {
+      if (openRequest.current === request) {
+        openRequest.current = null;
+        setOpening(null);
+      }
+    }
   };
 
   const pick = (next: NetworkSummary) => {
     const switching = network !== null && network.id !== next.id && routeCount > 0;
     if (switching) setConfirm(next);
-    else choose(next);
+    else void choose(next);
   };
 
   const searching = search.trim().length > 0;
   const recentState: AsyncState<NetworkSummary[]> = { status: 'success', data: recent };
+  const listed = searching ? results : featured;
+  const notice = listed.status === 'success' ? listed.notice : undefined;
 
   return (
     <>
@@ -193,7 +225,12 @@ export function NetworkStep() {
             <Button size="sm" variant="ghost" onClick={() => setConfirm(null)}>
               Cancel
             </Button>
-            <Button ref={confirmButton} size="sm" variant="primary" onClick={() => choose(confirm)}>
+            <Button
+              ref={confirmButton}
+              size="sm"
+              variant="primary"
+              onClick={() => void choose(confirm)}
+            >
               Switch network
             </Button>
           </div>
@@ -218,12 +255,19 @@ export function NetworkStep() {
           />
           {results.status === 'loading' && searching ? <Spinner label="Searching" /> : null}
         </div>
+        {notice ? (
+          <p className={styles.sampleNote} data-testid="network-notice">
+            <Icon name="info" size={14} />
+            <span>{notice}</span>
+          </p>
+        ) : null}
         {searching ? (
           <NetworkList
             label="Search results"
             testId="search-results"
             state={results}
             currentId={network?.id ?? null}
+            openingId={opening}
             onPick={pick}
             empty={`No networks match “${search.trim()}”.`}
             onRetry={() => setRetry((n) => n + 1)}
@@ -238,6 +282,7 @@ export function NetworkStep() {
             testId="recent-networks"
             state={recentState}
             currentId={network?.id ?? null}
+            openingId={opening}
             onPick={pick}
             empty=""
           />
@@ -255,6 +300,7 @@ export function NetworkStep() {
             state={featured}
             filter={(n) => n.source === 'sample'}
             currentId={network?.id ?? null}
+            openingId={opening}
             onPick={pick}
             empty="No sample networks are available."
             onRetry={() => setRetry((n) => n + 1)}

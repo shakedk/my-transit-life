@@ -3,11 +3,11 @@
 // so a list of many posters stays cheap. PosterView draws the real thing.
 
 import { useMemo } from 'react';
+import { longestLine } from '@/data/geometry';
 import { FONTS } from '@/domain/fonts';
 import type { LonLat } from '@/domain/geo';
 import { posterUnits } from '@/domain/paper';
 import type { Poster } from '@/domain/poster';
-import { longestLine } from '../geo';
 
 function mercator([lon, lat]: LonLat): [number, number] {
   const sin = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180);
@@ -36,7 +36,7 @@ export function PosterThumbnail({ poster }: { poster: Poster }) {
     const lines = poster.routes.map((r) => ({
       id: r.id,
       color: r.color,
-      points: longestLine(r.geometry).map(mercator),
+      points: (longestLine(r.geometry.coordinates) ?? []).map(mercator),
     }));
     let minX = Infinity;
     let minY = Infinity;

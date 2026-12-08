@@ -1,7 +1,8 @@
-// Runs in real Chromium: the whole editor with a fixture network provider (src/editor/testing),
-// so the network, routes and stops steps are exercised without agent A's data layer: debounced
-// search, adding routes (geometry + stops), type chips, stop presets, undo from the keyboard,
-// style, stickers with flip, and autosave to IndexedDB.
+// Runs in real Chromium: the whole editor on the data layer's real provider over fixture data
+// (src/editor/testing/fixtures.ts: a sample network and a fake /api for a live one), so the
+// network, routes and stops steps run as in the app: debounced search, the live-data notice, the
+// network's full credit, adding routes (geometry + stops), type chips, stop presets, undo from the
+// keyboard, style, stickers with flip, and autosave to IndexedDB.
 import { clear } from 'idb-keyval';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
@@ -11,7 +12,12 @@ import { NetworkDataProvider } from './data/network-data';
 import { assetsStore, postersStore, prefsStore } from './persistence/db';
 import { loadPoster } from './persistence/posters';
 import { useEditorStore } from './store';
-import { fixtureProvider } from './testing/fixtures';
+import {
+  fixtureProvider,
+  LIVE_NETWORK,
+  SAMPLE_NETWORK,
+  type FixtureProviderOptions,
+} from './testing/fixtures';
 
 const poster = () => useEditorStore.getState().poster;
 
@@ -25,9 +31,9 @@ beforeEach(async () => {
   window.sessionStorage.clear();
 });
 
-function renderEditor() {
+function renderEditor(options: FixtureProviderOptions = {}) {
   return render(
-    <NetworkDataProvider provider={fixtureProvider({ delayMs: 10 })}>
+    <NetworkDataProvider provider={fixtureProvider({ delayMs: 10, ...options })}>
       <Editor />
     </NetworkDataProvider>,
   );
@@ -42,7 +48,8 @@ describe('the editor', () => {
     const samples = screen.getByTestId('sample-networks');
     await samples.getByRole('button', { name: /Test Transit/ }).click();
     await expect.element(screen.getByRole('heading', { name: 'Pick routes' })).toBeVisible();
-    expect(poster().network?.id).toBe('o-u33d-testtransit');
+    expect(poster().network?.id).toBe(SAMPLE_NETWORK.id);
+    expect(poster().network?.attribution).toBe(SAMPLE_NETWORK.attribution);
     expect(poster().text.title).toBe('Testville');
     expect(poster().name).toBe('Test Transit');
 
@@ -51,7 +58,8 @@ describe('the editor', () => {
     await screen.getByRole('checkbox', { name: /U2/ }).click();
     await expect.poll(() => poster().routes.map((r) => r.id)).toEqual(['r1', 'r2']);
     // U2 has no feed color: it got one from the palette.
-    expect(poster().routes[1]?.color).toMatch(/^#[0-9a-f]{6}$/);
+    expect(poster().routes[1]?.color).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(poster().routes[1]?.color).not.toBe(poster().routes[0]?.color);
     // Central is one shared station.
     expect(poster().stops.find((s) => s.name === 'Central')?.routeIds).toEqual(['r1', 'r2']);
 
@@ -121,10 +129,24 @@ describe('the editor', () => {
     await result.click();
     await expect.element(screen.getByRole('alertdialog')).toBeVisible();
     await screen.getByRole('button', { name: 'Cancel' }).click();
-    expect(poster().network?.id).toBe('o-u33d-testtransit');
+    expect(poster().network?.id).toBe(SAMPLE_NETWORK.id);
     await result.click();
     await screen.getByRole('button', { name: 'Switch network' }).click();
-    expect(poster().network?.id).toBe('o-9q9-livelines');
+    // The network is loaded first, for its full credit (search results carry a generic one).
+    await expect.poll(() => poster().network?.id).toBe(LIVE_NETWORK.id);
+    expect(poster().network?.attribution).toBe(LIVE_NETWORK.attribution);
     expect(poster().routes).toEqual([]);
+  });
+
+  it('says when live data is off, and still offers the sample networks', async () => {
+    const screen = await renderEditor({ live: false });
+    await expect
+      .element(screen.getByTestId('network-notice'))
+      .toMatchTextContent(/only the sample networks are listed/);
+    await screen.getByRole('searchbox', { name: 'Search networks' }).fill('test');
+    await expect
+      .element(screen.getByTestId('search-results').getByRole('button', { name: /Test Transit/ }))
+      .toBeVisible();
+    await expect.element(screen.getByTestId('network-notice')).toBeVisible();
   });
 });

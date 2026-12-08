@@ -1,15 +1,15 @@
 // Small, hand-made network data for the editor's tests (unit, browser and screenshots). Not real
 // data: three routes on a made-up grid near Berlin, sharing two stations.
+//
+// fixtureProvider() runs the data layer's real provider (src/data: createAppProvider over the
+// sample and live providers) on this data: the "sample" network is served like a bundled sample
+// file, and the "live" network by a fake /api, so the editor sees exactly what the app would.
 
+import { createAppProvider, type AppNetworkProvider } from '@/data/app-provider';
+import { createLiveProvider } from '@/data/live-provider';
+import { createSampleProvider } from '@/data/sample-provider';
 import type { LonLat } from '@/domain/geo';
-import type {
-  NetworkProvider,
-  NetworkSummary,
-  RouteGeometry,
-  RouteSummary,
-  StopSummary,
-} from '@/domain/network';
-import { NetworkError } from '@/domain/network';
+import type { NetworkSummary, RouteGeometry, RouteSummary, StopSummary } from '@/domain/network';
 import {
   createPoster,
   PLAIN_BASEMAP,
@@ -19,7 +19,8 @@ import {
 } from '@/domain/poster';
 
 export const SAMPLE_NETWORK: NetworkSummary = {
-  id: 'o-u33d-testtransit',
+  // Sample ids end in `~sample` (src/data/sample-provider.ts): that is how calls are routed.
+  id: 'o-u33d-testtransit~sample',
   name: 'Test Transit',
   shortName: 'TT',
   place: 'Testville',
@@ -27,14 +28,18 @@ export const SAMPLE_NETWORK: NetworkSummary = {
   attribution: 'Made-up data for tests.',
 };
 
+/** A live network, as one network (useNetwork) answers it: with its full license credit. */
 export const LIVE_NETWORK: NetworkSummary = {
   id: 'o-9q9-livelines',
   name: 'Live Lines',
   shortName: null,
   place: 'Elsewhere',
   source: 'transitland',
-  attribution: null,
+  attribution: 'Data: Live Lines open data, CC-BY-4.0. Via Transitland (transit.land).',
 };
+
+/** The generic credit live search results carry (the poster must use LIVE_NETWORK's). */
+export const LIVE_SEARCH_CREDIT = 'Via Transitland (transit.land).';
 
 const line = (from: LonLat, to: LonLat, steps: number): LonLat[] =>
   Array.from({ length: steps + 1 }, (_, i) => [
@@ -125,43 +130,93 @@ for (const route of FIXTURE_ROUTES) {
   }
 }
 
-function fixtureRouteById(id: string): FixtureRoute {
-  const found = FIXTURE_ROUTES.find((r) => r.summary.id === id);
-  if (!found) throw new NetworkError('not-found', 'No such route.');
-  return found;
+export interface FixtureProviderOptions {
+  /** Delay before every answer, so loading states show. */
+  delayMs?: number;
+  /** Whether the fake server has a Transitland key (default true). */
+  live?: boolean;
 }
 
-/** A provider over the fixtures, with an optional delay so loading states show. */
-export function fixtureProvider(options: { delayMs?: number } = {}): NetworkProvider {
-  const wait = (signal?: AbortSignal): Promise<void> =>
-    new Promise((resolve, reject) => {
-      const timer = setTimeout(resolve, options.delayMs ?? 0);
-      signal?.addEventListener('abort', () => {
-        clearTimeout(timer);
-        reject(new DOMException('Aborted', 'AbortError'));
-      });
+/** Resolves after `ms`, or rejects with an AbortError when `signal` aborts first. */
+function wait(ms: number, signal?: AbortSignal | null): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(new DOMException('Aborted', 'AbortError'));
+    if (signal?.aborted) {
+      abort();
+      return;
+    }
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer);
+      abort();
     });
-  return {
-    source: 'sample',
-    listNetworks: async (search, opts) => {
-      await wait(opts?.signal);
-      const all = [SAMPLE_NETWORK, LIVE_NETWORK];
-      const query = search.trim().toLowerCase();
-      return query ? all.filter((n) => n.name.toLowerCase().includes(query)) : [SAMPLE_NETWORK];
-    },
-    listRoutes: async (networkId, opts) => {
-      await wait(opts?.signal);
-      return networkId === SAMPLE_NETWORK.id ? FIXTURE_ROUTES.map((r) => r.summary) : [];
-    },
-    getRouteGeometry: async (routeId, opts) => {
-      await wait(opts?.signal);
-      return fixtureRouteById(routeId).geometry;
-    },
-    listStops: async (routeId, opts) => {
-      await wait(opts?.signal);
-      return fixtureRouteById(routeId).stops;
-    },
+  });
+}
+
+/** The fixture's sample files, as public/samples/ would serve them. */
+function sampleFile(file: string): unknown {
+  if (file === 'index.json') {
+    return {
+      format: 'transit-life-samples',
+      version: 1,
+      networks: [{ network: SAMPLE_NETWORK, files: ['test-transit.json'] }],
+    };
+  }
+  if (file === 'test-transit.json') {
+    return {
+      format: 'transit-life-sample',
+      version: 1,
+      networkId: SAMPLE_NETWORK.id,
+      title: SAMPLE_NETWORK.name,
+      routes: FIXTURE_ROUTES.map((r) => ({
+        route: r.summary,
+        geometry: r.geometry.geometry,
+        stops: r.stops,
+      })),
+    };
+  }
+  throw new Error(`No sample file ${file}`);
+}
+
+const apiError = (code: string, message: string, status: number): Response =>
+  Response.json({ error: { code, message } }, { status });
+
+/** Our /api as the server answers it, for the one live network (no routes). */
+function fakeApi(url: URL, live: boolean): Response {
+  if (url.pathname === '/api/status') return Response.json({ live });
+  if (!live) return apiError('unavailable', 'No key.', 503);
+  if (url.pathname === '/api/networks') {
+    const search = (url.searchParams.get('search') ?? '').toLowerCase();
+    const found = LIVE_NETWORK.name.toLowerCase().includes(search);
+    return Response.json({
+      networks: found ? [{ ...LIVE_NETWORK, attribution: LIVE_SEARCH_CREDIT }] : [],
+    });
+  }
+  if (url.pathname === '/api/network' && url.searchParams.get('id') === LIVE_NETWORK.id) {
+    return Response.json({ network: LIVE_NETWORK });
+  }
+  if (url.pathname === '/api/routes' && url.searchParams.get('network') === LIVE_NETWORK.id) {
+    return Response.json({ routes: [] });
+  }
+  return apiError('not-found', 'Not found.', 404);
+}
+
+/** The app's provider over the fixtures (see the top of this file). */
+export function fixtureProvider(options: FixtureProviderOptions = {}): AppNetworkProvider {
+  const delayMs = options.delayMs ?? 0;
+  const live = options.live ?? true;
+  const fetchFake: typeof fetch = async (input, init) => {
+    const href = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
+    await wait(delayMs, init?.signal);
+    return fakeApi(new URL(href, 'http://localhost'), live);
   };
+  return createAppProvider(
+    createLiveProvider({ fetch: fetchFake }),
+    createSampleProvider(async (file) => {
+      await wait(delayMs);
+      return sampleFile(file);
+    }),
+  );
 }
 
 /** A poster route from a fixture route. */

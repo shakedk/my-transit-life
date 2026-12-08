@@ -4,6 +4,7 @@
 // slider or the color picker) coalesce into one undo step per control.
 
 import { useId, useMemo, type CSSProperties } from 'react';
+import { useRoutes } from '@/data/hooks';
 import { FONT_IDS, FONTS, type FontId } from '@/domain/fonts';
 import type { HexColor } from '@/domain/geo';
 import { ORIENTATIONS, PAPER_SIZES } from '@/domain/paper';
@@ -31,7 +32,7 @@ import {
   setSubtitle,
   setTitle,
 } from '../actions';
-import { useNetworkRoutes } from '../data/network-data';
+import { useNetworkProvider } from '../data/network-data';
 import { PALETTE_PRESETS, ROUTE_COLOR_SETS } from '../palettes';
 import { useEditorStore, type UpdateOptions } from '../store';
 import { ColorField, Group, Section, Segmented, Slider, TextField, cx } from '../ui/controls';
@@ -218,7 +219,9 @@ function ColorsSection() {
   const network = useEditorStore((s) => s.poster.network);
   const edit = useEdit();
   const name = useId();
-  const networkRoutes = useNetworkRoutes(routes.length > 0 ? (network?.id ?? null) : null);
+  const provider = useNetworkProvider();
+  // The feed's own colors, for "Network colors" (the provider caches the route list).
+  const networkRoutes = useRoutes(routes.length > 0 ? (network?.id ?? null) : null, { provider });
 
   const feedColors = useMemo(() => {
     if (networkRoutes.status !== 'success') return null;
