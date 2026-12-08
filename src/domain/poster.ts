@@ -1,0 +1,408 @@
+// The poster document: everything needed to draw one poster, as plain JSON.
+//
+// This is the contract between the parts of the app:
+//   - the editor (src/editor) keeps one Poster in its store, saves it to IndexedDB and
+//     imports/exports it as JSON;
+//   - the renderer (src/map, src/poster) draws a Poster and nothing else;
+//   - the data layer (src/data) supplies the routes and stops copied into it.
+// Every Poster that enters the app from outside (IndexedDB, an imported file) goes through
+// parsePoster() first, which checks it against the schema, caps every size and moves old
+// versions forward. Units: see src/domain/paper.ts (poster units, the map zoom).
+//
+// Changing the schema: add a field with a default only when old files can still be read;
+// anything else bumps POSTER_SCHEMA_VERSION and adds a step to migrate().
+
+import { z } from 'zod';
+import { FONT_IDS, fontIdSchema } from './fonts';
+import { countPoints, hexColorSchema, lonLatSchema, multiLineStringSchema } from './geo';
+import {
+  localIdSchema,
+  networkIdSchema,
+  newLocalId,
+  routeIdSchema,
+  routeOnestopIdSchema,
+  stopIdSchema,
+} from './ids';
+import { routeModeSchema, networkSourceSchema } from './network';
+import { orientationSchema, paperSizeSchema } from './paper';
+import {
+  builtinStickerIdSchema,
+  MAX_UPLOAD_BYTES,
+  MAX_UPLOAD_DIMENSION,
+  uploadMimeTypeSchema,
+} from './stickers';
+
+export const POSTER_SCHEMA_VERSION = 1;
+
+/** Size caps, so a hostile or broken file can't exhaust memory or hang the renderer. */
+export const POSTER_LIMITS = {
+  /** Routes on one poster. transit-braid draws at most 70 lines in total (src/map flattens). */
+  routes: 30,
+  /** Stops on one poster. */
+  stops: 1000,
+  /** Stickers on one poster. */
+  stickers: 100,
+  /** Points in all route geometries together (transit-braid's own limit is 1,000,000). */
+  points: 1_000_000,
+  /** Characters in a title. */
+  title: 120,
+  /** Characters in a subtitle. */
+  subtitle: 240,
+  /** Characters in a stop label, a route or stop name, or the poster's name. */
+  name: 200,
+  label: 120,
+} as const;
+
+// --- Pieces -----------------------------------------------------------------------------------
+
+/** Where the poster's routes come from. Null until a network is picked. */
+export const posterNetworkSchema = z.object({
+  source: networkSourceSchema,
+  id: networkIdSchema,
+  name: z.string().max(POSTER_LIMITS.name),
+  /** The data credit the poster must show (NetworkSummary.attribution), or null. */
+  attribution: z.string().max(500).nullable(),
+});
+export type PosterNetwork = z.infer<typeof posterNetworkSchema>;
+
+/** A route drawn on the poster, with its geometry copied in (the poster works offline). */
+export const posterRouteSchema = z.object({
+  /** The route's key (RouteSummary.id): unique, unlike the Onestop id. */
+  id: routeIdSchema,
+  onestopId: routeOnestopIdSchema.nullable(),
+  shortName: z.string().max(POSTER_LIMITS.name),
+  name: z.string().max(POSTER_LIMITS.name),
+  mode: routeModeSchema,
+  /** The color it is drawn in (the feed's color, or one the user picked). */
+  color: hexColorSchema,
+  geometry: multiLineStringSchema,
+});
+export type PosterRoute = z.infer<typeof posterRouteSchema>;
+
+export const DOT_SHAPES = ['circle', 'ring', 'square', 'bar', 'none'] as const;
+
+/** How a stop's dot looks. Sizes in poster units. Null colors mean "use the palette". */
+export const dotStyleSchema = z.object({
+  shape: z.enum(DOT_SHAPES),
+  size: z.number().min(0).max(100),
+  fill: hexColorSchema.nullable(),
+  stroke: hexColorSchema.nullable(),
+});
+export type DotStyle = z.infer<typeof dotStyleSchema>;
+
+export const TEXT_ANCHORS = ['start', 'middle', 'end'] as const;
+
+/** A stop's label. The offset is from the stop's dot to the label's anchor, in poster units. */
+export const stopLabelSchema = z.object({
+  text: z.string().max(POSTER_LIMITS.label),
+  visible: z.boolean(),
+  offset: z.tuple([z.number().min(-5000).max(5000), z.number().min(-5000).max(5000)]),
+  anchor: z.enum(TEXT_ANCHORS),
+});
+export type StopLabel = z.infer<typeof stopLabelSchema>;
+
+/** A stop shown on the poster. `position` is where it is drawn (the user may drag it). */
+export const posterStopSchema = z.object({
+  id: stopIdSchema,
+  name: z.string().max(POSTER_LIMITS.name),
+  position: lonLatSchema,
+  /** The poster's routes that serve this stop (transit-braid draws station bars across them). */
+  routeIds: z.array(routeIdSchema).max(POSTER_LIMITS.routes),
+  /** This stop's own dot, or null for the poster's default (PosterStyle.dot). */
+  dot: dotStyleSchema.nullable(),
+  label: stopLabelSchema,
+});
+export type PosterStop = z.infer<typeof posterStopSchema>;
+
+/** A Mapbox style id, `owner/style`, such as `mapbox/light-v11`. Drawn only with a token. */
+export const mapboxStyleIdSchema = z
+  .string()
+  .max(130)
+  .regex(/^[a-z0-9_-]{1,64}\/[a-zA-Z0-9_-]{1,64}$/, 'Not a valid Mapbox style id');
+
+/** OpenFreeMap styles (https://tiles.openfreemap.org/styles/<name>; all answered 2026-12-08). */
+export const OPENFREEMAP_STYLES = ['positron', 'liberty', 'bright', 'dark', 'fiord'] as const;
+
+/**
+ * The map's background, three kinds:
+ *   - `plain`: a solid color, no tiles. Needs no key and no network: every test uses it.
+ *   - `openfreemap`: street map from MapLibre GL + OpenFreeMap, keyless (OSM attribution).
+ *     The default for new posters.
+ *   - `mapbox`: Mapbox GL v3 styles, offered only when a valid NEXT_PUBLIC_MAPBOX_TOKEN is set.
+ * The tiled kinds draw `fallbackColor` while tiles load, offline, or (Mapbox) with no token.
+ */
+export const basemapSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('plain'), color: hexColorSchema }),
+  z.object({
+    kind: z.literal('openfreemap'),
+    style: z.enum(OPENFREEMAP_STYLES),
+    fallbackColor: hexColorSchema,
+  }),
+  z.object({
+    kind: z.literal('mapbox'),
+    styleId: mapboxStyleIdSchema,
+    fallbackColor: hexColorSchema,
+  }),
+]);
+export type Basemap = z.infer<typeof basemapSchema>;
+
+/** Poster layouts, drawn by src/poster/layouts. */
+export const LAYOUT_IDS = [
+  'classic', // map on top, title block below
+  'full-bleed', // map fills the poster, title over it
+  'framed', // map inside a wide frame, title in the frame
+] as const;
+export const layoutIdSchema = z.enum(LAYOUT_IDS);
+export type LayoutId = z.infer<typeof layoutIdSchema>;
+
+export const posterLayoutSchema = z.object({
+  id: layoutIdSchema,
+  paper: paperSizeSchema,
+  orientation: orientationSchema,
+});
+export type PosterLayout = z.infer<typeof posterLayoutSchema>;
+
+/** The poster's colors. */
+export const paletteSchema = z.object({
+  /** Paper (poster background, outside the map). */
+  paper: hexColorSchema,
+  /** Text: title, subtitle, labels. */
+  ink: hexColorSchema,
+  /** Frames, rules and other accents. */
+  accent: hexColorSchema,
+  /** Default stop dot fill and stroke. */
+  stopFill: hexColorSchema,
+  stopStroke: hexColorSchema,
+});
+export type Palette = z.infer<typeof paletteSchema>;
+
+export const posterFontsSchema = z.object({ title: fontIdSchema, body: fontIdSchema });
+export type PosterFonts = z.infer<typeof posterFontsSchema>;
+
+export const posterTextSchema = z.object({
+  title: z.string().max(POSTER_LIMITS.title),
+  subtitle: z.string().max(POSTER_LIMITS.subtitle),
+});
+export type PosterText = z.infer<typeof posterTextSchema>;
+
+/** Drawing defaults for routes and stops, in poster units. */
+export const posterStyleSchema = z.object({
+  /** Width of each route's line. */
+  lineWidth: z.number().min(0.5).max(60),
+  /** Gap between routes drawn side by side (transit-braid's spacing). */
+  lineGap: z.number().min(0).max(60),
+  /** The default stop dot. */
+  dot: dotStyleSchema,
+  /** Stop label text size. */
+  labelSize: z.number().min(4).max(200),
+});
+export type PosterStyle = z.infer<typeof posterStyleSchema>;
+
+/** A sticker's image: one of ours, or an upload stored in IndexedDB under `assetId`. */
+export const stickerSourceSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('builtin'), id: builtinStickerIdSchema }),
+  z.object({
+    kind: z.literal('upload'),
+    assetId: localIdSchema,
+    mime: uploadMimeTypeSchema,
+    width: z.number().int().min(1).max(MAX_UPLOAD_DIMENSION),
+    height: z.number().int().min(1).max(MAX_UPLOAD_DIMENSION),
+  }),
+]);
+export type StickerSource = z.infer<typeof stickerSourceSchema>;
+
+/**
+ * A sticker on the poster. Position is its center as a fraction of the poster (0..1 across,
+ * 0..1 down); size is its width as a fraction of the poster's width. Later stickers draw on top.
+ */
+export const stickerSchema = z.object({
+  id: localIdSchema,
+  source: stickerSourceSchema,
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  size: z.number().min(0.01).max(2),
+  /** Degrees clockwise. */
+  rotation: z.number().min(-360).max(360),
+});
+export type Sticker = z.infer<typeof stickerSchema>;
+
+/** The map's view. Zoom is at POSTER_WIDTH_UNITS pixels wide (src/domain/paper.ts). */
+export const posterViewSchema = z.object({
+  center: lonLatSchema,
+  zoom: z.number().min(0).max(22),
+  /** Degrees clockwise from north. */
+  bearing: z.number().min(-180).max(180),
+});
+export type PosterView = z.infer<typeof posterViewSchema>;
+
+// --- The document ------------------------------------------------------------------------------
+
+const isoDate = z.iso.datetime({ offset: true });
+
+export const posterSchema = z
+  .object({
+    schemaVersion: z.literal(POSTER_SCHEMA_VERSION),
+    id: localIdSchema,
+    /** The poster's name in the "my posters" list. */
+    name: z.string().max(POSTER_LIMITS.name),
+    createdAt: isoDate,
+    updatedAt: isoDate,
+    network: posterNetworkSchema.nullable(),
+    routes: z.array(posterRouteSchema).max(POSTER_LIMITS.routes),
+    stops: z.array(posterStopSchema).max(POSTER_LIMITS.stops),
+    basemap: basemapSchema,
+    layout: posterLayoutSchema,
+    palette: paletteSchema,
+    fonts: posterFontsSchema,
+    text: posterTextSchema,
+    style: posterStyleSchema,
+    stickers: z.array(stickerSchema).max(POSTER_LIMITS.stickers),
+    view: posterViewSchema,
+  })
+  .refine(
+    (p) => p.routes.reduce((n, r) => n + countPoints(r.geometry), 0) <= POSTER_LIMITS.points,
+    {
+      message: `The routes have more than ${POSTER_LIMITS.points} points in total`,
+      path: ['routes'],
+    },
+  )
+  .refine((p) => new Set(p.routes.map((r) => r.id)).size === p.routes.length, {
+    message: 'A route appears twice',
+    path: ['routes'],
+  })
+  .refine((p) => new Set(p.stops.map((s) => s.id)).size === p.stops.length, {
+    message: 'A stop appears twice',
+    path: ['stops'],
+  })
+  .refine((p) => new Set(p.stickers.map((s) => s.id)).size === p.stickers.length, {
+    message: 'A sticker appears twice',
+    path: ['stickers'],
+  });
+export type Poster = z.infer<typeof posterSchema>;
+
+// --- Reading posters from outside ---------------------------------------------------------------
+
+export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
+
+/**
+ * Moves an older document forward to the current version. Each version adds one step here.
+ * Input is untrusted: only look at `schemaVersion`, then let the schema check the rest.
+ */
+function migrate(input: unknown): ParseResult<unknown> {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    return { ok: false, error: 'Not a poster: expected a JSON object.' };
+  }
+  const version: unknown = (input as { schemaVersion?: unknown }).schemaVersion;
+  if (version === POSTER_SCHEMA_VERSION) return { ok: true, value: input };
+  if (typeof version === 'number' && version > POSTER_SCHEMA_VERSION) {
+    return { ok: false, error: 'This poster was made by a newer version of Transit Life.' };
+  }
+  return { ok: false, error: 'Not a poster: unknown or missing schemaVersion.' };
+}
+
+/** Short, readable reason for a failed check (first few issues, with their paths). */
+function describe(error: z.ZodError): string {
+  const lines = error.issues.slice(0, 5).map((issue) => {
+    const where = issue.path.length > 0 ? issue.path.join('.') : 'poster';
+    return `${where}: ${issue.message}`;
+  });
+  const more = error.issues.length > 5 ? ` (and ${error.issues.length - 5} more)` : '';
+  return `Not a valid poster. ${lines.join('; ')}${more}`;
+}
+
+/** Checks and upgrades an untrusted poster (IndexedDB, an imported file). Never throws. */
+export function parsePoster(input: unknown): ParseResult<Poster> {
+  const migrated = migrate(input);
+  if (!migrated.ok) return migrated;
+  const result = posterSchema.safeParse(migrated.value);
+  return result.success
+    ? { ok: true, value: result.data }
+    : { ok: false, error: describe(result.error) };
+}
+
+// --- The exported file --------------------------------------------------------------------------
+
+/** Largest uploaded image inside an exported file, as base64 (about 4/3 of MAX_UPLOAD_BYTES). */
+const MAX_ASSET_BASE64 = Math.ceil((MAX_UPLOAD_BYTES * 4) / 3) + 4;
+
+/**
+ * A poster exported as a JSON file: the document plus the bytes of its uploaded stickers, so the
+ * file is complete on its own. Importing checks every image again (magic bytes, decode) before use.
+ */
+export const posterFileSchema = z.object({
+  format: z.literal('transit-life-poster'),
+  poster: z.unknown(),
+  assets: z
+    .array(
+      z.object({
+        id: localIdSchema,
+        mime: uploadMimeTypeSchema,
+        base64: z
+          .string()
+          .max(MAX_ASSET_BASE64)
+          .regex(/^[A-Za-z0-9+/]*={0,2}$/, 'Not base64'),
+      }),
+    )
+    .max(POSTER_LIMITS.stickers),
+});
+export type PosterFile = Omit<z.infer<typeof posterFileSchema>, 'poster'> & { poster: Poster };
+
+/** Checks an untrusted exported file: the envelope, then the poster inside it. Never throws. */
+export function parsePosterFile(input: unknown): ParseResult<PosterFile> {
+  const envelope = posterFileSchema.safeParse(input);
+  if (!envelope.success) return { ok: false, error: 'Not a Transit Life poster file.' };
+  const poster = parsePoster(envelope.data.poster);
+  if (!poster.ok) return poster;
+  return { ok: true, value: { ...envelope.data, poster: poster.value } };
+}
+
+// --- New posters --------------------------------------------------------------------------------
+
+export const DEFAULT_PALETTE: Palette = {
+  paper: '#f4f1ea',
+  ink: '#1d1d1b',
+  accent: '#1d1d1b',
+  stopFill: '#ffffff',
+  stopStroke: '#1d1d1b',
+};
+
+/** The background new posters get: OpenFreeMap's light style. */
+export const DEFAULT_BASEMAP: Basemap = {
+  kind: 'openfreemap',
+  style: 'positron',
+  fallbackColor: '#e9e5dc',
+};
+
+/** The keyless, tileless background tests use. */
+export const PLAIN_BASEMAP: Basemap = { kind: 'plain', color: '#e9e5dc' };
+
+/**
+ * A new, empty poster: no network yet, A3 portrait, classic layout, OpenFreeMap background.
+ * Tests pass `basemap: PLAIN_BASEMAP` so nothing loads tiles.
+ */
+export function createPoster(options: { id?: string; now?: Date; basemap?: Basemap } = {}): Poster {
+  const now = (options.now ?? new Date()).toISOString();
+  return {
+    schemaVersion: POSTER_SCHEMA_VERSION,
+    id: options.id ?? newLocalId(),
+    name: 'Untitled poster',
+    createdAt: now,
+    updatedAt: now,
+    network: null,
+    routes: [],
+    stops: [],
+    basemap: options.basemap ?? DEFAULT_BASEMAP,
+    layout: { id: 'classic', paper: 'A3', orientation: 'portrait' },
+    palette: { ...DEFAULT_PALETTE },
+    fonts: { title: 'bebas-neue', body: FONT_IDS[0] },
+    text: { title: '', subtitle: '' },
+    style: {
+      lineWidth: 8,
+      lineGap: 2,
+      dot: { shape: 'circle', size: 14, fill: null, stroke: null },
+      labelSize: 18,
+    },
+    stickers: [],
+    view: { center: [13.405, 52.52], zoom: 11, bearing: 0 },
+  };
+}
