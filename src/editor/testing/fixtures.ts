@@ -244,7 +244,7 @@ export function fixturePosterStops(index: number): PosterStop[] {
     position: stop.position,
     routeIds: [route.summary.id],
     dot: null,
-    label: { text: stop.name, visible: true, offset: [12, 0], anchor: 'start' },
+    label: { text: stop.name, visible: true, offset: [0, 0], anchor: 'start' },
   }));
 }
 

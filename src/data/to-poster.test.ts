@@ -146,7 +146,7 @@ describe('toPosterStops', () => {
       name: 'U Uhlandstr. (Berlin)',
       routeIds: [route.id],
       dot: null,
-      label: { visible: true, offset: [12, 0], anchor: 'start' },
+      label: { visible: true, offset: [0, 0], anchor: 'start' },
     });
     // The merged stop sits between its platforms.
     const [a, b] = stops.slice(0, 2).map((s) => s.position);

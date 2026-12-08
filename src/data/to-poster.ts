@@ -23,8 +23,11 @@ import { distanceMeters, longestLine } from './geometry';
  */
 export const PLATFORM_MERGE_METERS = 250;
 
-/** Where a new label sits: to the right of its dot, in poster units. */
-export const DEFAULT_LABEL_OFFSET: [number, number] = [12, 0];
+/**
+ * Where a new label sits: `[0, 0]` means "place it for me" (the renderer picks a free spot beside
+ * the dot, avoiding other labels and lines); dragging a label stores the user's offset.
+ */
+export const DEFAULT_LABEL_OFFSET: [number, number] = [0, 0];
 
 /** The poster's network, with the credit it must show. */
 export function toPosterNetwork(network: NetworkSummary): PosterNetwork {
@@ -133,7 +136,8 @@ function sameStation(a: { name: string; position: LonLat }, b: { name: string; p
 /**
  * Poster stops for a route's stops (in route order), each served by `routeId`. Stops of the same
  * station (same baseName, within PLATFORM_MERGE_METERS) become one stop at their middle, keyed by
- * the first one's id, with the shortest of their labels. Labels are visible, right of the dot.
+ * the first one's id, with the shortest of their labels. Labels are visible and placed
+ * automatically.
  */
 export function toPosterStops(stops: readonly StopSummary[], routeId: string): PosterStop[] {
   const named = stops.map((stop) => ({ ...stop, name: stop.station ?? stop.name }));
