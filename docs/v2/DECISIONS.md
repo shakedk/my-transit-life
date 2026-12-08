@@ -30,7 +30,26 @@ One line each, newest last: the decision, then why.
 
 ## Phase 2 · A data
 
-- (none yet)
+- API: six GET routes with query params only (`/api/status`, `/api/networks?search=`, `/api/network?id=`, `/api/routes?network=`, `/api/route-geometry?route=`, `/api/stops?route=`), each taking exactly its parameters (`z.strictObject`, repeated params refused). Why: the architecture's suggested API, plus a status probe and one network with its license credit.
+- Input is checked before the key: bad input is a 400 even on a server without a key. Why: deterministic answers, and e2e tests that never reach Transitland.
+- No key → 503 `unavailable`; Transitland 401/403 → also `unavailable` (logged with "check TRANSITLAND_API_KEY"). Why: the client falls back to the samples on `unavailable`.
+- Live route keys are Transitland's numeric ids (`^[0-9]{1,15}$`); sample route keys are Onestop ids. Why: the contract; `r-u33d-m8` is a bus and a tram.
+- Sample network ids end in `~sample` (`o-u33d-berlinerverkehrsbetriebe~sample`), and the client routes calls by that suffix (networks) and by numeric vs Onestop keys (routes). Why: the same operator can be listed live and as a sample.
+- A route's geometry and stops come from one upstream call, `/routes/{id}?include_geometry=true`, using its `route_stops`. Why: exact for that route record (no Onestop-id collisions, no second feed) and one call instead of two. Cost: live stops have `onestopId: null` and `station: null`.
+- Feed choice when an operator publishes through several feeds: rank feeds by route records, then colored routes, then lowest feed id; keep the best feed's record of each line; another feed's record lends its color when the kept one has none. Why: one network's stop ids come from one feed (live BVG 2026-12-09: DELFI and VBB tie at 261 records, VBB wins on colors, so U-Bahn lines have their real colors).
+- Lines are deduped by mode + short name + long name (case-insensitive); the most common Onestop id, then the lowest numeric id, is kept. Why: London lists each line once per timetable plus short variants (27 records → 11 lines, verified live).
+- Geometry: invalid points and repeats dropped, identical lines (either direction) dropped, longest line first, capped at 32 lines / 20,000 points; `toPosterRoute` keeps only the longest line. Why: braid takes one LineString per route (braid report §5); the poster stays small; stops are sorted along that same line.
+- Stops are sorted by projecting onto the longest line (local flat projection). Why: feeds list them in id order.
+- Search results carry a generic credit; `/api/network` reads the GTFS feeds' license records (cached a day) and builds the real one (feed attribution text, else "Data: <name or license host>, <SPDX>", plus "Via Transitland (transit.land)."). Why: reading licenses for every search result would cost many upstream calls; the poster's network must come from `getNetwork`/`useNetwork`.
+- Samples are normalised at build time by `src/server/samples/convert.ts` (the live proxy's functions) into `public/samples/` (`index.json` + four files) and served as static files; `generate.test.ts` regenerates them only with `SAMPLES_SOURCE`, `samples.test.ts` checks them on every run. Why: no normalisation code in the browser; `data` may not import `server`.
+- Server caches: per-kind LRU with TTL (search 1 h, network and feed licenses 24 h, route lists 12 h, routes 24 h, "not found" 10 min); identical in-flight questions share one upstream call. Responses `public, max-age ≤ 3600, s-maxage` (search 1 h, routes 6 h, route data 24 h); errors `no-store`. Why: the free tier has a monthly cap.
+- Rate limits (in memory, per process): 60-request bursts then 1/s per client address (`X-Forwarded-For` first hop, else `X-Real-IP`), and the same budget for all upstream calls together. Why: stop a runaway client; protect the monthly quota.
+- Upstream fetch: 15 s timeout, 20 MB answer cap, `redirect: 'error'` (a redirect would carry the apikey header elsewhere), allow-listed endpoints and params only; logs name the endpoint, never the URL, params or key.
+- `import 'server-only'` in `src/server/transitland-key.ts` and `src/server/context.ts` without adding the `server-only` package; tests stub it with `vi.mock`. Why: Next resolves it itself (verified with `next build`), so no new dependency.
+- Client: the live provider keeps finished answers in small bounded maps (on top of the HTTP cache); requests in flight are not shared, so each caller can cancel its own.
+- One station rule for the whole app: `toPosterStops` merges a station's platforms and `mergePosterStops` merges interchanges across routes when stops have the same base name (without "(Berlin)", "Bhf", "… Station") within 250 m; platforms sit at their midpoint, keyed by the first one's id. Labels drop a qualifier at least 60 % of a route's stops repeat; street names are never cut. Why: one station with every route id is what braid and "interchanges only" need (the editor's own name-only matcher was replaced by this at integration).
+- Route colors: the feed's color, else the first of 12 palette colors (`ROUTE_PALETTE`, each ≥ 4.5:1 against white or the default ink) not yet on the poster (`pickRouteColor`); badges use `routeBadgeColors`. Why: most feeds send no color (BVG buses and trams, all of London).
+- No dependency added.
 
 ## Phase 2 · B map
 
@@ -38,4 +57,36 @@ One line each, newest last: the decision, then why.
 
 ## Phase 2 · C editor
 
-- (none yet)
+- A hidden stop is `dot.shape: 'none'` with its label off; showing it resets `dot` to `null`. Why: `PosterStop` has no visibility flag, and keeping hidden stops in the document lets them come back without the network (offline, imported posters).
+- A route's stop order is computed, not stored: the poster's stops are projected onto the route's longest line. Why: after merging interchanges, the document order no longer follows each route.
+- Flip without a schema field: a built-in sticker swaps to its mirrored file (`<id>-flipped.svg`, shipped beside each sticker); an upload is redrawn mirrored into a new asset. Why: `Sticker` has no flip field and `src/domain` is P1's; if `flipX` is added later, only `src/editor/stickers/flip.ts` changes.
+- Uploads are checked from the header before decoding (PNG IHDR, JPEG SOF, WebP VP8/VP8L/VP8X): magic bytes, 5 MB, 4,096 px a side; then decoded, scaled to at most 2,048 px and re-encoded as PNG (WebP 0.9 when a PNG would pass 5 MB). Why: a small file can claim gigapixels; we store only pixels we encoded.
+- Importing never overwrites: an imported file becomes a new poster with a new id; its images are cleaned like fresh uploads under new asset ids; stickers with a missing or bad image are dropped with a warning; files over 50 MB are refused before reading. Why: a file can't replace saved work or another poster's images.
+- IndexedDB: three idb-keyval databases (`transit-life-posters`, `-assets`, `-prefs`); a poster record is the document; reads go through `parsePoster()`, and `savePoster()` checks first so a broken document never replaces a good copy. Why: idb-keyval has one store per database; the schema already versions the document.
+- Autosave 700 ms after the last change and right away on `pagehide` / `visibilitychange`, one save at a time; a new poster is saved only after its first edit. Why: no empty posters in "My posters" from just visiting the editor.
+- Which poster `/editor` opens: `?id=…` a saved one, `?new=1` a new one, plain `/editor` the poster this tab was editing (sessionStorage), else a new one; the address bar is then tidied to `/editor`. Why: a reload keeps the work, a new tab starts fresh, and the smoke test expects `/editor`.
+- Unused uploaded images are deleted when the home page loads, after a 24-hour grace period. Why: undo and unsaved editors may still need a just-removed image.
+- Undo history: 100 steps; edits with the same coalesce key within 1 s merge (typing, sliders, color pickers, nudges, map pans, drags); a slider release ends the run; selection and save status live in the store but never in the history.
+- A map reporting its current view changes nothing (`setView` returns the same poster). Why: maps report their view on mount; that must not make an undo step or "unsaved changes".
+- Keyboard: ⌘/Ctrl+Z, ⌘/Ctrl+Shift+Z or Ctrl+Y, Delete/Backspace, arrows (Shift ×10), Escape; nothing fires in text fields, and arrows leave radios, sliders and listboxes alone. Delete removes a sticker or route and hides a stop or label (all undoable).
+- Selecting a stop in the list selects its label; the properties panel has an "Arrow keys move: the label / the stop" switch. Why: labels are what people adjust; moving a station off its line should be deliberate.
+- Picking a network names an untitled poster after it and fills empty text: the city from `place` as the title ("Berlin, Germany" → "Berlin"), the network as the subtitle.
+- Route color presets: six poster palettes (each with a matching plain map color), four route color sets ("Vivid" is the data layer's `ROUTE_PALETTE`), and "Network colors" when the network's route list is loaded.
+- Fitting the map uses Web Mercator with 512 px tiles and a rough map share per layout (`MAP_SHARE` in `actions.ts`). Why: the editor may not import `src/poster/layouts.ts`; it only frames the routes once, when the first route is added, and on "Fit map".
+- Home thumbnails are a small SVG of the routes, not `PosterView`. Why: one WebGL context per card would hit the browser's context limit.
+- Export opens a placeholder dialog (`src/editor/ExportDialog.tsx`, `PRINT_EXPORT_READY`) that offers the poster file meanwhile; phase 3 replaces its body.
+- Styling: CSS Modules with tokens on a `.theme` class (`src/editor/ui/theme.module.css`), because `globals.css` is P1's; text keeps at least 4.5:1 contrast; card radios cover their card (opacity 0), so the input is the real click target and focus shows on the card.
+- No new dependencies.
+
+## Phase 2 · integration (data + editor)
+
+- The editor calls `src/data` directly (`useNetworks`, `useRoutes`, `getNetwork`, `loadPosterRoute`, `pickRouteColor`, `routeBadgeColors`, `toPosterNetwork`, `mergePosterStops`, `removeRouteStops`, `longestLine`); `src/editor/data/network-data.tsx` now only supplies the provider through React context, and C's own query hook, debounce, stop matcher, color picker and contrast helper are gone. Why: one implementation of each rule; tests still inject a provider.
+- A picked network is loaded with `getNetwork` before it goes on the poster (spinner on its row; on failure a toast and nothing changes). Why: search results carry a generic credit, and this keeps the pick one undo step with the right credit.
+- `useNetworks`' `notice` shows under the network search (for example "live data is off, only the sample networks are listed").
+- The data hooks take `{ retry }` (bump it to load again). Why: the editor's "Try again" buttons, without a second query hook.
+- A route load is aborted when the poster switches network, not when the routes step unmounts; its color is picked again when it goes in. Why: moving on to the stops step should still add it, and two routes ticked together must not get the same palette color.
+- At the 1,000-stop cap the editor refuses a route instead of adding it with stops missing. Why: `mergePosterStops` silently stops adding at the cap.
+- Colors are compared case-insensitively in the editor. Why: feeds and `ROUTE_PALETTE` use upper case, the color inputs lower case.
+- Editor tests run on the real `createAppProvider` over a fixture sample file and a fake `/api`; fixture and imported-test-poster sample ids end in `~sample`. Why: real code, no mocks of our modules (ARCHITECTURE §7); a sample id without the suffix is sent to the live API.
+- Vitest browser project: `optimizeDeps.include` lists the browser tests' dependencies, and browser test files run one at a time. Why: after the editor merge, a stale-but-valid Vite cache lacked idb-keyval/zustand, Vite re-bundled mid-run and reloaded, and the Editor browser tests failed; parallel files also share one origin's IndexedDB, which several of them clear. `Editor.browser.test.tsx` keeps its `process.env` shim.
+- The editor's main e2e flow always runs on the bundled BVG sample (no self-skip).
