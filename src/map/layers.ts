@@ -18,6 +18,7 @@ import type {
 } from '@/domain/poster';
 import { canvasMeasure } from '@/poster/measure';
 import { hexToDeck, parseColor, readableOn, type DeckColor } from './color';
+import type { PlacedLabel } from './labels';
 import type { ResolvedDot } from './markers';
 import {
   PosterBraidLayer,
@@ -142,6 +143,8 @@ export interface PosterLayersInput {
   interactive: boolean;
   onBraidResult: ((status: BraidStatus) => void) | null;
   onLabelsHidden: ((hidden: number) => void) | null;
+  /** Every drawn label, each time the labels are placed again (the editor's nudges use it). */
+  onLabelsPlaced?: ((labels: readonly PlacedLabel[]) => void) | null | undefined;
   /** Labels smaller than this (CSS px) are not drawn: leave out on screen, 0 for export. */
   minLabelPx?: number | undefined;
 }
@@ -193,6 +196,7 @@ export function createPosterLayers(input: PosterLayersInput): Layer[] {
       selectedStopId: input.selectedStopId,
       onBraidResult: input.onBraidResult,
       onLabelsHidden: input.onLabelsHidden,
+      onLabelsPlaced: input.onLabelsPlaced ?? null,
       ...(input.minLabelPx === undefined ? {} : { minLabelPx: input.minLabelPx }),
       pickable: input.interactive,
     }),

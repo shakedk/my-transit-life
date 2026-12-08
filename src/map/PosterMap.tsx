@@ -18,12 +18,13 @@ import type { RoutesInput } from 'transit-braid';
 import type { LonLat } from '@/domain/geo';
 import { POSTER_WIDTH_UNITS } from '@/domain/paper';
 import type { Basemap, Poster, PosterView, StopLabel } from '@/domain/poster';
-import type { MapStatus, PosterCallbacks, PosterSelection } from '@/poster/types';
-import type { OpenFreeMapStyle } from './basemaps';
+import type { LabelPlacement, MapStatus, PosterCallbacks, PosterSelection } from '@/poster/types';
+import type { BasemapLabels, BasemapTone } from './basemap-style';
+import { basemapLabels, basemapTone, type OpenFreeMapStyle } from './basemaps';
 import { braidProblem, braidRoutesFor } from './braid-input';
 import { dragDelta, stopEvent } from './gestures';
 import { KeyedCache } from './keyed-cache';
-import { isAutoOffset } from './labels';
+import { centeredOffset, isAutoOffset, type PlacedLabel } from './labels';
 import {
   casingFor,
   createPosterLayers,
@@ -77,10 +78,17 @@ const round6 = (v: number): number => Math.round(v * 1e6) / 1e6;
 const round1 = (v: number): number => Math.round(v * 10) / 10;
 
 /** The tiled background as plain values (so effects can depend on them exactly). */
-function tiledParts(basemap: Basemap): { ofm: OpenFreeMapStyle | null; mapbox: string | null } {
-  if (basemap.kind === 'openfreemap') return { ofm: basemap.style, mapbox: null };
-  if (basemap.kind === 'mapbox') return { ofm: null, mapbox: basemap.styleId };
-  return { ofm: null, mapbox: null };
+function tiledParts(basemap: Basemap): {
+  ofm: OpenFreeMapStyle | null;
+  mapbox: string | null;
+  tone: BasemapTone;
+  labels: BasemapLabels;
+} {
+  const tone = basemapTone(basemap);
+  const labels = basemapLabels(basemap);
+  if (basemap.kind === 'openfreemap') return { ofm: basemap.style, mapbox: null, tone, labels };
+  if (basemap.kind === 'mapbox') return { ofm: null, mapbox: basemap.styleId, tone, labels };
+  return { ofm: null, mapbox: null, tone, labels };
 }
 
 interface BasemapState {
@@ -99,11 +107,11 @@ function useTiledBasemap(
   width: number,
   height: number,
 ): BasemapState {
-  const { ofm, mapbox } = tiledParts(basemap);
+  const { ofm, mapbox, tone, labels } = tiledParts(basemap);
   const key = ofm
-    ? `ofm:${ofm}:${paper}`
+    ? `ofm:${ofm}:${tone}:${labels}:${paper}`
     : mapbox
-      ? `mapbox:${mapbox}:${token ? 'token' : 'none'}`
+      ? `mapbox:${mapbox}:${labels}:${token ? 'token' : 'none'}`
       : null;
   const [state, setState] = useState<BasemapState>({ key: null, ready: false, error: null });
   const handle = useRef<BasemapHandle | null>(null);
@@ -118,9 +126,9 @@ function useTiledBasemap(
   useEffect(() => {
     const el = box.current;
     const tiled: Exclude<Basemap, { kind: 'plain' }> | null = ofm
-      ? { kind: 'openfreemap', style: ofm, fallbackColor: '#e9e5dc' }
+      ? { kind: 'openfreemap', style: ofm, fallbackColor: '#e9e5dc', tone, labels }
       : mapbox
-        ? { kind: 'mapbox', styleId: mapbox, fallbackColor: '#e9e5dc' }
+        ? { kind: 'mapbox', styleId: mapbox, fallbackColor: '#e9e5dc', labels }
         : null;
     if (!el || !key || !tiled) return undefined;
     let cancelled = false;
@@ -157,7 +165,7 @@ function useTiledBasemap(
       created?.remove();
       handle.current = null;
     };
-  }, [box, key, ofm, mapbox, paper, token]);
+  }, [box, key, ofm, mapbox, tone, labels, paper, token]);
   return state.key === key ? state : { key, ready: false, error: null };
 }
 
@@ -337,11 +345,13 @@ export default function PosterMap(props: PosterMapProps) {
         const placed = placedLabelOf(info);
         if (!placed) return;
         const u = unit();
+        // A dragged label is the user's: centered on its offset, so convert without a jump.
+        const start = centeredOffset(placed, cb.poster.style.labelSize * u);
         updateDrag({
           kind: 'label',
           stopId: picked.id,
-          start: placed.pixelOffset,
-          offset: [placed.pixelOffset[0] / u, placed.pixelOffset[1] / u],
+          start,
+          offset: [start[0] / u, start[1] / u],
           anchor: placed.anchor,
         });
         stopEvent(event);
@@ -412,6 +422,26 @@ export default function PosterMap(props: PosterMapProps) {
     latest.current.onSelect?.(pickedKind(info));
   }, []);
 
+  // Where the labels were drawn, reported in poster units as a hand-placed label would store
+  // them (the layer hands them over while it renders; an effect reports them).
+  const [placedLabels, setPlacedLabels] = useState<readonly PlacedLabel[] | null>(null);
+  useEffect(() => {
+    const cb = latest.current;
+    if (!placedLabels || !cb.onLabelsPlaced) return;
+    const u = unit();
+    const size = cb.poster.style.labelSize * u;
+    const out = new Map<string, LabelPlacement>();
+    for (const label of placedLabels) {
+      const [x, y] = centeredOffset(label, size);
+      out.set(label.stopId, {
+        offset: [round1(x / u), round1(y / u)],
+        anchor: label.anchor,
+        auto: label.auto,
+      });
+    }
+    cb.onLabelsPlaced(out);
+  }, [placedLabels, unit]);
+
   const onBraidResult = useCallback(
     (status: { lines: number }) => setRoutesDrawn({ routes, lines: status.lines }),
     [routes],
@@ -433,6 +463,7 @@ export default function PosterMap(props: PosterMapProps) {
         interactive,
         onBraidResult,
         onLabelsHidden: setLabelsHidden,
+        onLabelsPlaced: setPlacedLabels,
       }),
     [
       routes,

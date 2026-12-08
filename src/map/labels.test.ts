@@ -3,6 +3,7 @@ import type { LonLat } from '@/domain/geo';
 import type { StopLabel } from '@/domain/poster';
 import {
   candidateSpots,
+  centeredOffset,
   isAutoOffset,
   labelBox,
   labelSide,
@@ -211,5 +212,13 @@ describe('isAutoOffset', () => {
   it('is true only for exactly [0, 0]', () => {
     expect(isAutoOffset([0, 0])).toBe(true);
     expect(isAutoOffset([0.1, 0])).toBe(false);
+  });
+});
+
+describe('centeredOffset', () => {
+  it('turns a label hanging above or below its dot into a centered one, without a jump', () => {
+    expect(centeredOffset({ pixelOffset: [0, -12], baseline: 'bottom' }, 10)).toEqual([0, -17]);
+    expect(centeredOffset({ pixelOffset: [0, 12], baseline: 'top' }, 10)).toEqual([0, 17]);
+    expect(centeredOffset({ pixelOffset: [8, 1], baseline: 'center' }, 10)).toEqual([8, 1]);
   });
 });

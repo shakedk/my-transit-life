@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { toLocal } from './geo-math';
-import { buildMarkers, laneClusters, strokeWidthFor, type ResolvedDot } from './markers';
+import {
+  buildMarkers,
+  crowdingScales,
+  laneClusters,
+  MIN_CROWD_SCALE,
+  strokeWidthFor,
+  type ResolvedDot,
+} from './markers';
 import type { SnappedStop } from './snap';
 
 const dot = (shape: ResolvedDot['shape'], size = 10): ResolvedDot => ({
@@ -77,6 +84,55 @@ describe('buildMarkers', () => {
     const m = buildMarkers([apart], () => dot('circle', 10), 14, 4, 1);
     expect(m.circles).toHaveLength(2);
     expect(m.strokes).toEqual([]);
+  });
+});
+
+/** A one-lane stop `px` pixels east of `single` at zoom 14 (512-px tiles). */
+function eastOf(id: string, px: number): SnappedStop {
+  const lon = 13.39 + (px * 360) / (512 * 2 ** 14);
+  return {
+    stopId: id,
+    lanes: [{ routeId: 'a', position: [lon, 52.52] }],
+    center: [lon, 52.52],
+    tangent: [1, 0],
+  };
+}
+
+describe('crowdingScales', () => {
+  it('shrinks dots that would overlap, down to a floor, and leaves roomy ones alone', () => {
+    const stops = [single, eastOf('near', 7), eastOf('far', 200)];
+    const scales = crowdingScales(stops, () => 10, 14);
+    expect(scales.get('one')).toBeLessThan(1);
+    expect(scales.get('near')).toBeLessThan(1);
+    expect(scales.has('far')).toBe(false);
+    // Very close stops stop shrinking at the floor.
+    const tight = crowdingScales([single, eastOf('touching', 1)], () => 10, 14);
+    expect(tight.get('one')).toBe(MIN_CROWD_SCALE);
+    // At a closer zoom the same stops have room.
+    expect(crowdingScales(stops, () => 10, 16).size).toBe(0);
+  });
+
+  it('never shrinks an interchange; its neighbor makes room', () => {
+    const scales = crowdingScales([pair, eastOf('next', 8)], () => 10, 14);
+    expect(scales.has('two')).toBe(false);
+    expect(scales.get('next')).toBe(MIN_CROWD_SCALE);
+  });
+
+  it('ignores stops without a dot', () => {
+    const scales = crowdingScales(
+      [single, eastOf('hidden', 2)],
+      (id) => (id === 'hidden' ? 0 : 10),
+      14,
+    );
+    expect(scales.size).toBe(0);
+    expect(crowdingScales([], () => 10, 14).size).toBe(0);
+  });
+
+  it('draws crowded circles smaller, keeping the outline weight', () => {
+    const m = buildMarkers([single, eastOf('near', 8)], () => dot('circle', 10), 14, 4);
+    const [a] = m.circles;
+    expect(a?.radius).toBeLessThan(5);
+    expect(a?.strokeWidth).toBeCloseTo(strokeWidthFor('circle', 10), 6);
   });
 });
 

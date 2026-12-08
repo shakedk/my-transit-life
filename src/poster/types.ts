@@ -42,4 +42,18 @@ export interface PosterCallbacks {
     | undefined;
   /** A sticker was moved, resized or rotated (sent when the gesture ends, or per key press). */
   onStickerChange?: ((sticker: Sticker) => void) | undefined;
+  /**
+   * Where the labels were drawn, each time they are placed again: for every drawn label, the
+   * offset (poster units) and anchor a hand-placed label there would store. The editor uses it
+   * to turn an automatic label into a hand-placed one without a jump (nudges, "place by hand").
+   */
+  onLabelsPlaced?: ((labels: ReadonlyMap<string, LabelPlacement>) => void) | undefined;
+}
+
+/** Where a label is drawn, as a hand-placed label would store it (see onLabelsPlaced). */
+export interface LabelPlacement {
+  offset: [number, number];
+  anchor: StopLabel['anchor'];
+  /** True when the map placed it (the document's offset is [0, 0]). */
+  auto: boolean;
 }

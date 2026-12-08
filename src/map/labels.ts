@@ -330,6 +330,21 @@ export function leaderFor(
   return { from: [to[0] * start, to[1] * start], to };
 }
 
+/**
+ * A placed label's offset as a hand-placed label stores it, in pixels: hand-placed labels are
+ * centered on their offset vertically, while an automatic label above or below its dot hangs from
+ * its bottom or top edge. Use it when an automatic label becomes the user's (a drag, a nudge), so
+ * it does not jump.
+ */
+export function centeredOffset(
+  label: Pick<PlacedLabel, 'pixelOffset' | 'baseline'>,
+  labelSize: number,
+): [number, number] {
+  const half = labelSize / 2;
+  const dy = label.baseline === 'bottom' ? -half : label.baseline === 'top' ? half : 0;
+  return [label.pixelOffset[0], label.pixelOffset[1] + dy];
+}
+
 /** A point `px` screen pixels (right, down) from `origin`, as lon/lat at the current zoom. */
 export function screenOffsetToLonLat(
   origin: LonLat,

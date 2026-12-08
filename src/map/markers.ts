@@ -8,6 +8,7 @@ import type { DotStyle } from '@/domain/poster';
 import { hexToDeck, type DeckColor } from './color';
 import { fromLocal, metersPerPixel, toLocal, type Local } from './geo-math';
 import type { SnappedStop } from './snap';
+import { project } from './view';
 
 /** A stop's dot with sizes in pixels and colors resolved (poster palette applied). */
 export interface ResolvedDot {
@@ -83,11 +84,89 @@ export function laneClusters(lanes: readonly LonLat[], maxGap: number): LonLat[]
   return clusters;
 }
 
+/** The smallest a crowded stop's dot gets, as a share of its size. */
+export const MIN_CROWD_SCALE = 0.55;
+
+const keyOf = (cx: number, cy: number): string => `${cx},${cy}`;
+
+/** A stop on screen, for crowding: its center in world pixels and its dot's diameter. */
+interface Placed {
+  id: string;
+  x: number;
+  y: number;
+  size: number;
+  /** Interchanges keep their size: they are the stops people look for. */
+  keep: boolean;
+}
+
+/**
+ * How much to shrink each stop's dot where stops crowd (dense city centers, parallel streets):
+ * a dot shrinks until it clears its nearest neighbor by a small gap, down to MIN_CROWD_SCALE of
+ * its size. Interchanges never shrink; their neighbors make room for them. Stops with room keep
+ * their size, so only the crowded part of the map gets lighter. 1 for every stop not listed.
+ */
+export function crowdingScales(
+  stops: readonly SnappedStop[],
+  sizeOf: (stopId: string) => number,
+  zoom: number,
+): Map<string, number> {
+  const world = 512 * 2 ** zoom;
+  const placed: Placed[] = [];
+  let maxSize = 0;
+  for (const stop of stops) {
+    const size = sizeOf(stop.stopId);
+    if (size <= 0) continue;
+    const [x, y] = project(stop.center);
+    placed.push({
+      id: stop.stopId,
+      x: (x / 512) * world,
+      y: (y / 512) * world,
+      size,
+      keep: stop.lanes.length > 1,
+    });
+    maxSize = Math.max(maxSize, size);
+  }
+  const scales = new Map<string, number>();
+  if (placed.length < 2 || maxSize <= 0) return scales;
+  // A grid of cells as big as the largest dot plus its gap: neighbors that could touch a dot
+  // are in its own cell or the eight around it.
+  const cell = maxSize * 1.3 + 2;
+  const grid = new Map<string, Placed[]>();
+  for (const p of placed) {
+    const key = keyOf(Math.floor(p.x / cell), Math.floor(p.y / cell));
+    const list = grid.get(key);
+    if (list) list.push(p);
+    else grid.set(key, [p]);
+  }
+  for (const p of placed) {
+    if (p.keep) continue;
+    const gap = Math.max(1, p.size * 0.12);
+    const cx = Math.floor(p.x / cell);
+    const cy = Math.floor(p.y / cell);
+    let scale = 1;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (const q of grid.get(keyOf(cx + dx, cy + dy)) ?? []) {
+          if (q === p) continue;
+          const d = Math.hypot(q.x - p.x, q.y - p.y);
+          // Room for this dot's radius: the distance less the neighbor's radius (full size for
+          // an interchange, else as small as it may get) and the gap.
+          const other = (q.keep ? q.size : q.size * MIN_CROWD_SCALE) / 2;
+          const room = (d - other - gap) * 2;
+          scale = Math.min(scale, room / p.size);
+        }
+      }
+    }
+    if (scale < 1) scales.set(p.id, Math.max(MIN_CROWD_SCALE, scale));
+  }
+  return scales;
+}
+
 /**
  * Markers for snapped stops at the current `zoom` (pixel sizes become meters there, for squares,
  * bars and lane gaps). `lineWidth` and `spacing` are the routes' in pixels: an interchange's
  * capsule joins lanes that sit side by side (within 1.6 line pitches), and bars reach just past
- * the outer lanes.
+ * the outer lanes. Crowded stops get smaller dots (crowdingScales).
  */
 export function buildMarkers(
   stops: readonly SnappedStop[],
@@ -97,14 +176,21 @@ export function buildMarkers(
   spacing = 0,
 ): Markers {
   const markers: Markers = { circles: [], strokes: [], fills: [] };
+  const shown = (id: string): number => {
+    const dot = dotOf(id);
+    return dot && dot.shape !== 'none' && dot.shape !== 'bar' ? dot.size : 0;
+  };
+  const scales = crowdingScales(stops, shown, zoom);
   for (const stop of stops) {
     const dot = dotOf(stop.stopId);
     if (!dot || dot.shape === 'none' || dot.size <= 0) continue;
+    const scale = scales.get(stop.stopId) ?? 1;
+    const sized: ResolvedDot = scale < 1 ? { ...dot, size: dot.size * scale } : dot;
     const mpp = metersPerPixel(stop.center[1], zoom);
     const lanes = stop.lanes.length > 0 ? stop.lanes.map((l) => l.position) : [stop.center];
     const maxGap = ((lineWidth + spacing) * 1.6 + 1) * mpp;
     for (const cluster of laneClusters(lanes, maxGap)) {
-      addMarker(markers, stop, cluster, dot, mpp, lineWidth);
+      addMarker(markers, stop, cluster, sized, mpp, lineWidth, dot.size);
     }
   }
   return markers;
@@ -118,10 +204,13 @@ function addMarker(
   dot: ResolvedDot,
   mpp: number,
   lineWidth: number,
+  fullSize = dot.size,
 ): void {
   const fill = hexToDeck(dot.fill);
   const stroke = hexToDeck(dot.stroke);
-  const sw = strokeWidthFor(dot.shape, dot.size);
+  // A shrunk dot keeps its outline's weight (so the map's line weights stay even), up to a
+  // third of its size.
+  const sw = Math.min(strokeWidthFor(dot.shape, fullSize), dot.size * 0.3);
   const first = lanes[0] ?? stop.center;
   const last = lanes.at(-1) ?? first;
   const multi = lanes.length > 1;

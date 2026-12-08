@@ -22,6 +22,7 @@ import type { LonLat } from '@/domain/geo';
 import type { PosterStop } from '@/domain/poster';
 import type { DeckColor } from './color';
 import { metersPerPixel } from './geo-math';
+import { sdfTextSettings } from './label-text';
 import { placeLabels, screenOffsetToLonLat, type PlacedLabel } from './labels';
 import {
   buildMarkers,
@@ -96,6 +97,8 @@ export interface PosterBraidOwnProps {
   onBraidResult: ((status: BraidStatus) => void) | null;
   /** Called when the number of automatic labels left out for lack of room changes. */
   onLabelsHidden: ((hidden: number) => void) | null;
+  /** Called with every drawn label each time the labels are placed again. */
+  onLabelsPlaced: ((labels: readonly PlacedLabel[]) => void) | null;
   /** Labels smaller than this (CSS px) are not drawn; MIN_LABEL_PX on screen, 0 for export. */
   minLabelPx: number;
 }
@@ -111,6 +114,7 @@ const defaultProps: DefaultProps<PosterBraidOwnProps> = {
   selectedStopId: { type: 'object', value: null },
   onBraidResult: { type: 'function', value: null, optional: true },
   onLabelsHidden: { type: 'function', value: null, optional: true },
+  onLabelsPlaced: { type: 'function', value: null, optional: true },
   minLabelPx: { type: 'number', value: MIN_LABEL_PX },
 };
 
@@ -167,13 +171,14 @@ export function placedLabelOf(info: PickingInfo): PlacedLabel | null {
   const [x, y] = pixelOffset;
   if (typeof x !== 'number' || typeof y !== 'number') return null;
   if (anchor !== 'start' && anchor !== 'middle' && anchor !== 'end') return null;
+  const baseline = 'baseline' in object ? object.baseline : 'center';
   return {
     stopId,
     pixelOffset: [x, y],
     anchor,
     text: '',
     position: [0, 0],
-    baseline: 'center',
+    baseline: baseline === 'top' || baseline === 'bottom' ? baseline : 'center',
     auto: false,
     leader: null,
   };
@@ -217,6 +222,7 @@ export class PosterBraidLayer extends BraidLayer {
     hidden: number;
   }>();
   private reportedHidden = -1;
+  private reportedPlaced: readonly PlacedLabel[] | null = null;
   private dotsMemo = new Memo<Map<string, ResolvedDot | null>>();
   /** The braid call a failure was reported for (so isLoaded does not wait forever). */
   private failedAsk = -1;
@@ -365,6 +371,19 @@ export class PosterBraidLayer extends BraidLayer {
     ];
   }
 
+  /**
+   * Device pixels per CSS pixel this layer draws at: the Deck's `useDevicePixels` (a number for
+   * the export's offscreen Deck), else the screen's. Read from the props rather than the canvas,
+   * which may not be sized yet on the first frames (the labels would keep blurry settings).
+   */
+  private pixelRatio(): number {
+    const setting: unknown = this.context.deck?.props.useDevicePixels;
+    if (typeof setting === 'number' && Number.isFinite(setting) && setting > 0) return setting;
+    if (setting === false) return 1;
+    const screen = globalThis.devicePixelRatio;
+    return typeof screen === 'number' && Number.isFinite(screen) && screen > 0 ? screen : 1;
+  }
+
   private labelLayers(
     stops: readonly LayerStop[],
     snappedById: ReadonlyMap<string, SnappedStop>,
@@ -429,6 +448,10 @@ export class PosterBraidLayer extends BraidLayer {
       this.reportedHidden = hidden;
       this.props.onLabelsHidden?.(hidden);
     }
+    if (placed !== this.reportedPlaced) {
+      this.reportedPlaced = placed;
+      this.props.onLabelsPlaced?.(placed);
+    }
     const color: Color = style.color;
     return [
       new PathLayer(this.getSubLayerProps({ id: SUBLAYER.leaders, pickable: false }), {
@@ -452,15 +475,8 @@ export class PosterBraidLayer extends BraidLayer {
         fontFamily: style.fontFamily,
         fontWeight: style.fontWeight,
         characterSet: 'auto',
-        fontSettings: {
-          sdf: true,
-          fontSize: 80,
-          buffer: 16,
-          radius: 16,
-          cutoff: 0.25,
-          smoothing: 0.12,
-        },
-        outlineWidth: 7,
+        // An atlas near the drawn size, with smoothing and halo for it (label-text.ts).
+        ...sdfTextSettings(style.size, this.pixelRatio()),
         outlineColor: style.halo,
       }),
     ];

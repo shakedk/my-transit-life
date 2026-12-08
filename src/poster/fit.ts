@@ -12,7 +12,7 @@ import { layoutSpecFor } from './layouts';
 export interface FitOptions {
   /** Routes to fit; all of the poster's routes when left out or empty. */
   routeIds?: readonly string[] | undefined;
-  /** A layout not in the schema yet (as PosterView's layoutOverride). */
+  /** Another layout than the document's (as PosterView's layoutOverride). */
   layoutId?: string | undefined;
   /** Space around the routes, in poster units (default: room for labels and cards, below). */
   padding?: Padding | undefined;
@@ -68,8 +68,10 @@ export function fitPosterView(poster: Poster, options: FitOptions = {}): PosterV
 }
 
 /**
- * Padding that leaves room for labels: automatic labels sit right of a line (or above a level
- * one), so the right side gets about a typical label's width and the top a line of text.
+ * Padding that leaves room for labels: automatic labels prefer the right of a line (or above a
+ * level one), so the right side gets about half a typical label (a label that does not fit there
+ * moves to the left of its stop), the left a little, and the top a line of text. Generous padding
+ * left posters looking zoomed out, so it stays modest.
  */
 export function labelPadding(
   poster: Poster,
@@ -77,7 +79,7 @@ export function labelPadding(
   box: { width: number; height: number },
   covered: { top: number; bottom: number } = { top: 0, bottom: 0 },
 ): Padding {
-  const base = Math.max(24, Math.min(box.width, box.height) * 0.06);
+  const base = Math.max(20, Math.min(box.width, box.height) * 0.05);
   const routeIds = new Set(routes.map((r) => r.id));
   const lengths = poster.stops
     .filter((s) => s.label.visible && s.routeIds.some((id) => routeIds.has(id)))
@@ -88,9 +90,9 @@ export function labelPadding(
   const typical = (lengths[Math.floor(lengths.length * 0.75)] ?? 0) * size * 0.55;
   const hasLabels = lengths.length > 0;
   return {
-    top: base + covered.top + (hasLabels ? size * 1.4 : 0),
-    right: base + (hasLabels ? Math.min(box.width * 0.3, typical + size) : 0),
-    bottom: base + covered.bottom,
-    left: base,
+    top: base + covered.top + (hasLabels ? size * 1.2 : 0),
+    right: base + (hasLabels ? Math.min(box.width * 0.14, typical * 0.5 + size) : 0),
+    bottom: base + covered.bottom + (hasLabels ? size * 0.5 : 0),
+    left: base + (hasLabels ? Math.min(box.width * 0.05, typical * 0.15) : 0),
   };
 }
