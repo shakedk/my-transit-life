@@ -24,7 +24,7 @@ import { Stickers } from './Stickers';
 import type { MapStatus, PosterCallbacks, PosterSelection } from './types';
 import { useFontsReady } from './use-fonts';
 
-export type { MapStatus, PosterCallbacks, PosterSelection } from './types';
+export type { LabelPlacement, MapStatus, PosterCallbacks, PosterSelection } from './types';
 export { fitPosterView, type FitOptions } from './fit';
 export { LAYOUTS, RENDER_LAYOUT_IDS, type RenderLayoutId } from './layouts';
 
@@ -45,7 +45,7 @@ export interface PosterViewProps extends PosterCallbacks {
    * tall as its paper. `contain`: it fills its box and fits the paper inside, centered.
    */
   fit?: 'width' | 'contain' | undefined;
-  /** Draw with a layout the schema does not have yet (`swiss`); see layouts.ts. */
+  /** Draw in another layout than the document's (the dev preview's grid); default: its own. */
   layoutOverride?: RenderLayoutId | undefined;
   /** The map's progress: loading, ready (routes drawn), errors. */
   onMapStatus?: ((status: MapStatus) => void) | undefined;
@@ -91,6 +91,7 @@ export function PosterView(props: PosterViewProps) {
     onStopMove,
     onLabelMove,
     onStickerChange,
+    onLabelsPlaced,
   } = props;
   const [rootRef, box] = useSize();
   const units = posterUnits(poster.layout.paper, poster.layout.orientation);
@@ -168,6 +169,7 @@ export function PosterView(props: PosterViewProps) {
               onSelect={onSelect}
               onStopMove={onStopMove}
               onLabelMove={onLabelMove}
+              onLabelsPlaced={onLabelsPlaced}
               onStatus={onMapStatus}
             />
           ) : null}

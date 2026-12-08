@@ -9,6 +9,8 @@ import { FONT_IDS, FONTS, type FontId } from '@/domain/fonts';
 import type { HexColor } from '@/domain/geo';
 import { ORIENTATIONS, PAPER_SIZES } from '@/domain/paper';
 import {
+  BASEMAP_LABELS,
+  BASEMAP_TONES,
   DOT_SHAPES,
   LAYOUT_IDS,
   POSTER_LIMITS,
@@ -17,7 +19,7 @@ import {
   type Palette,
   type Poster,
 } from '@/domain/poster';
-import { basemapChoices, mapboxToken } from '@/map/basemaps';
+import { basemapChoices, basemapLabels, basemapTone, mapboxToken } from '@/map/basemaps';
 import {
   applyPalette,
   applyRouteColors,
@@ -43,7 +45,20 @@ import styles from './steps.module.css';
 const LAYOUT_LABELS: Record<LayoutId, string> = {
   classic: 'Classic',
   'full-bleed': 'Full bleed',
+  swiss: 'Swiss',
   framed: 'Framed',
+};
+
+const TONE_LABELS: Record<(typeof BASEMAP_TONES)[number], string> = {
+  natural: 'Natural',
+  muted: 'Muted',
+  faded: 'Faded',
+};
+
+const PLACE_NAME_LABELS: Record<(typeof BASEMAP_LABELS)[number], string> = {
+  none: 'None',
+  minimal: 'Few',
+  all: 'All',
 };
 
 const DOT_LABELS: Record<(typeof DOT_SHAPES)[number], string> = {
@@ -159,8 +174,15 @@ function BackgroundSection() {
   const pick = (choice: Basemap) => {
     edit((p) => {
       const current = p.basemap.kind === 'plain' ? p.basemap.color : p.basemap.fallbackColor;
-      // Keep the poster's current map color for the plain background.
-      const next: Basemap = choice.kind === 'plain' ? { kind: 'plain', color: current } : choice;
+      // Keep the poster's current map color for the plain background, and the place-name
+      // setting from one street map to another (each style brings its own tone).
+      const labels = p.basemap.kind === 'plain' ? undefined : p.basemap.labels;
+      const next: Basemap =
+        choice.kind === 'plain'
+          ? { kind: 'plain', color: current }
+          : labels
+            ? { ...choice, labels }
+            : choice;
       return setBasemap(p, next);
     });
   };
@@ -204,10 +226,40 @@ function BackgroundSection() {
           }
         />
       ) : (
-        <p className={styles.tip}>
-          Street maps © OpenStreetMap contributors
-          {basemap.kind === 'openfreemap' ? ', via OpenFreeMap' : ', © Mapbox'}.
-        </p>
+        <>
+          {basemap.kind === 'openfreemap' ? (
+            <Segmented
+              label="Map tone"
+              value={basemapTone(basemap)}
+              size="sm"
+              options={BASEMAP_TONES.map((tone) => ({ value: tone, label: TONE_LABELS[tone] }))}
+              onChange={(tone) =>
+                edit((p) =>
+                  p.basemap.kind === 'openfreemap' ? setBasemap(p, { ...p.basemap, tone }) : p,
+                )
+              }
+            />
+          ) : null}
+          <Segmented
+            label="Place names"
+            value={basemapLabels(basemap)}
+            size="sm"
+            options={BASEMAP_LABELS.map((labels) => ({
+              value: labels,
+              label: PLACE_NAME_LABELS[labels],
+            }))}
+            onChange={(labels) =>
+              edit((p) =>
+                p.basemap.kind === 'plain' ? p : setBasemap(p, { ...p.basemap, labels }),
+              )
+            }
+          />
+          <p className={styles.tip}>
+            “Few” keeps district and water names, quietly. Map names always sit under the lines.
+            Street maps © OpenStreetMap contributors
+            {basemap.kind === 'openfreemap' ? ', via OpenFreeMap' : ', © Mapbox'}.
+          </p>
+        </>
       )}
     </Section>
   );

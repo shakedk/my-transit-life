@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isClutter, posterizeStyle, styleBackground, type StyleJson } from './basemap-style';
+import {
+  isClutter,
+  isExpressionFilter,
+  posterizeStyle,
+  styleBackground,
+  type StyleJson,
+} from './basemap-style';
 import { parseColor } from './color';
 
 const STYLE: StyleJson = {
@@ -42,7 +48,7 @@ const saturation = (color: string): number => {
 
 describe('posterizeStyle', () => {
   it('drops clutter and keeps place and water names', () => {
-    const out = posterizeStyle(STYLE, { tone: 'natural', labels: 'places', paper: '#ffffff' });
+    const out = posterizeStyle(STYLE, { tone: 'natural', labels: 'all', paper: '#ffffff' });
     expect(ids(out)).toEqual([
       'background',
       'water',
@@ -53,19 +59,67 @@ describe('posterizeStyle', () => {
     ]);
   });
 
+  it('keeps only district and water names with labels: minimal, in quiet small capitals', () => {
+    const out = posterizeStyle(STYLE, { tone: 'natural', labels: 'minimal', paper: '#ffffff' });
+    expect(ids(out)).toEqual([
+      'background',
+      'water',
+      'road_motorway',
+      'natural_earth',
+      'label_city',
+      'water_name',
+    ]);
+    const city = out.layers.find((l) => l.id === 'label_city');
+    // The place layer keeps its own filter and only shows suburbs.
+    expect(city?.['filter']).toEqual(['==', ['get', 'class'], 'suburb']);
+    expect(city?.layout?.['text-transform']).toBe('uppercase');
+    expect(city?.paint?.['text-opacity']).toBeLessThan(0.85);
+    const water = out.layers.find((l) => l.id === 'water_name');
+    expect(water?.['filter']).toBeUndefined();
+  });
+
+  it('combines the minimal filter with an expression filter, and drops legacy ones', () => {
+    const style: StyleJson = {
+      layers: [
+        {
+          id: 'label_town',
+          type: 'symbol',
+          'source-layer': 'place',
+          filter: ['==', ['get', 'class'], 'town'],
+        },
+        { id: 'label_old', type: 'symbol', 'source-layer': 'place', filter: ['==', 'class', 'x'] },
+      ],
+    };
+    const out = posterizeStyle(style, { tone: 'muted', labels: 'minimal', paper: '#ffffff' });
+    expect(ids(out)).toEqual(['label_town']);
+    expect(out.layers[0]?.['filter']).toEqual([
+      'all',
+      ['==', ['get', 'class'], 'town'],
+      ['==', ['get', 'class'], 'suburb'],
+    ]);
+  });
+
+  it('tells expression filters from legacy ones', () => {
+    expect(isExpressionFilter(undefined)).toBe(true);
+    expect(isExpressionFilter(['all', ['==', ['get', 'a'], 1], ['has', 'b']])).toBe(false);
+    expect(isExpressionFilter(['all', ['==', ['get', 'a'], 1], ['>', ['get', 'r'], 2]])).toBe(true);
+    expect(isExpressionFilter(['match', ['get', 'class'], ['city'], false, true])).toBe(true);
+    expect(isExpressionFilter('nope')).toBe(false);
+  });
+
   it('drops every label with labels: none', () => {
     const out = posterizeStyle(STYLE, { tone: 'natural', labels: 'none', paper: '#ffffff' });
     expect(out.layers.some((l) => l.type === 'symbol')).toBe(false);
   });
 
   it('keeps colors as they are in the natural tone, and the input untouched', () => {
-    const out = posterizeStyle(STYLE, { tone: 'natural', labels: 'places', paper: '#ffffff' });
+    const out = posterizeStyle(STYLE, { tone: 'natural', labels: 'all', paper: '#ffffff' });
     expect(out.layers[1]?.paint).toEqual({ 'fill-color': 'rgb(158,189,255)' });
     expect(STYLE.layers).toHaveLength(11);
   });
 
   it('mutes colors, inside expressions too, and leaves other paint alone', () => {
-    const out = posterizeStyle(STYLE, { tone: 'muted', labels: 'places', paper: '#ffffff' });
+    const out = posterizeStyle(STYLE, { tone: 'muted', labels: 'all', paper: '#ffffff' });
     const water = out.layers.find((l) => l.id === 'water')?.paint?.['fill-color'];
     expect(typeof water).toBe('string');
     expect(saturation(String(water))).toBeLessThan(saturation('rgb(158,189,255)'));
@@ -77,7 +131,7 @@ describe('posterizeStyle', () => {
   });
 
   it('fades toward the paper and tones down rasters and map labels', () => {
-    const out = posterizeStyle(STYLE, { tone: 'faded', labels: 'places', paper: '#f4f1ea' });
+    const out = posterizeStyle(STYLE, { tone: 'faded', labels: 'all', paper: '#f4f1ea' });
     const bg = parseColor(String(out.layers[0]?.paint?.['background-color']));
     expect(bg && saturation(`rgb(${bg.r},${bg.g},${bg.b})`)).toBeLessThan(12);
     expect(out.layers.find((l) => l.id === 'natural_earth')?.paint?.['raster-saturation']).toBe(-1);
@@ -87,9 +141,9 @@ describe('posterizeStyle', () => {
 
 describe('isClutter and styleBackground', () => {
   it('flags 3D buildings and shields whatever their source', () => {
-    expect(isClutter({ id: 'x', type: 'fill-extrusion' }, 'places')).toBe(true);
+    expect(isClutter({ id: 'x', type: 'fill-extrusion' }, 'all')).toBe(true);
     expect(
-      isClutter({ id: 'road_shield_us', type: 'symbol', 'source-layer': 'other' }, 'places'),
+      isClutter({ id: 'road_shield_us', type: 'symbol', 'source-layer': 'other' }, 'all'),
     ).toBe(true);
     expect(isClutter({ id: 'park', type: 'fill' }, 'none')).toBe(false);
   });

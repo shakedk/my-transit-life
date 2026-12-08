@@ -64,7 +64,7 @@ export interface FrameOptions {
   mapBackground: string;
   /** The map credit to print (src/map/basemaps.ts basemapAttribution), or null. */
   mapAttribution: string | null;
-  /** Draw a layout not in the schema yet (`swiss`); default: the document's layout. */
+  /** Draw in another layout than the document's; default: the document's layout. */
   layoutId?: string | undefined;
   /** Show stand-in text for an empty title (screen only). */
   placeholders?: boolean | undefined;

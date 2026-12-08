@@ -172,10 +172,9 @@ export function showcase(
     ...def.style,
     text: own ? def.style.text : poster.text,
     style: own ? def.style.style : poster.style,
-    // The schema has no `swiss` yet: the document says classic, PosterView draws swiss.
     layout: {
       ...poster.layout,
-      id: layout === 'swiss' ? 'classic' : layout,
+      id: layout,
       orientation: def.orientation ?? poster.layout.orientation,
     },
   };

@@ -3,6 +3,7 @@ import { basemapSchema } from '@/domain/poster';
 import {
   basemapAttribution,
   basemapBackground,
+  basemapLabels,
   basemapChoices,
   basemapTone,
   OPENFREEMAP_INFO,
@@ -42,6 +43,22 @@ describe('basemap facts', () => {
       'muted',
     );
     expect(basemapTone({ kind: 'plain', color: '#ffffff' })).toBe('natural');
+  });
+
+  it("lets the document's tone override the style's", () => {
+    const liberty = { kind: 'openfreemap', style: 'liberty', fallbackColor: '#ffffff' } as const;
+    expect(basemapTone({ ...liberty, tone: 'natural' })).toBe('natural');
+    expect(basemapTone({ ...liberty, tone: 'faded' })).toBe('faded');
+    // A faded map sits close to the paper; a natural one keeps the style's own background.
+    expect(basemapBackground({ ...liberty, tone: 'natural' }, '#f4f1ea')).toBe('#f8f4f0');
+  });
+
+  it("shows few of the map's own names unless the document says otherwise", () => {
+    const positron = { kind: 'openfreemap', style: 'positron', fallbackColor: '#ffffff' } as const;
+    expect(basemapLabels(positron)).toBe('minimal');
+    expect(basemapLabels({ ...positron, labels: 'all' })).toBe('all');
+    expect(basemapLabels({ ...positron, labels: 'none' })).toBe('none');
+    expect(basemapLabels({ kind: 'plain', color: '#ffffff' })).toBe('none');
   });
 
   it('knows the color behind the routes', () => {

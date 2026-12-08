@@ -8,7 +8,7 @@
 
 import type { Basemap } from '@/domain/poster';
 import { posterizeStyle, type StyleJson } from './basemap-style';
-import { basemapTone, openFreeMapStyleUrl } from './basemaps';
+import { basemapLabels, basemapTone, openFreeMapStyleUrl } from './basemaps';
 import type { DeckViewState } from './view';
 
 export interface BasemapHandle {
@@ -56,13 +56,12 @@ async function createMapLibre(
     maplibreWorkerSet = true;
   }
   const tone = basemapTone(basemap);
+  const labels = basemapLabels(basemap);
   const map = new maplibre.Map({
     container,
     style: openFreeMapStyleUrl(basemap.style),
     transformStyle: (_previous, next) =>
-      isStyleJson(next)
-        ? posterizeStyle(next, { tone, labels: 'places', paper: options.paper })
-        : next,
+      isStyleJson(next) ? posterizeStyle(next, { tone, labels, paper: options.paper }) : next,
     interactive: false,
     attributionControl: false,
     center: [options.view.longitude, options.view.latitude],
@@ -113,6 +112,19 @@ async function createMapbox(
   map.on('error', (event: { error?: { message?: string } }) =>
     options.onError(event.error?.message ?? 'Mapbox failed to load'),
   );
+  // The map's own names, as the document asks (basemap-style.ts explains the three settings):
+  // Mapbox styles load by URL, so their label layers are hidden after the style loads.
+  const labels = basemapLabels(basemap);
+  map.on('style.load', () => {
+    for (const layer of map.getStyle()?.layers ?? []) {
+      if (layer.type !== 'symbol') continue;
+      const keep =
+        labels === 'all'
+          ? !/poi|road|transit|airport|shield|ferry|path|housenum/.test(layer.id)
+          : labels === 'minimal' && /water|settlement-subdivision/.test(layer.id);
+      if (!keep) map.setLayoutProperty(layer.id, 'visibility', 'none');
+    }
+  });
   map.once('idle', () => options.onReady());
   return {
     jumpTo: (view) =>

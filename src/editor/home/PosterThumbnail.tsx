@@ -17,6 +17,7 @@ function mercator([lon, lat]: LonLat): [number, number] {
 const MAP_BOX: Record<Poster['layout']['id'], { x: number; y: number; w: number; h: number }> = {
   classic: { x: 0.04, y: 0.03, w: 0.92, h: 0.72 },
   'full-bleed': { x: 0, y: 0, w: 1, h: 1 },
+  swiss: { x: 0.054, y: 0.294, w: 0.892, h: 0.571 },
   framed: { x: 0.08, y: 0.06, w: 0.84, h: 0.72 },
 };
 

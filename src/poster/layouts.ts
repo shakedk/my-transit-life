@@ -7,16 +7,15 @@
 //   swiss       International Typographic Style: a big line-number badge, heavy rules, a grid
 //   framed      a museum print: wide margins, a double rule round the map, centered caption
 //
-// The schema (src/domain/poster.ts LAYOUT_IDS) knows classic, full-bleed and framed; `swiss`
-// waits for the orchestrator to add it (see docs/v2/notes/phase2-map.md). Until then PosterView
-// can show it through its `layoutOverride` prop.
+// The schema's LAYOUT_IDS (src/domain/poster.ts) lists all four. PosterView's `layoutOverride`
+// still draws a document in another layout than its own (the dev preview grid uses it).
 
-import type { LayoutId } from '@/domain/poster';
+import { LAYOUT_IDS, type LayoutId } from '@/domain/poster';
 import type { LayoutRegions, LayoutSpec, TextSlotSpec, TextStyleSpec } from './layout-spec';
 
-/** Every layout id this renderer knows: the schema's, plus the ones waiting for it. */
-export const RENDER_LAYOUT_IDS = ['classic', 'full-bleed', 'swiss', 'framed'] as const;
-export type RenderLayoutId = (typeof RENDER_LAYOUT_IDS)[number];
+/** Every layout id this renderer knows: the schema's (kept under this name for its callers). */
+export const RENDER_LAYOUT_IDS = LAYOUT_IDS;
+export type RenderLayoutId = LayoutId;
 
 /** A text style with the usual defaults. */
 function text(style: Partial<TextStyleSpec> & Pick<TextStyleSpec, 'font' | 'size'>): TextStyleSpec {
@@ -405,7 +404,7 @@ export const LAYOUTS: Readonly<Record<RenderLayoutId, LayoutSpec>> = {
 };
 
 /** The spec for a layout id. Every schema id has one (this would not compile otherwise). */
-export function layoutSpec(id: LayoutId | RenderLayoutId): LayoutSpec {
+export function layoutSpec(id: LayoutId): LayoutSpec {
   return LAYOUTS[id];
 }
 

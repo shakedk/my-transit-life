@@ -124,6 +124,19 @@ export const mapboxStyleIdSchema = z
 export const OPENFREEMAP_STYLES = ['positron', 'liberty', 'bright', 'dark', 'fiord'] as const;
 
 /**
+ * How a street map is toned for the poster (src/map/basemap-style.ts): its own colors, mostly
+ * desaturated, or gray and washed toward the paper. Optional: each style has its own default.
+ */
+export const BASEMAP_TONES = ['natural', 'muted', 'faded'] as const;
+
+/**
+ * Which of the street map's own names show: none, a few (districts and water), or all place
+ * names. Optional: missing means `minimal`, so the poster's labels stay the loudest text.
+ */
+export const BASEMAP_LABELS = ['none', 'minimal', 'all'] as const;
+export const DEFAULT_BASEMAP_LABELS = 'minimal';
+
+/**
  * The map's background, three kinds:
  *   - `plain`: a solid color, no tiles. Needs no key and no network: every test uses it.
  *   - `openfreemap`: street map from MapLibre GL + OpenFreeMap, keyless (OSM attribution).
@@ -137,19 +150,23 @@ export const basemapSchema = z.discriminatedUnion('kind', [
     kind: z.literal('openfreemap'),
     style: z.enum(OPENFREEMAP_STYLES),
     fallbackColor: hexColorSchema,
+    tone: z.enum(BASEMAP_TONES).optional(),
+    labels: z.enum(BASEMAP_LABELS).optional(),
   }),
   z.object({
     kind: z.literal('mapbox'),
     styleId: mapboxStyleIdSchema,
     fallbackColor: hexColorSchema,
+    labels: z.enum(BASEMAP_LABELS).optional(),
   }),
 ]);
 export type Basemap = z.infer<typeof basemapSchema>;
 
 /** Poster layouts, drawn by src/poster/layouts. */
 export const LAYOUT_IDS = [
-  'classic', // map on top, title block below
-  'full-bleed', // map fills the poster, title over it
+  'classic', // title band on top, map below it, legend and credits in a strip at the bottom
+  'full-bleed', // map fills the poster, title on a card over it
+  'swiss', // big line badge, heavy rules, a strict grid
   'framed', // map inside a wide frame, title in the frame
 ] as const;
 export const layoutIdSchema = z.enum(LAYOUT_IDS);
@@ -399,7 +416,7 @@ export function createPoster(options: { id?: string; now?: Date; basemap?: Basem
     style: {
       lineWidth: 8,
       lineGap: 2,
-      dot: { shape: 'circle', size: 14, fill: null, stroke: null },
+      dot: { shape: 'circle', size: 11, fill: null, stroke: null },
       labelSize: 18,
     },
     stickers: [],

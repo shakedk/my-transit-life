@@ -5,8 +5,8 @@
 //   openfreemap  MapLibre GL + OpenFreeMap vector tiles, keyless (OpenStreetMap data)
 //   mapbox       Mapbox GL v3, only with NEXT_PUBLIC_MAPBOX_TOKEN
 
-import { OPENFREEMAP_STYLES, type Basemap } from '@/domain/poster';
-import { toneColor, type BasemapTone } from './basemap-style';
+import { DEFAULT_BASEMAP_LABELS, OPENFREEMAP_STYLES, type Basemap } from '@/domain/poster';
+import { toneColor, type BasemapLabels, type BasemapTone } from './basemap-style';
 import { formatColor, parseColor } from './color';
 
 export interface BasemapChoice {
@@ -20,8 +20,7 @@ export type OpenFreeMapStyle = (typeof OPENFREEMAP_STYLES)[number];
 export interface OpenFreeMapStyleInfo {
   /** Name in the style panel. */
   label: string;
-  /** How the poster draws it (basemap-style.ts). The schema has no tone field yet, so each style
-   *  has a fixed one: that is how we offer muted and faded backgrounds today. */
+  /** How the poster draws it by default (basemap-style.ts); the document's `tone` overrides it. */
   tone: BasemapTone;
   /** The style's own background color (its `background` layer), before the tone. */
   background: string;
@@ -93,9 +92,16 @@ export function openFreeMapStyleUrl(style: OpenFreeMapStyle): string {
   return `https://tiles.openfreemap.org/styles/${style}`;
 }
 
-/** The tone a basemap is drawn in. */
+/** The tone a basemap is drawn in: the document's, else the style's default. */
 export function basemapTone(basemap: Basemap): BasemapTone {
-  return basemap.kind === 'openfreemap' ? OPENFREEMAP_INFO[basemap.style].tone : 'natural';
+  if (basemap.kind !== 'openfreemap') return 'natural';
+  return basemap.tone ?? OPENFREEMAP_INFO[basemap.style].tone;
+}
+
+/** Which of a street map's own names show (none for a plain background). */
+export function basemapLabels(basemap: Basemap): BasemapLabels {
+  if (basemap.kind === 'plain') return 'none';
+  return basemap.labels ?? DEFAULT_BASEMAP_LABELS;
 }
 
 /**
@@ -106,7 +112,10 @@ export function basemapBackground(basemap: Basemap, paper: string): string {
   if (basemap.kind === 'plain') return basemap.color;
   if (basemap.kind === 'mapbox') return basemap.fallbackColor;
   const info = OPENFREEMAP_INFO[basemap.style];
-  const change = toneColor(info.tone, parseColor(paper) ?? { r: 244, g: 241, b: 234, a: 1 });
+  const change = toneColor(
+    basemapTone(basemap),
+    parseColor(paper) ?? { r: 244, g: 241, b: 234, a: 1 },
+  );
   const bg = parseColor(info.background);
   return bg && change ? formatColor(change(bg)) : info.background;
 }

@@ -39,6 +39,36 @@ export function LayoutThumb({ id, landscape }: { id: LayoutId; landscape: boolea
       </svg>
     );
   }
+  if (id === 'swiss') {
+    const badge = landscape ? 11 : 12;
+    return (
+      <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+        <rect width={w} height={h} rx="2" fill="var(--thumb-paper)" />
+        <rect x="3" y="3" width={badge} height={badge} fill="var(--thumb-ink)" />
+        <rect x={badge + 6} y="4" width={w * 0.42} height="4" rx="0.5" fill="var(--thumb-ink)" />
+        <rect
+          x={badge + 6}
+          y="10"
+          width={w * 0.3}
+          height="2"
+          rx="0.5"
+          fill="var(--thumb-ink)"
+          opacity="0.6"
+        />
+        <rect x="3" y={badge + 5} width={w - 6} height="1.6" fill="var(--thumb-ink)" />
+        <rect
+          x="3"
+          y={badge + 9}
+          width={w - 6}
+          height={h - badge - 17}
+          rx="1"
+          fill="var(--thumb-map)"
+        />
+        {line(6, badge + 12, w - 12)}
+        <rect x="3" y={h - 5} width={w * 0.35} height="2" rx="0.5" fill="var(--thumb-ink)" />
+      </svg>
+    );
+  }
   if (id === 'framed') {
     return (
       <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">

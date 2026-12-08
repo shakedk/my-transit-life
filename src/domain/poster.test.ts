@@ -190,6 +190,26 @@ describe('parsePoster: bad input first', () => {
     expect(parsePoster(withValue(['basemap'], ofm)).ok).toBe(false);
   });
 
+  it('reads the swiss layout and the optional street-map tone and names', () => {
+    expect(parsePoster(withValue(['layout', 'id'], 'swiss')).ok).toBe(true);
+    expect(parsePoster(withValue(['layout', 'id'], 'bauhaus')).ok).toBe(false);
+    const ofm = { kind: 'openfreemap', style: 'positron', fallbackColor: '#ffffff' };
+    // Files written before the fields existed are still valid, and stay as they were.
+    const old = parsePoster(withValue(['basemap'], ofm));
+    expect(old.ok && old.value.basemap).toEqual(ofm);
+    const set = parsePoster(withValue(['basemap'], { ...ofm, tone: 'faded', labels: 'none' }));
+    expect(set.ok && set.value.basemap).toEqual({ ...ofm, tone: 'faded', labels: 'none' });
+    const mapbox = { kind: 'mapbox', styleId: 'mapbox/light-v11', fallbackColor: '#ffffff' };
+    expect(parsePoster(withValue(['basemap'], { ...mapbox, labels: 'all' })).ok).toBe(true);
+    for (const bad of [
+      { ...ofm, tone: 'sepia' },
+      { ...ofm, labels: 'some' },
+      { ...ofm, labels: null },
+    ]) {
+      expect(parsePoster(withValue(['basemap'], bad)).ok).toBe(false);
+    }
+  });
+
   it('rejects an uploaded sticker of a type we never accept (SVG)', () => {
     const mime = ['stickers', 1, 'source', 'mime'];
     expect(parsePoster(withValue(mime, 'image/svg+xml')).ok).toBe(false);
