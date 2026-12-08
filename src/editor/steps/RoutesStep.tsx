@@ -270,7 +270,9 @@ export function RoutesStep() {
                         <span className={styles.rowTitle}>
                           {route.longName || `${MODE_LABELS[route.mode]} ${route.shortName}`}
                         </span>
-                        <span className={styles.rowDetail}>{MODE_LABELS[route.mode]}</span>
+                        {route.longName ? (
+                          <span className={styles.rowDetail}>{MODE_LABELS[route.mode]}</span>
+                        ) : null}
                       </span>
                       {busy ? <Spinner label={`Adding ${route.shortName}`} /> : null}
                     </label>

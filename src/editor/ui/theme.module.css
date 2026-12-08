@@ -58,7 +58,14 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-.theme :focus-visible {
+.theme *,
+.theme *::before,
+.theme *::after {
+  box-sizing: border-box;
+}
+
+/* Low specificity on purpose: components with their own focus style (inputs) override it. */
+.theme :where(:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
