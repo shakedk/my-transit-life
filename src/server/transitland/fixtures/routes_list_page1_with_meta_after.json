@@ -1,0 +1,2908 @@
+{
+  "meta": {
+    "after": 174089380,
+    "next": "https://transit.land/api/v2/rest/routes?after=174089380\u0026limit=100\u0026operator_onestop_id=o-u33d-berlinerverkehrsbetriebe"
+  },
+  "routes": [
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089281,
+      "onestop_id": "r-u33dq-61",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Tram|61:Bus|61|EV1_700",
+      "route_long_name": null,
+      "route_short_name": "61",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089282,
+      "onestop_id": "r-u33dm-60",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Tram|60:Bus|60|EV1_700",
+      "route_long_name": null,
+      "route_short_name": "60",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089283,
+      "onestop_id": "r-u336j-623",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "7149557_700",
+      "route_long_name": null,
+      "route_short_name": "623",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089284,
+      "onestop_id": "r-u336h-622",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "7149556_700",
+      "route_long_name": null,
+      "route_short_name": "622",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089285,
+      "onestop_id": "r-u33df-18",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Tram|18:818_900",
+      "route_long_name": null,
+      "route_short_name": "18",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 900,
+      "route_type_basic": 0,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089286,
+      "onestop_id": "r-u336w-310",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|310:_700",
+      "route_long_name": null,
+      "route_short_name": "310",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089287,
+      "onestop_id": "r-u33db-12",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Tram|12:Bus|12|EV1_700",
+      "route_long_name": null,
+      "route_short_name": "12",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089288,
+      "onestop_id": "r-u33dc1-m2",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Tram|M2:Bus|M2|EV1_700",
+      "route_long_name": null,
+      "route_short_name": "M2",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089289,
+      "onestop_id": "r-u33d-m8",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Tram|M8:Bus|M8|EV1_700",
+      "route_long_name": null,
+      "route_short_name": "M8",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089290,
+      "onestop_id": "r-u336e-334r",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|334R:_700",
+      "route_long_name": null,
+      "route_short_name": "334R",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089291,
+      "onestop_id": "r-u33d-m8",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Tram|M8:808_900",
+      "route_long_name": null,
+      "route_short_name": "M8",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 900,
+      "route_type_basic": 0,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089292,
+      "onestop_id": "r-u33de-21",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Tram|21:Bus|21|EV1_700",
+      "route_long_name": null,
+      "route_short_name": "21",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089293,
+      "onestop_id": "r-u33dc6-m4",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Tram|M4:Bus|M4|EV1_700",
+      "route_long_name": null,
+      "route_short_name": "M4",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089294,
+      "onestop_id": "r-u33dk-27",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Tram|27:827_900",
+      "route_long_name": null,
+      "route_short_name": "27",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 900,
+      "route_type_basic": 0,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089295,
+      "onestop_id": "r-u33d-m17",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Tram|M17:817_900",
+      "route_long_name": null,
+      "route_short_name": "M17",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 900,
+      "route_type_basic": 0,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089296,
+      "onestop_id": "r-u336vm-339",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "7143968_700",
+      "route_long_name": null,
+      "route_short_name": "339",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089297,
+      "onestop_id": "r-u33de-21",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "7137710_900",
+      "route_long_name": null,
+      "route_short_name": "21",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 900,
+      "route_type_basic": 0,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089298,
+      "onestop_id": "r-u33dj-n63",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N63:_700",
+      "route_long_name": null,
+      "route_short_name": "N63",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089299,
+      "onestop_id": "r-u33e4-358",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|358:_700",
+      "route_long_name": null,
+      "route_short_name": "358",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089300,
+      "onestop_id": "r-u336w9-215",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|215:_700",
+      "route_long_name": null,
+      "route_short_name": "215",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089301,
+      "onestop_id": "r-u337h-x36",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|X36:_700",
+      "route_long_name": null,
+      "route_short_name": "X36",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089302,
+      "onestop_id": "r-u336w-n43",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N43:_700",
+      "route_long_name": null,
+      "route_short_name": "N43",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089303,
+      "onestop_id": "r-u33d-m43",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|M43:_700",
+      "route_long_name": null,
+      "route_short_name": "M43",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089304,
+      "onestop_id": "r-u336w-143",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|143:_700",
+      "route_long_name": null,
+      "route_short_name": "143",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089305,
+      "onestop_id": "r-u33dc-u2",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|U-Bahn|U2:Bus|U2|EV1_700",
+      "route_long_name": null,
+      "route_short_name": "U2",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089306,
+      "onestop_id": "r-u336-x37",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|X37:_700",
+      "route_long_name": null,
+      "route_short_name": "X37",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089307,
+      "onestop_id": "r-u33du-n96",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N96:_700",
+      "route_long_name": null,
+      "route_short_name": "N96",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089308,
+      "onestop_id": "r-u336u-m36",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|M36:_700",
+      "route_long_name": null,
+      "route_short_name": "M36",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089309,
+      "onestop_id": "r-u33d-n64",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N64:_700",
+      "route_long_name": null,
+      "route_short_name": "N64",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089310,
+      "onestop_id": "r-u33d4-744",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|744:BVG_700",
+      "route_long_name": null,
+      "route_short_name": "744",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089311,
+      "onestop_id": "r-u33d-x71",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|X71:_700",
+      "route_long_name": null,
+      "route_short_name": "X71",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089312,
+      "onestop_id": "r-u33d-n7x",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N7X:_700",
+      "route_long_name": null,
+      "route_short_name": "N7X",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089313,
+      "onestop_id": "r-u33dd-n77",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N77:_700",
+      "route_long_name": null,
+      "route_short_name": "N77",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089314,
+      "onestop_id": "r-u336j-n12",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N12:_700",
+      "route_long_name": null,
+      "route_short_name": "N12",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089315,
+      "onestop_id": "r-u33d9-300",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|300:_700",
+      "route_long_name": null,
+      "route_short_name": "300",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089316,
+      "onestop_id": "r-u33dku-27",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Tram|27:Bus|27|EV1_700",
+      "route_long_name": null,
+      "route_short_name": "27",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089317,
+      "onestop_id": "r-u33db-m1",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Tram|M1:Bus|M1|EV1_700",
+      "route_long_name": null,
+      "route_short_name": "M1",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089318,
+      "onestop_id": "r-u337n-u6",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|U-Bahn|U6:Bus|U6|EV1_700",
+      "route_long_name": null,
+      "route_short_name": "U6",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089319,
+      "onestop_id": "r-u336k-n18",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N18:_700",
+      "route_long_name": null,
+      "route_short_name": "N18",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089320,
+      "onestop_id": "r-u336-x83",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|X83:_700",
+      "route_long_name": null,
+      "route_short_name": "X83",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089321,
+      "onestop_id": "r-u33d1-x76",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|X76:_700",
+      "route_long_name": null,
+      "route_short_name": "X76",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089322,
+      "onestop_id": "r-u33d-x69",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|X69:_700",
+      "route_long_name": null,
+      "route_short_name": "X69",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089323,
+      "onestop_id": "r-u33d-x54",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|X54:_700",
+      "route_long_name": null,
+      "route_short_name": "X54",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089324,
+      "onestop_id": "r-u336-x49",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|X49:_700",
+      "route_long_name": null,
+      "route_short_name": "X49",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089325,
+      "onestop_id": "r-u336-x34",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|X34:_700",
+      "route_long_name": null,
+      "route_short_name": "X34",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089326,
+      "onestop_id": "r-u337-x33",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|X33:_700",
+      "route_long_name": null,
+      "route_short_name": "X33",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089327,
+      "onestop_id": "r-u337p-x21",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|X21:_700",
+      "route_long_name": null,
+      "route_short_name": "X21",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089328,
+      "onestop_id": "r-u336-x11",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|X11:_700",
+      "route_long_name": null,
+      "route_short_name": "X11",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089329,
+      "onestop_id": "r-u336q-x10",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|X10:_700",
+      "route_long_name": null,
+      "route_short_name": "X10",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089330,
+      "onestop_id": "r-u33d5-x7",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|X7:_700",
+      "route_long_name": null,
+      "route_short_name": "X7",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089331,
+      "onestop_id": "r-u336x-u9",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|U-Bahn|U9:_400",
+      "route_long_name": null,
+      "route_short_name": "U9",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 400,
+      "route_type_basic": 1,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089332,
+      "onestop_id": "r-u33d-u8",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|U-Bahn|U8:_400",
+      "route_long_name": null,
+      "route_short_name": "U8",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 400,
+      "route_type_basic": 1,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089333,
+      "onestop_id": "r-u336-u7",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|U-Bahn|U7:_400",
+      "route_long_name": null,
+      "route_short_name": "U7",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 400,
+      "route_type_basic": 1,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089334,
+      "onestop_id": "r-u33d-u6",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|U-Bahn|U6:_400",
+      "route_long_name": null,
+      "route_short_name": "U6",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 400,
+      "route_type_basic": 1,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089335,
+      "onestop_id": "r-u33d-u5",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|U-Bahn|U5:_400",
+      "route_long_name": null,
+      "route_short_name": "U5",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 400,
+      "route_type_basic": 1,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089336,
+      "onestop_id": "r-u336x-u4",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|U-Bahn|U4:_400",
+      "route_long_name": null,
+      "route_short_name": "U4",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 400,
+      "route_type_basic": 1,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089337,
+      "onestop_id": "r-u336-u3",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|U-Bahn|U3:_400",
+      "route_long_name": null,
+      "route_short_name": "U3",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 400,
+      "route_type_basic": 1,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089338,
+      "onestop_id": "r-u336-u2",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|U-Bahn|U2:_400",
+      "route_long_name": null,
+      "route_short_name": "U2",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 400,
+      "route_type_basic": 1,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089339,
+      "onestop_id": "r-u33d-u1",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|U-Bahn|U1:_400",
+      "route_long_name": null,
+      "route_short_name": "U1",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 400,
+      "route_type_basic": 1,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089340,
+      "onestop_id": "r-u33eh-n97",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N97:_700",
+      "route_long_name": null,
+      "route_short_name": "N97",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089341,
+      "onestop_id": "r-u33dv-n95",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N95:_700",
+      "route_long_name": null,
+      "route_short_name": "N95",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089342,
+      "onestop_id": "r-u33dd-n94",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N94:_700",
+      "route_long_name": null,
+      "route_short_name": "N94",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089343,
+      "onestop_id": "r-u33du-n91",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N91:_700",
+      "route_long_name": null,
+      "route_short_name": "N91",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089344,
+      "onestop_id": "r-u336q-n88",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N88:_700",
+      "route_long_name": null,
+      "route_short_name": "N88",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089345,
+      "onestop_id": "r-u336-n84",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N84:_700",
+      "route_long_name": null,
+      "route_short_name": "N84",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089346,
+      "onestop_id": "r-u33d0-n81",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N81:_700",
+      "route_long_name": null,
+      "route_short_name": "N81",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089347,
+      "onestop_id": "r-u33d6z-n70",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N70:_700",
+      "route_long_name": null,
+      "route_short_name": "N70",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089348,
+      "onestop_id": "r-u33d-n69",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N69:_700",
+      "route_long_name": null,
+      "route_short_name": "N69",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089349,
+      "onestop_id": "r-u33dj-n68",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N68:_700",
+      "route_long_name": null,
+      "route_short_name": "N68",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089350,
+      "onestop_id": "r-u33d-n65",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N65:_700",
+      "route_long_name": null,
+      "route_short_name": "N65",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089351,
+      "onestop_id": "r-u33d-n62",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N62:_700",
+      "route_long_name": null,
+      "route_short_name": "N62",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089352,
+      "onestop_id": "r-u33dr-n61",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N61:_700",
+      "route_long_name": null,
+      "route_short_name": "N61",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089353,
+      "onestop_id": "r-u33d-n60",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N60:_700",
+      "route_long_name": null,
+      "route_short_name": "N60",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089354,
+      "onestop_id": "r-u33e4-n58",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N58:_700",
+      "route_long_name": null,
+      "route_short_name": "N58",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089355,
+      "onestop_id": "r-u33dg-n56",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N56:_700",
+      "route_long_name": null,
+      "route_short_name": "N56",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089356,
+      "onestop_id": "r-u33e0-n53",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N53:_700",
+      "route_long_name": null,
+      "route_short_name": "N53",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089357,
+      "onestop_id": "r-u33e0-n52",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N52:_700",
+      "route_long_name": null,
+      "route_short_name": "N52",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089358,
+      "onestop_id": "r-u33d-n50",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N50:_700",
+      "route_long_name": null,
+      "route_short_name": "N50",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089359,
+      "onestop_id": "r-u33d8-n42",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N42:_700",
+      "route_long_name": null,
+      "route_short_name": "N42",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089360,
+      "onestop_id": "r-u33d-n40",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N40:_700",
+      "route_long_name": null,
+      "route_short_name": "N40",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089361,
+      "onestop_id": "r-u336v-n39",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N39:Rufbus_700",
+      "route_long_name": null,
+      "route_short_name": "N39",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089362,
+      "onestop_id": "r-u3366-n35",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N35:_700",
+      "route_long_name": null,
+      "route_short_name": "N35",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089363,
+      "onestop_id": "r-u336e-n34",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N34:_700",
+      "route_long_name": null,
+      "route_short_name": "N34",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089364,
+      "onestop_id": "r-u337j-n33",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N33:_700",
+      "route_long_name": null,
+      "route_short_name": "N33",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089365,
+      "onestop_id": "r-u336u-n30",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N30:_700",
+      "route_long_name": null,
+      "route_short_name": "N30",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089366,
+      "onestop_id": "r-u336z-n26",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N26:_700",
+      "route_long_name": null,
+      "route_short_name": "N26",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089367,
+      "onestop_id": "r-u337q-n25",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N25:_700",
+      "route_long_name": null,
+      "route_short_name": "N25",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089368,
+      "onestop_id": "r-u337-n24",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N24:_700",
+      "route_long_name": null,
+      "route_short_name": "N24",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089369,
+      "onestop_id": "r-u336vv-n23",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N23:_700",
+      "route_long_name": null,
+      "route_short_name": "N23",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089370,
+      "onestop_id": "r-u337-n22",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N22:_700",
+      "route_long_name": null,
+      "route_short_name": "N22",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089371,
+      "onestop_id": "r-u337-n20",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N20:_700",
+      "route_long_name": null,
+      "route_short_name": "N20",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089372,
+      "onestop_id": "r-u336q-n10",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N10:_700",
+      "route_long_name": null,
+      "route_short_name": "N10",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089373,
+      "onestop_id": "r-u336x-n9",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N9:_700",
+      "route_long_name": null,
+      "route_short_name": "N9",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089374,
+      "onestop_id": "r-u33d-n8",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N8:_700",
+      "route_long_name": null,
+      "route_short_name": "N8",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089375,
+      "onestop_id": "r-u33d-n7",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N7:_700",
+      "route_long_name": null,
+      "route_short_name": "N7",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089376,
+      "onestop_id": "r-u336-n6",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N6:_700",
+      "route_long_name": null,
+      "route_short_name": "N6",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089377,
+      "onestop_id": "r-u33d-n5",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N5:_700",
+      "route_long_name": null,
+      "route_short_name": "N5",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089378,
+      "onestop_id": "r-u336q-n3",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N3:_700",
+      "route_long_name": null,
+      "route_short_name": "N3",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089379,
+      "onestop_id": "r-u336-n2",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N2:_700",
+      "route_long_name": null,
+      "route_short_name": "N2",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    },
+    {
+      "agency": {
+        "agency_id": "8593",
+        "agency_name": "Berliner Verkehrsbetriebe",
+        "id": 4175242,
+        "onestop_id": "o-u33d-berlinerverkehrsbetriebe"
+      },
+      "cemv_support": null,
+      "continuous_drop_off": null,
+      "continuous_pickup": null,
+      "feed_version": {
+        "feed": { "id": 11475, "onestop_id": "f-delfi~de" },
+        "fetched_at": "2026-12-02T09:21:00.710112Z",
+        "id": 760888,
+        "sha1": "be159eac8e63e03f91a5a3138450368bb5073529"
+      },
+      "id": 174089380,
+      "onestop_id": "r-u33d-n1",
+      "route_color": null,
+      "route_desc": null,
+      "route_id": "de:VBB:11000000|Bus|N1:_700",
+      "route_long_name": null,
+      "route_short_name": "N1",
+      "route_sort_order": null,
+      "route_text_color": null,
+      "route_type": 700,
+      "route_type_basic": 3,
+      "route_url": null
+    }
+  ]
+}

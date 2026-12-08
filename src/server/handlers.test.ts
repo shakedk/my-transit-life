@@ -1,0 +1,240 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  apiErrorSchema,
+  networkListSchema,
+  routeGeometrySchema,
+  routeListSchema,
+  stopListSchema,
+} from '@/domain/network';
+import { clientAddress, NO_KEY_MESSAGE, type ApiContext } from './api';
+import { createApiContext } from './context';
+import {
+  handleNetwork,
+  handleNetworks,
+  handleRouteGeometry,
+  handleRoutes,
+  handleStatus,
+  handleStops,
+  networkResponseSchema,
+} from './handlers';
+import { RateLimiter } from './rate-limit';
+import { fixture, urlOf } from './transitland/test-fixtures';
+
+// context.ts reads the key through a module marked `import 'server-only'` (a Next.js build
+// marker with no code); outside Next it has to be stubbed.
+vi.mock('server-only', () => ({}));
+
+const KEY = 'handler-test-key-0000';
+const BVG = 'o-u33d-berlinerverkehrsbetriebe';
+
+/** A fake Transitland that answers from the recorded fixtures. */
+function transitland(url: URL): Response {
+  const path = url.pathname.replace('/api/v2/rest/', '');
+  const id = url.searchParams.get('onestop_id');
+  if (path === 'operators') return Response.json(fixture('operatorsBvg'));
+  if (path === 'feeds' && id === 'f-delfi~de') return Response.json(fixture('feedDelfi'));
+  if (path === 'feeds') return Response.json(fixture('feedVbb'));
+  if (path === 'routes') {
+    return Response.json(fixture(url.searchParams.has('after') ? 'routesLastPage' : 'routesPage1'));
+  }
+  if (path === 'routes/174089541') return Response.json(fixture('bus100Detail'));
+  if (path === 'routes/500') return new Response('oops', { status: 500 });
+  if (path === 'routes/504') throw new DOMException('timed out', 'TimeoutError');
+  return new Response('{"error":"not found"}', { status: 404 });
+}
+
+function liveContext(): { context: ApiContext; logs: string[] } {
+  const logs: string[] = [];
+  const fetchMock = vi.fn<typeof fetch>((input) => {
+    try {
+      return Promise.resolve(transitland(urlOf(input)));
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error('fetch failed'));
+    }
+  });
+  const context = createApiContext({ apiKey: KEY, fetch: fetchMock, log: (m) => logs.push(m) });
+  return { context, logs };
+}
+
+const noKey = () => createApiContext({ apiKey: null, log: () => undefined });
+const get = (path: string, headers: Record<string, string> = {}) =>
+  new Request(`http://localhost${path}`, { headers });
+const from = (ip: string) =>
+  get('/api/networks?search=x', { 'x-forwarded-for': `${ip}, 10.0.0.1` });
+const errorCode = async (response: Response) =>
+  apiErrorSchema.parse(await response.json()).error.code;
+
+async function expectError(response: Response, status: number, code: string) {
+  expect(response.status).toBe(status);
+  expect(response.headers.get('cache-control')).toBe('no-store');
+  const body = apiErrorSchema.parse(await response.json());
+  expect(body.error.code).toBe(code);
+  return body.error.message;
+}
+
+describe('GET /api/status', () => {
+  it('says whether live data is configured, uncached', async () => {
+    const off = handleStatus(noKey());
+    expect(await off.json()).toEqual({ live: false });
+    expect(off.headers.get('cache-control')).toBe('no-store');
+    expect(await handleStatus(liveContext().context).json()).toEqual({ live: true });
+  });
+});
+
+describe('input checks (before the key check, so they answer the same with no key)', () => {
+  const cases: [string, (r: Request, c: ApiContext) => Promise<Response>][] = [
+    ['/api/networks', handleNetworks],
+    ['/api/networks?search=', handleNetworks],
+    ['/api/networks?search=a', handleNetworks],
+    ['/api/networks?search=%20%20b%20', handleNetworks],
+    [`/api/networks?search=${'x'.repeat(65)}`, handleNetworks],
+    ['/api/networks?search=bv%00g', handleNetworks],
+    ['/api/networks?search=bvg&search=mta', handleNetworks],
+    ['/api/networks?search=bvg&apikey=x', handleNetworks],
+    ['/api/network?id=bvg', handleNetwork],
+    ['/api/network?id=r-u33d-m8', handleNetwork],
+    ['/api/routes', handleRoutes],
+    ['/api/routes?network=o-u33d-../../x', handleRoutes],
+    ['/api/routes?network=o-u33d-bvg%2Fx', handleRoutes],
+    ['/api/route-geometry?route=abc', handleRouteGeometry],
+    ['/api/route-geometry?route=r-u33d-m8', handleRouteGeometry],
+    ['/api/route-geometry?route=-1', handleRouteGeometry],
+    ['/api/route-geometry?route=1234567890123456', handleRouteGeometry],
+    ['/api/stops?route=1.5', handleStops],
+    ['/api/stops?route=12&network=x', handleStops],
+  ];
+
+  it.each(cases)('refuses %s with 400', async (path, handler) => {
+    const responses = await Promise.all(
+      [noKey(), liveContext().context].map((context) => handler(get(path), context)),
+    );
+    expect(responses.map((r) => r.status)).toEqual([400, 400]);
+    expect(await Promise.all(responses.map(errorCode))).toEqual(['invalid-input', 'invalid-input']);
+  });
+});
+
+describe('without a key', () => {
+  it.each([
+    ['/api/networks?search=bvg', handleNetworks],
+    [`/api/network?id=${BVG}`, handleNetwork],
+    [`/api/routes?network=${BVG}`, handleRoutes],
+    ['/api/route-geometry?route=174089541', handleRouteGeometry],
+    ['/api/stops?route=174089541', handleStops],
+  ] as const)('%s answers 503 "unavailable" so the client uses samples', async (path, handler) => {
+    const message = await expectError(await handler(get(path), noKey()), 503, 'unavailable');
+    expect(message).toBe(NO_KEY_MESSAGE);
+  });
+});
+
+describe('with a key (fake Transitland)', () => {
+  it('searches networks', async () => {
+    const response = await handleNetworks(get('/api/networks?search=BVG'), liveContext().context);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toMatch(/^public, max-age=3600, s-maxage=3600/u);
+    const body = networkListSchema.parse(await response.json());
+    expect(body.networks.map((n) => n.shortName)).toEqual(['BVG']);
+  });
+
+  it('gets one network with its license credit', async () => {
+    const response = await handleNetwork(get(`/api/network?id=${BVG}`), liveContext().context);
+    const { network } = networkResponseSchema.parse(await response.json());
+    expect(network.attribution).toContain('DELFI');
+  });
+
+  it('lists routes over two pages', async () => {
+    const response = await handleRoutes(get(`/api/routes?network=${BVG}`), liveContext().context);
+    const body = routeListSchema.parse(await response.json());
+    expect(body.routes.length).toBeGreaterThan(100);
+  });
+
+  it('gets a route geometry and its stops', async () => {
+    const { context } = liveContext();
+    const geometry = await handleRouteGeometry(get('/api/route-geometry?route=174089541'), context);
+    expect(routeGeometrySchema.parse(await geometry.json()).routeId).toBe('174089541');
+    const stops = await handleStops(get('/api/stops?route=174089541'), context);
+    expect(stopListSchema.parse(await stops.json()).stops).toHaveLength(38);
+  });
+
+  it('maps upstream failures to safe errors', async () => {
+    const { context, logs } = liveContext();
+    await expectError(await handleStops(get('/api/stops?route=404'), context), 404, 'not-found');
+    const message = await expectError(
+      await handleStops(get('/api/stops?route=500'), context),
+      502,
+      'upstream',
+    );
+    expect(message).not.toContain('oops');
+    await expectError(await handleStops(get('/api/stops?route=504'), context), 504, 'timeout');
+    expect(logs.join('\n')).not.toContain(KEY);
+  });
+
+  it('never puts the key in a response', async () => {
+    const { context } = liveContext();
+    const responses = await Promise.all([
+      handleNetworks(get('/api/networks?search=bvg'), context),
+      handleRoutes(get(`/api/routes?network=${BVG}`), context),
+      handleStops(get('/api/stops?route=500'), context),
+    ]);
+    const texts = await Promise.all(responses.map((response) => response.text()));
+    expect(texts.join('\n')).not.toContain(KEY);
+    const headers = responses.flatMap((response) => Array.from(response.headers.values()));
+    expect(headers.join('\n')).not.toContain(KEY);
+  });
+
+  it('answers 502 with a generic message when something unexpected breaks', async () => {
+    const logs: string[] = [];
+    const broken: ApiContext = {
+      service: {
+        searchNetworks: () => Promise.reject(new TypeError(`boom ${KEY}`)),
+        getNetwork: () => Promise.reject(new TypeError('boom')),
+        listRoutes: () =>
+          Promise.resolve([
+            {
+              id: 'not valid',
+              onestopId: null,
+              networkId: BVG,
+              shortName: 'X',
+              longName: '',
+              mode: 'bus',
+              color: null,
+              textColor: null,
+            },
+          ]),
+        getRouteGeometry: () => Promise.reject(new TypeError('boom')),
+        listStops: () => Promise.reject(new TypeError('boom')),
+      },
+      limiter: new RateLimiter({ capacity: 10, refillPerSecond: 1 }),
+      log: (m) => logs.push(m),
+    };
+    const crash = await handleNetworks(get('/api/networks?search=bvg'), broken);
+    expect(await expectError(crash, 502, 'upstream')).not.toContain(KEY);
+    // A body that fails our own contract is never sent.
+    await expectError(
+      await handleRoutes(get(`/api/routes?network=${BVG}`), broken),
+      502,
+      'upstream',
+    );
+    expect(logs).toEqual(['unexpected TypeError', 'response failed its schema at routes.0.id']);
+  });
+});
+
+describe('rate limit per client', () => {
+  it('answers 429 with Retry-After after a burst, per address', async () => {
+    const context = noKey();
+    const burst = await Promise.all(
+      Array.from({ length: 60 }, () => handleNetworks(from('1.1.1.1'), context)),
+    );
+    expect(burst.every((response) => response.status === 400)).toBe(true);
+    const limited = await handleNetworks(from('1.1.1.1'), context);
+    await expectError(limited, 429, 'rate-limited');
+    expect(limited.headers.get('retry-after')).toBe('1');
+    expect((await handleNetworks(from('2.2.2.2'), context)).status).toBe(400);
+  });
+
+  it('reads the client address from the proxy headers', () => {
+    expect(clientAddress(get('/', { 'x-forwarded-for': ' 1.2.3.4 , 5.6.7.8' }))).toBe('1.2.3.4');
+    expect(clientAddress(get('/', { 'x-real-ip': '9.9.9.9' }))).toBe('9.9.9.9');
+    expect(clientAddress(get('/'))).toBe('unknown');
+    expect(clientAddress(get('/', { 'x-forwarded-for': 'a'.repeat(500) }))).toHaveLength(64);
+  });
+});
