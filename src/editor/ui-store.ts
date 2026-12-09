@@ -4,6 +4,7 @@
 // from the document store so it never enters undo or autosave.
 
 import { create } from 'zustand';
+import type { LaneSnapshot } from '@/poster/PosterView';
 import type { LabelSpot } from './actions';
 
 export const STEPS = ['network', 'routes', 'stops', 'style', 'stickers'] as const;
@@ -63,6 +64,12 @@ export const useUiStore = create<UiState>()((set, get) => ({
  * re-renders on it; nudges and "place by hand" read it when they run.
  */
 export const labelSpots: { current: ReadonlyMap<string, LabelSpot> } = { current: new Map() };
+
+/**
+ * The lanes the editor's map last drew (PosterView's onLanes). Not state either: the export reads
+ * it when it starts, so the print has exactly the lanes on screen (src/map/lanes.ts).
+ */
+export const screenLanes: { current: LaneSnapshot | null } = { current: null };
 
 /** Shows a toast from anywhere (event handlers, async code). */
 export const toast = (message: string, tone?: ToastTone): void =>

@@ -1,6 +1,7 @@
 // The routes as plain lines, for when transit-braid cannot draw them (too many or too long
 // routes, the antimeridian, a braid error): each route's line as it is, not side by side, with
-// the same stops, labels, picking and drags as the braided map (stop-layers.ts). Near the
+// the same stops, labels, picking and drags as the braided map (stop-layers.ts). The export also
+// draws the screen's braid lanes with it, as they are (lanes.ts), with their `spacing`. Near the
 // antimeridian, every coordinate is moved by whole turns to the view's side of the globe, so a
 // route from 179.5° to -179.4° draws as one short line.
 
@@ -29,6 +30,11 @@ export interface PosterLinesOwnProps extends StopLayersProps {
   getColor: (route: BraidRoute) => Color;
   /** Line width in pixels. */
   lineWidth: number;
+  /**
+   * The gap between lanes in pixels, when `data` already holds lanes side by side (the screen's
+   * braid lines, which the export draws as they are); 0 for plain, unbundled lines.
+   */
+  spacing: number;
 }
 
 const defaultProps: DefaultProps<PosterLinesOwnProps> = {
@@ -36,6 +42,7 @@ const defaultProps: DefaultProps<PosterLinesOwnProps> = {
   data: { type: 'object', value: { type: 'FeatureCollection', features: [] } },
   getColor: { type: 'function', value: () => [128, 128, 128, 255] },
   lineWidth: { type: 'number', value: 4 },
+  spacing: { type: 'number', value: 0 },
 };
 
 /** `lon` moved by whole turns to within half a turn of `center`. */
@@ -124,7 +131,7 @@ export class PosterLinesLayer extends CompositeLayer<PosterLinesOwnProps> {
           this.getSubLayerProps(pickable === undefined ? { id } : { id, pickable }),
         props: { ...this.props, stops },
         lineWidth: this.props.lineWidth,
-        spacing: 0,
+        spacing: this.props.spacing,
       },
       lines,
       [line],

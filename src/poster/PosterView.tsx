@@ -27,6 +27,7 @@ import type { MapStatus, PosterCallbacks, PosterSelection } from './types';
 import { useFontsReady } from './use-fonts';
 
 export type { LabelPlacement, MapStatus, PosterCallbacks, PosterSelection } from './types';
+export type { LaneSnapshot } from '@/map/lanes';
 export { fitPosterView, suggestOrientation, type FitOptions, type OrientationAdvice } from './fit';
 export { LAYOUTS, RENDER_LAYOUT_IDS, type RenderLayoutId } from './layouts';
 
@@ -94,6 +95,7 @@ export function PosterView(props: PosterViewProps) {
     onLabelMove,
     onStickerChange,
     onLabelsPlaced,
+    onLanes,
   } = props;
   const [rootRef, box] = useSize();
   const units = posterUnits(poster.layout.paper, poster.layout.orientation);
@@ -189,6 +191,7 @@ export function PosterView(props: PosterViewProps) {
               onStopMove={onStopMove}
               onLabelMove={onLabelMove}
               onLabelsPlaced={onLabelsPlaced}
+              onLanes={onLanes}
               onStatus={onMapStatus}
             />
           ) : null}

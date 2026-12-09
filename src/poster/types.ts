@@ -2,6 +2,7 @@
 
 import type { LonLat } from '@/domain/geo';
 import type { PosterView as MapView, Sticker, StopLabel } from '@/domain/poster';
+import type { LaneSnapshot } from '@/map/lanes';
 
 /** Something on the poster the user can select (and drag). */
 export type PosterSelection =
@@ -54,6 +55,11 @@ export interface PosterCallbacks {
    * to turn an automatic label into a hand-placed one without a jump (nudges, "place by hand").
    */
   onLabelsPlaced?: ((labels: ReadonlyMap<string, LabelPlacement>) => void) | undefined;
+  /**
+   * The lanes braid drew, after each answer for the current routes and view: hand the latest to
+   * the export (ExportOptions.lanes) so the print has exactly these lanes (src/map/lanes.ts).
+   */
+  onLanes?: ((lanes: LaneSnapshot) => void) | undefined;
 }
 
 /** Where a label is drawn, as a hand-placed label would store it (see onLabelsPlaced). */

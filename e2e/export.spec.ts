@@ -8,11 +8,10 @@ import { PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream } from '@cantoo/
 import type { Page } from '@playwright/test';
 import { unfilterRow } from '../src/export/encoder';
 import { decodePng, type DecodedPng } from '../src/export/testing/decode-png';
-import type { ExportRun } from '../src/export/dev/ExportPreview';
-import type { ExportOptions } from '../src/export/export-poster';
+import type { ExportRun, RunOptions as HandleOptions } from '../src/export/dev/ExportPreview';
 import { expect, test } from './fixtures';
 
-type RunOptions = Pick<ExportOptions, 'format' | 'paper' | 'dpi' | 'tileSize'>;
+type RunOptions = Pick<HandleOptions, 'format' | 'paper' | 'dpi' | 'tileSize' | 'screenLanes'>;
 
 async function openPage(page: Page, query = 'layout=classic&sample=berlin-ubahn') {
   await page.goto(`/dev/export?${query}`);
@@ -152,6 +151,32 @@ test.describe('print export', () => {
     }
     expect(differing / (a.width * a.height)).toBeLessThan(1e-4);
     expect(onSeams).toBeLessThanOrEqual(4);
+  });
+
+  test('handed the preview’s lanes, the print draws them as they are', async ({ page }) => {
+    await openPage(page);
+    await page.waitForFunction(() => window.transitLifeExport?.lanesReady() === true, null, {
+      timeout: 30_000,
+    });
+    const screen = await run(page, { format: 'png', paper: 'A4', dpi: 100, screenLanes: true });
+    expect(screen.lanesGiven).toBe(true);
+    // No "laid out again" warning: the preview's lanes fit the print and were used.
+    expect(screen.warnings).toEqual([]);
+    const own = await run(page, { format: 'png', paper: 'A4', dpi: 100 });
+    expect(own.lanesGiven).toBe(false);
+    // The same poster either way (braid lays a fresh poster out as the preview did).
+    const a = decodePng(new Uint8Array(screen.file));
+    const b = decodePng(new Uint8Array(own.file));
+    expect([a.width, a.height]).toEqual([b.width, b.height]);
+    let differing = 0;
+    for (let i = 0; i < a.rgb.length; i += 3) {
+      let d = 0;
+      for (let c = 0; c < 3; c += 1)
+        d = Math.max(d, Math.abs((a.rgb[i + c] ?? 0) - (b.rgb[i + c] ?? 0)));
+      if (d > 24) differing += 1;
+    }
+    expect(differing / (a.width * a.height)).toBeLessThan(1e-3);
+    expect(countNear(a, [0xda, 0x42, 0x1e])).toBeGreaterThan(300); // U2 red
   });
 
   test('cancel stops the export and removes the offscreen map', async ({ page }) => {

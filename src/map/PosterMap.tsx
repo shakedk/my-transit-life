@@ -29,6 +29,7 @@ import type { BasemapLabels, BasemapTone } from './basemap-style';
 import { basemapLabels, basemapTone, type OpenFreeMapStyle } from './basemaps';
 import type { LabelObstacle } from './box-grid';
 import { braidProblem, braidRoutesFor, routeLine } from './braid-input';
+import type { LaneSnapshot } from './lanes';
 import { nearestOnLine } from './geo-math';
 import { dragDelta, stopEvent } from './gestures';
 import { KeyedCache } from './keyed-cache';
@@ -42,7 +43,13 @@ import {
   pixelStyle,
   routeColorLookup,
 } from './layers';
-import { MIN_EDITOR_LABEL_PX, MIN_LABEL_PX, pickedKind, placedLabelOf } from './PosterBraidLayer';
+import {
+  MIN_EDITOR_LABEL_PX,
+  MIN_LABEL_PX,
+  pickedKind,
+  placedLabelOf,
+  type BraidStatus,
+} from './PosterBraidLayer';
 import { createTiledBasemap, type BasemapHandle } from './tiled-basemap';
 import { fromDeckViewState, sameView, toDeckViewState, type DeckViewState } from './view';
 
@@ -501,8 +508,17 @@ export default function PosterMap(props: PosterMapProps) {
     cb.onLabelsPlaced(out);
   }, [placedLabels, unit]);
 
+  // The lanes braid drew, handed to the editor for the export (an effect reports them).
+  const [lanes, setLanes] = useState<LaneSnapshot | null>(null);
+  useEffect(() => {
+    if (lanes) latest.current.onLanes?.(lanes);
+  }, [lanes]);
+
   const onBraidResult = useCallback(
-    (status: { lines: number }) => setRoutesDrawn({ routes, lines: status.lines }),
+    (status: BraidStatus) => {
+      setRoutesDrawn({ routes, lines: status.lines });
+      if (status.lanes) setLanes(status.lanes);
+    },
     [routes],
   );
 

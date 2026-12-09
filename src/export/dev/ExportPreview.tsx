@@ -14,7 +14,12 @@ import { mapboxToken } from '@/map/basemaps';
 import type { PreviewParams } from '@/poster/dev/params';
 import { showcase } from '@/poster/dev/showcases';
 import { fitPosterView } from '@/poster/fit';
-import { PosterView, type MapStatus, type RenderLayoutId } from '@/poster/PosterView';
+import {
+  PosterView,
+  type LaneSnapshot,
+  type MapStatus,
+  type RenderLayoutId,
+} from '@/poster/PosterView';
 import { ExportDialog } from '../ExportDialog';
 import type { ExportOptions, ExportProgress } from '../export-poster';
 import styles from './ExportPreview.module.css';
@@ -36,12 +41,22 @@ export interface ExportRun {
   milliseconds: number;
   /** Renderer boxes left in the page afterwards (should be 0). */
   leftovers: number;
+  /** The preview map's lanes were handed to the export (`screenLanes`). */
+  lanesGiven: boolean;
 }
+
+/** run()'s options: the export's own, plus whether to hand it the preview map's lanes. */
+export type RunOptions = Omit<ExportOptions, 'signal' | 'onProgress' | 'onWarning' | 'lanes'> & {
+  /** Pass the lanes the preview's map drew, as the editor does (src/map/lanes.ts). */
+  screenLanes?: boolean;
+};
 
 export interface ExportTestHandle {
   poster: Poster;
   layout: RenderLayoutId;
-  run: (options: Omit<ExportOptions, 'signal' | 'onProgress' | 'onWarning'>) => Promise<ExportRun>;
+  run: (options: RunOptions) => Promise<ExportRun>;
+  /** True once the preview's map has drawn its lanes (for `screenLanes`). */
+  lanesReady: () => boolean;
   /** Starts an export and cancels it after `afterTiles` map tiles; resolves with the error name. */
   cancelAfter: (
     options: Omit<ExportOptions, 'signal' | 'onProgress' | 'onWarning'>,
@@ -144,6 +159,13 @@ async function toBase64(blob: Blob): Promise<string> {
 
 const leftovers = (): number => document.querySelectorAll('[data-export-renderer]').length;
 
+/** The lanes the preview's map last drew (PosterView's onLanes), as the editor keeps them. */
+const previewLanes: { current: LaneSnapshot | null } = { current: null };
+const rememberLanes = (lanes: LaneSnapshot) => {
+  previewLanes.current = lanes;
+};
+const readLanes = () => previewLanes.current;
+
 function testHandle(
   poster: Poster,
   layout: RenderLayoutId,
@@ -152,8 +174,10 @@ function testHandle(
   return {
     poster,
     layout,
-    run: async (options) => {
+    lanesReady: () => previewLanes.current !== null,
+    run: async ({ screenLanes = false, ...options }) => {
       const { exportPoster } = await import('../export-poster');
+      const lanes = screenLanes ? previewLanes.current : null;
       const progress: number[] = [];
       const phases: string[] = [];
       const warnings: string[] = [];
@@ -163,6 +187,7 @@ function testHandle(
         layoutId: layout,
         stickerImages,
         ...options,
+        lanes,
         onProgress: (p: ExportProgress) => {
           progress.push(p.fraction);
           phases.push(p.phase);
@@ -184,6 +209,7 @@ function testHandle(
         dpi: seen.last?.dpi ?? 0,
         milliseconds,
         leftovers: leftovers(),
+        lanesGiven: lanes !== null,
       };
     },
     cancelAfter: async (options, afterTiles) => {
@@ -246,6 +272,7 @@ export function ExportPreview({ params }: { params: PreviewParams }) {
         mapboxToken={mapboxToken()}
         stickerImages={stickerImages ?? undefined}
         onMapStatus={setStatus}
+        onLanes={rememberLanes}
       />
       <ExportDialog
         open={open}
@@ -254,6 +281,7 @@ export function ExportPreview({ params }: { params: PreviewParams }) {
         mapboxToken={mapboxToken()}
         stickerImages={stickerImages ?? undefined}
         layoutOverride={layout}
+        lanes={readLanes}
       />
     </main>
   );

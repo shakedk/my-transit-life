@@ -14,6 +14,7 @@ import { PAPER_SIZES, paperMm, type PaperSize } from '@/domain/paper';
 import type { Poster } from '@/domain/poster';
 import { Badge, Button, IconButton, Segmented, type SegmentOption } from '@/editor/ui/controls';
 import type { RenderLayoutId } from '@/poster/layouts';
+import type { LaneSnapshot } from '@/poster/PosterView';
 import { isAbortError } from './abort';
 import type { StickerImages } from './assets';
 import type { ExportProgress } from './export-poster';
@@ -40,6 +41,11 @@ export interface ExportDialogProps {
   stickerImages?: StickerImages | undefined;
   /** PosterView's layoutOverride, if the preview uses one. */
   layoutOverride?: RenderLayoutId | undefined;
+  /**
+   * The lanes the preview's map drew (PosterView's onLanes), read when an export starts: the
+   * print then has exactly the preview's lanes (ExportOptions.lanes).
+   */
+  lanes?: (() => LaneSnapshot | null) | undefined;
 }
 
 type Status =
@@ -73,6 +79,7 @@ export function ExportDialog({
   mapboxToken = null,
   stickerImages,
   layoutOverride,
+  lanes,
 }: ExportDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const descriptionId = useId();
@@ -154,6 +161,7 @@ export function ExportDialog({
         mapboxToken,
         stickerImages,
         layoutId: layoutOverride,
+        lanes: lanes?.() ?? null,
         onProgress: (progress) => {
           if (!abort.signal.aborted) setStatus({ kind: 'running', progress });
         },

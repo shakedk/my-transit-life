@@ -5,7 +5,7 @@
 // callers can memoize precisely.
 
 import type { Color, Layer } from '@deck.gl/core';
-import type { RoutesInput } from 'transit-braid';
+import type { LineCollection, RoutesInput } from 'transit-braid';
 import type { BraidRoute } from 'transit-braid-deck';
 import { FONTS } from '@/domain/fonts';
 import {
@@ -35,6 +35,8 @@ import { PosterLinesLayer } from './PosterLinesLayer';
 export const ROUTES_LAYER_ID = 'routes';
 /** The plain-lines fallback's id. */
 export const PLAIN_ROUTES_LAYER_ID = 'routes-plain';
+/** The id of the screen's lanes drawn as they are (the export; lanes.ts). */
+export const FIXED_LANES_LAYER_ID = 'routes-lanes';
 
 const NO_OBSTACLES: readonly LabelObstacle[] = [];
 
@@ -150,6 +152,11 @@ export interface PosterLayersInput {
   casing: { color: DeckColor; width: number } | null;
   /** Why braid cannot draw these routes (draw plain lines instead), or null. */
   braidProblem: string | null;
+  /**
+   * Lanes braid already made for these routes at this scale (the screen's; lanesFor in
+   * lanes.ts): drawn as they are, so the export has the screen's lanes. Null: ask braid.
+   */
+  lanes?: LineCollection | null | undefined;
   selectedStopId: string | null;
   /** Pickable for clicks and drags (the handlers are on the Deck); false for pictures only. */
   interactive: boolean;
@@ -180,6 +187,18 @@ export function createPosterLayers(input: PosterLayersInput): Layer[] {
     ...(input.sharpEdges === undefined ? {} : { sharpEdges: input.sharpEdges }),
     pickable: input.interactive,
   };
+  if (input.lanes && !input.braidProblem) {
+    return [
+      new PosterLinesLayer({
+        id: FIXED_LANES_LAYER_ID,
+        data: input.lanes,
+        getColor: input.colorOf,
+        lineWidth: input.px.lineWidth,
+        spacing: input.px.spacing,
+        ...shared,
+      }),
+    ];
+  }
   if (input.braidProblem) {
     // Plain lines, unbundled, with the same stops and labels: better than an empty map.
     return [

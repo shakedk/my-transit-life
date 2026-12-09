@@ -10,6 +10,7 @@
 import type { DefaultProps, Layer } from '@deck.gl/core';
 import type { SideBySideResult } from 'transit-braid';
 import { BraidLayer, type BraidLayerProps } from 'transit-braid-deck';
+import type { LaneSnapshot } from './lanes';
 import {
   deckPixelRatio,
   StopLayers,
@@ -34,6 +35,11 @@ export {
 export interface BraidStatus {
   lines: number;
   dropped: readonly (string | number)[];
+  /**
+   * The lines drawn and what braid made them for, so the export can draw the same lanes
+   * (lanes.ts). Null while a newer call is already under way (its answer reports them).
+   */
+  lanes: LaneSnapshot | null;
 }
 
 export interface PosterBraidOwnProps extends StopLayersProps {
@@ -84,7 +90,23 @@ export class PosterBraidLayer extends BraidLayer {
     if (!result) return [];
     if (this.reportedResult !== result) {
       this.reportedResult = result;
-      this.props.onBraidResult?.({ lines: result.lines.features.length, dropped: result.dropped });
+      // With no call under way, the result is for the current data, widths and state.zoom.
+      const s = this.state;
+      const lanes: LaneSnapshot | null =
+        s.busy || s.zoom === null
+          ? null
+          : {
+              routes: this.props.data,
+              lines: result.lines,
+              zoom: s.zoom,
+              lineWidth: this.props.lineWidth,
+              spacing: this.props.spacing,
+            };
+      this.props.onBraidResult?.({
+        lines: result.lines.features.length,
+        dropped: result.dropped,
+        lanes,
+      });
     }
     const host: StopLayersHost = {
       viewport: this.context.viewport,

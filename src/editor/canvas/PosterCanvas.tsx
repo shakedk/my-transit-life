@@ -30,6 +30,7 @@ import {
   PosterView,
   suggestOrientation,
   type LabelPlacement,
+  type LaneSnapshot,
   type MapStatus,
   type OrientationAdvice,
   type PosterSelection,
@@ -43,7 +44,7 @@ import {
   updateSticker,
 } from '../actions';
 import { useEditorStore } from '../store';
-import { labelSpots, useUiStore, ZOOM_STEPS } from '../ui-store';
+import { labelSpots, screenLanes, useUiStore, ZOOM_STEPS } from '../ui-store';
 import { Group } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import styles from './PosterCanvas.module.css';
@@ -123,6 +124,9 @@ export function PosterCanvas() {
   );
   const onLabelsPlaced = useCallback((placed: ReadonlyMap<string, LabelPlacement>) => {
     labelSpots.current = placed;
+  }, []);
+  const onLanes = useCallback((lanes: LaneSnapshot) => {
+    screenLanes.current = lanes;
   }, []);
   const [status, setStatus] = useMapStatus();
   const zoom = useUiStore((s) => s.zoom);
@@ -211,6 +215,7 @@ export function PosterCanvas() {
               onLabelMove={onLabelMove}
               onStickerChange={onStickerChange}
               onLabelsPlaced={onLabelsPlaced}
+              onLanes={onLanes}
               onMapStatus={setStatus}
               className={styles.poster}
             />

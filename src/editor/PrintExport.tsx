@@ -9,6 +9,9 @@ import { ExportDialog } from '@/export/ExportDialog';
 import { mapboxToken } from '@/map/basemaps';
 import { useStickerImageState } from './canvas/useStickerImages';
 import { useEditorStore } from './store';
+import { screenLanes } from './ui-store';
+
+const readScreenLanes = () => screenLanes.current;
 
 export function PrintExport({ onClose }: { onClose: () => void }) {
   const poster = useEditorStore((s) => s.poster);
@@ -25,6 +28,8 @@ export function PrintExport({ onClose }: { onClose: () => void }) {
       stickerImages={images}
       // The editor draws every layout as the document says: no override.
       layoutOverride={undefined}
+      // The lanes on screen, so the print has the same ones (src/map/lanes.ts).
+      lanes={readScreenLanes}
     />
   );
 }

@@ -13,6 +13,7 @@ import { paperMm } from '@/domain/paper';
 import type { PaperSize } from '@/domain/paper';
 import type { Poster } from '@/domain/poster';
 import { basemapAttribution, basemapBackground } from '@/map/basemaps';
+import type { LaneSnapshot } from '@/map/lanes';
 import { checkMapboxToken, usableMapboxToken } from '@/map/mapbox-token';
 import { computeFrame } from '@/poster/compute-frame';
 import { displayText, fitFrame, type FittedFrame } from '@/poster/fit-frame';
@@ -75,6 +76,12 @@ export interface ExportOptions {
   stickerImages?: StickerImages | undefined;
   /** PosterView's layoutOverride (a layout the schema does not have yet). */
   layoutId?: RenderLayoutId | undefined;
+  /**
+   * The lanes the editor's map drew (PosterView's onLanes). The export draws them as they are
+   * when they fit the poster, so routes sharing a street sit in the same order as on screen;
+   * without them (or when they no longer fit) it lays the lines out itself.
+   */
+  lanes?: LaneSnapshot | null | undefined;
   /** Largest map tile side in pixels (tests); default: what the GPU allows, up to 4096. */
   tileSize?: number | undefined;
   /** The device's limits; default: measured (limits.ts). */
@@ -326,6 +333,7 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
             mapboxToken: token,
             // Stickers and cards over the map, as on screen: labels keep out from under them.
             labelObstacles: labelObstacles(frame, doc.stickers, plan.cssWidth / 1000),
+            lanes: options.lanes,
             signal,
             onWarning: warn,
           })

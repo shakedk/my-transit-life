@@ -4,12 +4,14 @@
 //
 // Every tile uses the same zoom (the poster's, at the export's CSS width) and only moves the
 // center, so transit-braid computes the lanes once, for the whole map, and every tile agrees
-// (braid report §7). Labels are placed in the whole map's frame (labelFrame), not per tile.
+// (braid report §7). When the editor hands over the lanes its map drew (ExportOptions.lanes,
+// src/map/lanes.ts), the export draws those as they are instead, so the print has the screen's
+// lanes. Labels are placed in the whole map's frame (labelFrame), not per tile.
 // A tile is copied only when braid has answered, every layer reports isLoaded, deck has no
 // pending layer update, and the street map is idle.
 
 import { Deck, MapView, WebMercatorViewport, type Layer } from '@deck.gl/core';
-import type { RoutesInput } from 'transit-braid';
+import type { LineCollection, RoutesInput } from 'transit-braid';
 import { zoomAtWidth } from '@/domain/paper';
 import type { Poster } from '@/domain/poster';
 import { braidProblem, braidRoutesFor } from '@/map/braid-input';
@@ -23,6 +25,7 @@ import {
   routeColorLookup,
 } from '@/map/layers';
 import type { LabelObstacle } from '@/map/labels';
+import { lanesFor, type LaneSnapshot } from '@/map/lanes';
 import type { DeckViewState } from '@/map/view';
 import { nextFrame, throwIfAborted } from './abort';
 import { createExportBasemap, type ExportBasemap } from './basemap';
@@ -49,6 +52,8 @@ export interface MapRendererInput {
   mapboxToken: string | null;
   /** labelObstacles() of the poster's frame at the export's CSS width (as the screen passes). */
   labelObstacles?: readonly LabelObstacle[] | undefined;
+  /** The lanes the screen drew (ExportOptions.lanes): drawn as they are when they fit. */
+  lanes?: LaneSnapshot | null | undefined;
   signal: AbortSignal;
   /** Something did not draw as it should (the export carries on). */
   onWarning?: ((message: string) => void) | undefined;
@@ -62,6 +67,8 @@ export class MapRenderer {
   private readonly routes: RoutesInput;
   private braidAnswered = false;
   private braidFailed: string | null = null;
+  /** The screen's lanes, when they fit this export (lanes.ts); null: braid is asked anew. */
+  private readonly fixedLanes: LineCollection | null;
   private readonly mapViewport: WebMercatorViewport;
   private readonly zoom: number;
   private readonly bearing: number;
@@ -108,6 +115,15 @@ export class MapRenderer {
     host.append(deckBox);
 
     this.routes = braidRoutesFor(poster.routes);
+    // The screen's lanes, as they are: braid's session there may order them differently from a
+    // fresh call after routes were added and removed (lanes.ts).
+    const px = pixelStyle(poster.style, plan.cssWidth / 1000);
+    this.fixedLanes = lanesFor(input.lanes, this.routes, this.zoom, px.lineWidth, px.spacing);
+    if (input.lanes && !this.fixedLanes && this.routes.features.length > 0) {
+      input.onWarning?.(
+        'The lines were laid out again for the print, so routes that share a street may sit in another order than on screen.',
+      );
+    }
     this.layers = this.buildLayers(braidProblem(this.routes));
     this.deck = new ExportDeck({
       parent: deckBox,
@@ -187,6 +203,7 @@ export class MapRenderer {
       labelObstacles: this.input.labelObstacles,
       casing: casingFor(poster.basemap.kind, mapBackground, px),
       braidProblem: problem,
+      lanes: this.fixedLanes,
       selectedStopId: null,
       interactive: false,
       onBraidResult: () => {
@@ -210,8 +227,14 @@ export class MapRenderer {
     return { longitude, latitude, zoom: this.zoom, bearing: this.bearing, pitch: 0 };
   }
 
+  /** True when the export draws the screen's lanes (not a braid call of its own). */
+  usesScreenLanes(): boolean {
+    return this.fixedLanes !== null && !braidProblem(this.routes);
+  }
+
   private routesReady(): boolean {
     if (this.routes.features.length === 0) return true;
+    if (this.usesScreenLanes()) return true;
     if (this.braidFailed || braidProblem(this.routes)) return true;
     return this.braidAnswered;
   }
