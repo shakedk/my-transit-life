@@ -1,7 +1,8 @@
 'use client';
 // /dev/export: the print export on its own, without the editor. It shows a sample poster (the
-// dev preview's showcases, plain background by default), an Export button that opens the real
-// ExportDialog, and a test handle, window.transitLifeExport, that e2e/export.spec.ts drives.
+// dev preview's showcases, plain background by default, plus a built-in and an uploaded
+// sticker), an Export button that opens the real ExportDialog, and a test handle,
+// window.transitLifeExport, that e2e/export.spec.ts drives.
 // Sample data only; no API, no key. Query: ?layout=classic|full-bleed|swiss|framed
 // &sample=berlin-ubahn|… &basemap=plain|positron|… &paper=A4…A0 &orientation=… (dev/params.ts).
 
@@ -72,7 +73,64 @@ function buildPoster(params: PreviewParams, layout: RenderLayoutId): Poster {
       orientation: params.orientation ?? base.layout.orientation,
     },
   };
-  return { ...poster, view: fitPosterView(poster, { layoutId: layout }) };
+  return {
+    ...poster,
+    view: fitPosterView(poster, { layoutId: layout }),
+    // One built-in sticker and one "upload", so the export draws both kinds.
+    stickers: [
+      ...poster.stickers,
+      {
+        id: 'dev-star',
+        source: { kind: 'builtin', id: 'star' },
+        x: 0.9,
+        y: 0.86,
+        size: 0.06,
+        rotation: 12,
+      },
+      { id: 'dev-upload', source: DEV_UPLOAD, x: 0.12, y: 0.62, size: 0.1, rotation: -8 },
+    ],
+  };
+}
+
+const DEV_UPLOAD = {
+  kind: 'upload',
+  assetId: 'dev-upload',
+  mime: 'image/png',
+  width: 256,
+  height: 256,
+} as const;
+
+/** A PNG drawn at run time, standing in for an uploaded sticker (a blob: URL, as the editor's). */
+function useDevUpload(): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+    ctx.fillStyle = '#f4c542';
+    ctx.beginPath();
+    ctx.arc(128, 128, 120, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1d1d1b';
+    ctx.font = '700 72px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('1902', 128, 132);
+    let created: string | null = null;
+    let cancelled = false;
+    canvas.toBlob((blob) => {
+      if (!blob || cancelled) return;
+      created = URL.createObjectURL(blob);
+      setUrl(created);
+    }, 'image/png');
+    return () => {
+      cancelled = true;
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, []);
+  return url;
 }
 
 async function toBase64(blob: Blob): Promise<string> {
@@ -86,7 +144,11 @@ async function toBase64(blob: Blob): Promise<string> {
 
 const leftovers = (): number => document.querySelectorAll('[data-export-renderer]').length;
 
-function testHandle(poster: Poster, layout: RenderLayoutId): ExportTestHandle {
+function testHandle(
+  poster: Poster,
+  layout: RenderLayoutId,
+  stickerImages: Readonly<Record<string, string>>,
+): ExportTestHandle {
   return {
     poster,
     layout,
@@ -99,6 +161,7 @@ function testHandle(poster: Poster, layout: RenderLayoutId): ExportTestHandle {
       const started = performance.now();
       const blob = await exportPoster(poster, {
         layoutId: layout,
+        stickerImages,
         ...options,
         onProgress: (p: ExportProgress) => {
           progress.push(p.fraction);
@@ -129,6 +192,7 @@ function testHandle(poster: Poster, layout: RenderLayoutId): ExportTestHandle {
       try {
         await exportPoster(poster, {
           layoutId: layout,
+          stickerImages,
           ...options,
           signal: abort.signal,
           onProgress: (p) => {
@@ -151,13 +215,17 @@ export function ExportPreview({ params }: { params: PreviewParams }) {
   const poster = useMemo(() => buildPoster(params, layout), [params, layout]);
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<MapStatus | null>(null);
+  const upload = useDevUpload();
+  const stickerImages = useMemo(() => (upload ? { 'dev-upload': upload } : null), [upload]);
 
+  // The test handle appears once the upload's image exists.
   useEffect(() => {
-    window.transitLifeExport = testHandle(poster, layout);
+    if (!stickerImages) return undefined;
+    window.transitLifeExport = testHandle(poster, layout, stickerImages);
     return () => {
       delete window.transitLifeExport;
     };
-  }, [poster, layout]);
+  }, [poster, layout, stickerImages]);
 
   return (
     <main className={`${theme.theme} ${styles.page}`}>
@@ -176,6 +244,7 @@ export function ExportPreview({ params }: { params: PreviewParams }) {
         fit="contain"
         className={styles.poster}
         mapboxToken={mapboxToken()}
+        stickerImages={stickerImages ?? undefined}
         onMapStatus={setStatus}
       />
       <ExportDialog
@@ -183,6 +252,7 @@ export function ExportPreview({ params }: { params: PreviewParams }) {
         onClose={() => setOpen(false)}
         poster={poster}
         mapboxToken={mapboxToken()}
+        stickerImages={stickerImages ?? undefined}
         layoutOverride={layout}
       />
     </main>
