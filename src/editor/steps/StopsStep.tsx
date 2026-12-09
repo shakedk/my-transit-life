@@ -10,9 +10,11 @@ import {
   applyStopPreset,
   isInterchange,
   isStopShown,
+  offLineHiddenStops,
   renameLabel,
   setLabelVisible,
   setStopShown,
+  showOffLineStops,
   stopsOfRoute,
   type StopPreset,
 } from '../actions';
@@ -254,6 +256,7 @@ export function StopsStep() {
 
   const shown = stops.filter(isStopShown).length;
   const interchanges = stops.filter(isInterchange).length;
+  const offLine = offLineHiddenStops({ stops }).length;
 
   return (
     <div className={styles.stopsStep}>
@@ -264,6 +267,19 @@ export function StopsStep() {
             ? ` · ${interchanges} ${interchanges === 1 ? 'interchange' : 'interchanges'}`
             : ''}
         </p>
+        {offLine > 0 ? (
+          <div className={styles.inlineNote} data-testid="off-line-stops">
+            <span>
+              {offLine === 1
+                ? '1 stop is off the drawn line and hidden.'
+                : `${offLine} stops are off the drawn line and hidden.`}{' '}
+              The poster draws each route’s longest branch.
+            </span>
+            <Button size="sm" onClick={() => update((p) => showOffLineStops(p))}>
+              Show
+            </Button>
+          </div>
+        ) : null}
         <PresetBar
           label="Show stops of every route"
           onApply={(preset) => update((p) => applyStopPreset(p, preset))}

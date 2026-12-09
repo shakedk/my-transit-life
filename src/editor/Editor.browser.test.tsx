@@ -127,6 +127,34 @@ describe('the editor', () => {
     expect(saved.status === 'found' && saved.poster.stickers).toHaveLength(1);
   });
 
+  it('notes stops hidden for being off the drawn line, and shows them on request', async () => {
+    const screen = await renderEditor();
+    await screen
+      .getByTestId('sample-networks')
+      .getByRole('button', { name: /Test Transit/ })
+      .click();
+    await screen.getByRole('checkbox', { name: /U1/ }).click();
+    await expect.poll(() => poster().routes).toHaveLength(1);
+    await screen.getByRole('button', { name: /^Step 3:/ }).click();
+    await expect.element(screen.getByTestId('off-line-stops')).not.toBeInTheDocument();
+
+    // Two stops as the data layer marks a branch's stops (offLine), hidden as addRoute hides them.
+    useEditorStore.getState().update((p) => {
+      const stops = [...p.stops];
+      for (const i of [0, 1]) {
+        const stop = stops[i];
+        if (stop) stops[i] = { ...stop, offLine: true, visible: false };
+      }
+      return { ...p, stops };
+    });
+    await expect
+      .element(screen.getByTestId('off-line-stops'))
+      .toMatchTextContent(/2 stops are off the drawn line and hidden/);
+    await screen.getByTestId('off-line-stops').getByRole('button', { name: 'Show' }).click();
+    expect(poster().stops.every(isStopShown)).toBe(true);
+    await expect.element(screen.getByTestId('off-line-stops')).not.toBeInTheDocument();
+  });
+
   it('searches networks after the typing stops, and asks before switching away', async () => {
     const screen = await renderEditor();
     await screen

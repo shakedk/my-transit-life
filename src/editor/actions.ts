@@ -355,7 +355,7 @@ export function moveStop(poster: Poster, stopId: string, position: LonLat): Post
 }
 
 /** Stops hidden because they are off their route's drawn line (see addRoute). */
-export function offLineHiddenStops(poster: Poster): PosterStop[] {
+export function offLineHiddenStops(poster: Pick<Poster, 'stops'>): PosterStop[] {
   return poster.stops.filter((stop) => stop.offLine === true && !isStopShown(stop));
 }
 
