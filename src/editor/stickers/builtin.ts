@@ -1,7 +1,7 @@
 // The built-in stickers: simple SVGs we drew ourselves, in public/stickers/<id>.svg. The renderer
 // draws them with <img>/drawImage, never inline, and mirrors a flipped one (`flipX`) itself.
-// Each also ships mirrored as <id>-flipped.svg: posters from schema version 1, which flipped a
-// sticker by switching to that file, still use them.
+// The first sixteen also ship mirrored as <id>-flipped.svg: posters from schema version 1, which
+// flipped a sticker by switching to that file, still use them. Newer stickers need no such copy.
 
 import { builtinStickerUrl } from '@/domain/stickers';
 
@@ -27,6 +27,28 @@ export const BUILTIN_STICKERS: readonly BuiltinSticker[] = [
   { id: 'sun', label: 'Sun' },
   { id: 'camera', label: 'Camera' },
   { id: 'flag', label: 'Flag' },
+  // Places and landmarks (generic, none of them a real building).
+  { id: 'heart-pin', label: 'We met here' },
+  { id: 'school', label: 'School' },
+  { id: 'church', label: 'Church' },
+  { id: 'castle', label: 'Castle' },
+  { id: 'tower', label: 'Tower' },
+  { id: 'bridge', label: 'Bridge' },
+  { id: 'lighthouse', label: 'Lighthouse' },
+  { id: 'ferris-wheel', label: 'Ferris wheel' },
+  { id: 'bench', label: 'Park bench' },
+  { id: 'ferry', label: 'Ferry' },
+  // Moments and things.
+  { id: 'ring', label: 'Ring' },
+  { id: 'cake', label: 'Birthday cake' },
+  { id: 'gift', label: 'Gift' },
+  { id: 'music', label: 'Music' },
+  { id: 'book', label: 'Book' },
+  { id: 'coffee-to-go', label: 'Coffee to go' },
+  { id: 'suitcase', label: 'Suitcase' },
+  { id: 'umbrella', label: 'Umbrella' },
+  { id: 'moon', label: 'Moon' },
+  { id: 'paw', label: 'Paw print' },
 ];
 
 const FLIPPED = '-flipped';

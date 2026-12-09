@@ -1,7 +1,9 @@
 // The upload checks that run before any decoding: size, magic bytes and the header's pixel size.
 // (Decoding and re-encoding run in Chromium: upload.browser.test.ts.)
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { MAX_UPLOAD_BYTES, MAX_UPLOAD_DIMENSION } from '@/domain/stickers';
+import { builtinStickerIdSchema, MAX_UPLOAD_BYTES, MAX_UPLOAD_DIMENSION } from '@/domain/stickers';
 import { builtinLabel, BUILTIN_STICKERS } from './builtin';
 import { readImageSize } from './image-header';
 import { checkUploadBytes, UploadError, type UploadProblem } from './upload';
@@ -242,10 +244,39 @@ describe('readImageSize', () => {
 });
 
 describe('built-in stickers', () => {
-  it('have slug ids; a version-1 mirrored file still has a name', () => {
-    expect(BUILTIN_STICKERS.length).toBeGreaterThanOrEqual(12);
-    for (const { id } of BUILTIN_STICKERS) expect(id).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  it('have slug ids and names; a version-1 mirrored file still has a name', () => {
+    expect(BUILTIN_STICKERS.length).toBeGreaterThanOrEqual(36);
+    const ids = BUILTIN_STICKERS.map((s) => s.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const { id, label } of BUILTIN_STICKERS) {
+      expect(builtinStickerIdSchema.safeParse(id).success).toBe(true);
+      expect(id.endsWith('-flipped')).toBe(false);
+      expect(label.trim()).not.toBe('');
+    }
+    expect(builtinLabel('heart-pin')).toBe('We met here');
     expect(builtinLabel('bus')).toBe('Bus');
     expect(builtinLabel('bus-flipped')).toBe('Bus (flipped)');
+  });
+
+  it('are small, plain SVG files we drew: no script, no links, no outside images', () => {
+    const dir = fileURLToPath(new URL('../../../public/stickers/', import.meta.url));
+    const files = readdirSync(dir).filter((f) => f.endsWith('.svg'));
+    // Every listed sticker has its file; every file is a listed sticker or its v1 mirror.
+    for (const { id } of BUILTIN_STICKERS) expect(files).toContain(`${id}.svg`);
+    for (const file of files) {
+      const id = file.slice(0, -'.svg'.length).replace(/-flipped$/, '');
+      expect({ file, listed: BUILTIN_STICKERS.some((s) => s.id === id) }).toEqual({
+        file,
+        listed: true,
+      });
+      const svg = readFileSync(`${dir}${file}`, 'utf8');
+      expect({ file, small: svg.length < 4096 }).toEqual({ file, small: true });
+      expect({ file, start: svg.slice(0, 64) }).toEqual({
+        file,
+        start: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" widt',
+      });
+      const unsafe = /<script|<foreignObject|<image|href=|url\(|\son[a-z]+=|@import/i.exec(svg);
+      expect({ file, unsafe: unsafe?.[0] ?? null }).toEqual({ file, unsafe: null });
+    }
   });
 });
