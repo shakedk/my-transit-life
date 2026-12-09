@@ -6,7 +6,8 @@
 //                               callbacks like the editor would (drag labels, stops, stickers)
 //   &sample=london-underground  another network        &basemap=plain|positron|liberty|bright|dark|fiord
 //   &paper=A2 &orientation=landscape                   &shot=1  just the poster, for screenshots
-//   &interactive=0              a still picture
+//   &interactive=0              a still picture        &labels=all  every stop labelled
+//   &sticker=1                  the dev upload sticker &zoom=1      zoomed in from the fit
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -80,6 +81,9 @@ const DEV_STICKER: Sticker = {
   rotation: -8,
 };
 
+/** The `sticker=1` sticker: where the export's dev page puts it, near the map's left edge. */
+const SHOT_STICKER: Sticker = { ...DEV_STICKER, x: 0.12, y: 0.62, size: 0.1 };
+
 function buildPoster(params: PreviewParams, layout: RenderLayoutId): Poster {
   const base = showcase(layout, { sample: params.sample ?? undefined }).poster;
   const poster: Poster = {
@@ -90,8 +94,14 @@ function buildPoster(params: PreviewParams, layout: RenderLayoutId): Poster {
       paper: params.paper ?? base.layout.paper,
       orientation: params.orientation ?? base.layout.orientation,
     },
+    stops:
+      params.labels === 'all'
+        ? base.stops.map((s) => ({ ...s, label: { ...s.label, visible: true } }))
+        : base.stops,
+    stickers: params.sticker ? [...base.stickers, SHOT_STICKER] : base.stickers,
   };
-  return { ...poster, view: fitPosterView(poster, { layoutId: layout }) };
+  const view = fitPosterView(poster, { layoutId: layout });
+  return { ...poster, view: { ...view, zoom: view.zoom + params.zoom } };
 }
 
 function Single({ params, layout }: { params: PreviewParams; layout: RenderLayoutId }) {

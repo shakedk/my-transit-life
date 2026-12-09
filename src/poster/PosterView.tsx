@@ -25,7 +25,7 @@ import type { MapStatus, PosterCallbacks, PosterSelection } from './types';
 import { useFontsReady } from './use-fonts';
 
 export type { LabelPlacement, MapStatus, PosterCallbacks, PosterSelection } from './types';
-export { fitPosterView, type FitOptions } from './fit';
+export { fitPosterView, suggestOrientation, type FitOptions, type OrientationAdvice } from './fit';
 export { LAYOUTS, RENDER_LAYOUT_IDS, type RenderLayoutId } from './layouts';
 
 const PosterMap = dynamic(() => import('@/map/PosterMap'), { ssr: false });

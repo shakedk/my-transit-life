@@ -51,5 +51,13 @@ describe('parsePreviewParams', () => {
       }),
     ).toMatchObject({ layout: null, sample: null, paper: null, orientation: null });
     expect(parsePreviewParams({ interactive: '0' }).interactive).toBe(false);
+    expect(parsePreviewParams({ labels: 'all', sticker: '1', zoom: '1.5' })).toMatchObject({
+      labels: 'all',
+      sticker: true,
+      zoom: 1.5,
+    });
+    for (const zoom of ['9', '1e3', 'NaN', '-5', '0x2'])
+      expect(parsePreviewParams({ zoom }).zoom).toBe(0);
+    expect(parsePreviewParams({ labels: 'some' }).labels).toBe(null);
   });
 });
