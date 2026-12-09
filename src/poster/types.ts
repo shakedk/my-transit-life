@@ -22,6 +22,12 @@ export interface MapStatus {
   basemapError: string | null;
   /** Automatic labels left out because they had no room (drag or hide some stops). */
   labelsHidden: number;
+  /**
+   * The labels are drawn smaller than people can read at this preview size (under 4.5 CSS px):
+   * the editor shows them faintly, thumbnails not at all. They print at full size. The editor
+   * can say so: "Labels are too small to read at this preview size; they print at full size."
+   */
+  labelsTooSmall: boolean;
 }
 
 /** The interaction callbacks. The map never changes the document: it reports, the editor edits. */

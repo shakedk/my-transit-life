@@ -21,20 +21,22 @@ import type { Basemap, Poster, PosterView, StopLabel } from '@/domain/poster';
 import type { LabelPlacement, MapStatus, PosterCallbacks, PosterSelection } from '@/poster/types';
 import type { BasemapLabels, BasemapTone } from './basemap-style';
 import { basemapLabels, basemapTone, type OpenFreeMapStyle } from './basemaps';
-import { braidProblem, braidRoutesFor } from './braid-input';
+import type { LabelObstacle } from './box-grid';
+import { braidProblem, braidRoutesFor, routeLine } from './braid-input';
+import { nearestOnLine } from './geo-math';
 import { dragDelta, stopEvent } from './gestures';
 import { KeyedCache } from './keyed-cache';
 import { centeredOffset, isAutoOffset, type PlacedLabel } from './labels';
 import {
   casingFor,
   createPosterLayers,
+  isBraidError,
   labelStyleFor,
   layerStops,
   pixelStyle,
   routeColorLookup,
-  ROUTES_LAYER_ID,
 } from './layers';
-import { pickedKind, placedLabelOf } from './PosterBraidLayer';
+import { MIN_EDITOR_LABEL_PX, MIN_LABEL_PX, pickedKind, placedLabelOf } from './PosterBraidLayer';
 import { createTiledBasemap, type BasemapHandle } from './tiled-basemap';
 import { fromDeckViewState, sameView, toDeckViewState, type DeckViewState } from './view';
 
@@ -52,6 +54,8 @@ export interface PosterMapProps extends PosterCallbacks {
   selection: PosterSelection | null;
   /** False until the poster's fonts have loaded: labels wait for them. */
   fontsReady: boolean;
+  /** Stickers and cards over the map (src/poster/label-obstacles.ts): labels avoid them. */
+  labelObstacles?: readonly LabelObstacle[] | undefined;
   onStatus?: ((status: MapStatus) => void) | undefined;
 }
 
@@ -70,6 +74,28 @@ type Drag =
 const VIEW_SETTLE_MS = 250;
 /** A drag shorter than this (CSS px) is a click. */
 const CLICK_SLOP_PX = 3;
+/** A dropped stop slides onto its line if the line is this close (meters); else it stays. */
+const STOP_SNAP_M = 3000;
+
+/**
+ * Where a dropped stop is stored: the nearest point of its own routes' drawn lines (where its
+ * dot is drawn anyway, as dots sit on their lines), or where it was dropped when none is near.
+ */
+export function dropPosition(
+  position: LonLat,
+  routeIds: readonly string[],
+  routes: Poster['routes'],
+): LonLat {
+  let best: { point: LonLat; distance: number } | null = null;
+  for (const route of routes) {
+    if (!routeIds.includes(route.id)) continue;
+    const line = routeLine(route);
+    const near = line ? nearestOnLine(line, position) : null;
+    if (near && near.distance <= STOP_SNAP_M && (!best || near.distance < best.distance))
+      best = { point: near.point, distance: near.distance };
+  }
+  return best ? best.point : position;
+}
 
 const MAP_VIEW = new MapView({ id: 'map', repeat: false });
 const colorLookups = new KeyedCache<ReturnType<typeof routeColorLookup>>(16);
@@ -180,6 +206,7 @@ export default function PosterMap(props: PosterMapProps) {
     interactive,
     selection,
     fontsReady,
+    labelObstacles,
   } = props;
   const pxPerUnit = Math.max(1e-3, posterWidth / POSTER_WIDTH_UNITS);
 
@@ -339,6 +366,9 @@ export default function PosterMap(props: PosterMapProps) {
   const unit = useCallback((): number => latest.current.posterWidth / POSTER_WIDTH_UNITS, []);
   const onDragStart = useCallback(
     (info: PickingInfo, event: unknown) => {
+      // A drag whose end never came (a touch pan cancelled by a second finger): forget it, so
+      // this gesture does not move the old label or stop.
+      if (dragRef.current) updateDrag(null);
       const picked = pickedKind(info);
       const cb = latest.current;
       if (picked?.kind === 'label' && cb.onLabelMove) {
@@ -407,11 +437,12 @@ export default function PosterMap(props: PosterMapProps) {
         }
       } else {
         cb.onSelect?.({ kind: 'stop', id: current.stopId });
-        if (moved)
-          cb.onStopMove?.(current.stopId, [
-            round6(current.position[0]),
-            round6(current.position[1]),
-          ]);
+        const stop = cb.poster.stops.find((s) => s.id === current.stopId);
+        if (moved && stop) {
+          // Stops slide along their line: store the spot the dot is drawn at.
+          const [lon, lat] = dropPosition(current.position, stop.routeIds, cb.poster.routes);
+          cb.onStopMove?.(current.stopId, [round6(lon), round6(lat)]);
+        }
       }
       updateDrag(null);
       stopEvent(event);
@@ -457,6 +488,7 @@ export default function PosterMap(props: PosterMapProps) {
         pxPerUnit,
         labelStyle,
         labelFrame,
+        labelObstacles,
         casing,
         braidProblem: braidIssue,
         selectedStopId,
@@ -464,6 +496,9 @@ export default function PosterMap(props: PosterMapProps) {
         onBraidResult,
         onLabelsHidden: setLabelsHidden,
         onLabelsPlaced: setPlacedLabels,
+        // In the editor, labels too small to read are still drawn (faintly legible, and they
+        // can be grabbed); the status says they are too small. Thumbnails leave them out.
+        minLabelPx: interactive ? MIN_EDITOR_LABEL_PX : MIN_LABEL_PX,
       }),
     [
       routes,
@@ -473,6 +508,7 @@ export default function PosterMap(props: PosterMapProps) {
       pxPerUnit,
       labelStyle,
       labelFrame,
+      labelObstacles,
       casing,
       braidIssue,
       selectedStopId,
@@ -483,8 +519,8 @@ export default function PosterMap(props: PosterMapProps) {
 
   const onError = useCallback(
     (error: Error, layer?: { id: string } | null) => {
-      if (layer && layer.id.startsWith(ROUTES_LAYER_ID))
-        setBraidError({ routes, message: error.message });
+      // Only braid's own failure means "draw plain lines": not a label or marker sublayer.
+      if (isBraidError(layer)) setBraidError({ routes, message: error.message });
     },
     [routes],
   );
@@ -493,15 +529,31 @@ export default function PosterMap(props: PosterMapProps) {
   const drawn = routesDrawn && routesDrawn.routes === routes ? routesDrawn.lines : 0;
   const basemapDone = !tiled || basemap.ready || basemap.error !== null;
   const routesDone = routes.features.length === 0 || drawn > 0 || braidIssue !== null;
+  const hasLabels = useMemo(
+    () => docStops.some((s) => s.label.visible && s.label.text.trim().length > 0),
+    [docStops],
+  );
+  const labelsTooSmall = hasLabels && px.labelSize < MIN_LABEL_PX;
   const status: MapStatus = useMemo(
     () => ({
       state: basemapDone && routesDone ? 'ready' : 'loading',
       routesDrawn: braidIssue ? 0 : drawn,
       braidProblem: braidIssue,
       basemapError: tiled ? basemap.error : null,
+      // The fallback's labels are counted by its own layer; a stale braid count never shows.
       labelsHidden,
+      labelsTooSmall,
     }),
-    [basemapDone, routesDone, braidIssue, drawn, tiled, basemap.error, labelsHidden],
+    [
+      basemapDone,
+      routesDone,
+      braidIssue,
+      drawn,
+      tiled,
+      basemap.error,
+      labelsHidden,
+      labelsTooSmall,
+    ],
   );
   useEffect(() => {
     latest.current.onStatus?.(status);
@@ -545,6 +597,7 @@ export default function PosterMap(props: PosterMapProps) {
       data-status={status.state}
       data-routes-drawn={status.routesDrawn}
       data-labels-hidden={status.labelsHidden}
+      data-labels-too-small={status.labelsTooSmall || undefined}
       data-braid-problem={status.braidProblem ?? undefined}
       data-basemap-error={status.basemapError ?? undefined}
       style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: mapBackground }}

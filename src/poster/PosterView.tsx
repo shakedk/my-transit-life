@@ -17,6 +17,7 @@ import { basemapAttribution, basemapBackground } from '@/map/basemaps';
 import { computeFrame } from './compute-frame';
 import { fitFrame } from './fit-frame';
 import { FrameItems } from './Frame';
+import { labelObstacles } from './label-obstacles';
 import type { RenderLayoutId } from './layouts';
 import { canvasMeasure } from './measure';
 import styles from './PosterView.module.css';
@@ -123,6 +124,12 @@ export function PosterView(props: PosterViewProps) {
     [frame, fontsReady],
   );
 
+  // Stickers and cards over the map: automatic labels keep out from under them.
+  const obstacles = useMemo(
+    () => labelObstacles(frame, poster.stickers, scale),
+    [frame, poster.stickers, scale],
+  );
+
   const mapRect = frame.map.rect;
   const mapStyle: CSSProperties = {
     left: `${mapRect.x * scale}px`,
@@ -165,6 +172,7 @@ export function PosterView(props: PosterViewProps) {
               interactive={interactive}
               selection={selection}
               fontsReady={fontsReady}
+              labelObstacles={obstacles}
               onViewChange={onViewChange}
               onSelect={onSelect}
               onStopMove={onStopMove}
