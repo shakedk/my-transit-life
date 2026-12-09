@@ -77,7 +77,10 @@ interface Resolver {
 
 function resolver(poster: Poster, mapBackground: string): Resolver {
   const { palette } = poster;
-  const route = poster.routes[0]?.color ?? palette.accent;
+  // One line's poster wears its color; several lines' wear the accent (the first line's color
+  // would read as that line's badge).
+  const only = poster.routes.length === 1 ? poster.routes[0] : undefined;
+  const route = only?.color ?? palette.accent;
   const onColor = (bg: string): string =>
     readableOn(bg, ['#ffffff', palette.ink, palette.paper, '#000000'], 3);
   const roles: Readonly<Record<Exclude<ColorRole, { hex: string }>, string>> = {

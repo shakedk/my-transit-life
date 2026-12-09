@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatCoordinate, lineBadgeText, posterAttribution, posterFacts } from './content';
+import {
+  badgeName,
+  formatCoordinate,
+  lineBadgeText,
+  posterAttribution,
+  posterFacts,
+} from './content';
 import { TINY_ROUTES, tinyPoster } from './test-poster';
 
 const named = (n: string) => ({ ...TINY_ROUTES[0]!, id: n, shortName: n });
@@ -14,6 +20,15 @@ describe('lineBadgeText', () => {
     expect(lineBadgeText(tinyPoster({ routes: [named('U1'), named('U8')] }))).toBe('U');
     expect(lineBadgeText(tinyPoster({ routes: [named('M1'), named('U8')] }))).toBe('2');
     expect(lineBadgeText(tinyPoster({ routes: [named('Circle'), named('District')] }))).toBe('2');
+  });
+
+  it('shortens long names instead of cutting them', () => {
+    expect(badgeName('U2')).toBe('U2');
+    expect(badgeName('Central')).toBe('Central');
+    expect(badgeName('Bakerloo')).toBe('BAK');
+    expect(badgeName('Hammersmith & City')).toBe('H&C');
+    expect(badgeName('Elizabeth line')).toBe('ELI');
+    expect(badgeName('Waterloo & City line')).toBe('W&C');
   });
 });
 

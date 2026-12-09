@@ -60,6 +60,25 @@ describe('buildMarkers', () => {
     expect(m.strokes[0]?.rounded).toBe(true);
   });
 
+  it('keeps an interchange capsule square to the line when its lane points sit apart', () => {
+    // An east-west line; the two lanes' nearest points are 5 m apart along it, 6 m across.
+    const skewed: SnappedStop = {
+      stopId: 'skew',
+      lanes: [
+        { routeId: 'a', position: [13.39, 52.52] },
+        { routeId: 'b', position: [13.39 + 5 / 67_800, 52.52 + 6 / 111_320] },
+      ],
+      center: [13.39, 52.52],
+      tangent: [1, 0],
+    };
+    const markers = buildMarkers([skewed], () => dot('circle'), 14, 4);
+    const [a, b] = markers.fills[0]?.path ?? [];
+    if (!a || !b) throw new Error('no capsule');
+    const d = toLocal(a, b);
+    expect(Math.abs(d[0])).toBeLessThan(0.01);
+    expect(d[1]).toBeCloseTo(6, 0);
+  });
+
   it('draws squares square to the line and bars across it', () => {
     const square = buildMarkers([single], () => dot('square', 10), 14, 4);
     expect(square.strokes[0]?.rounded).toBe(false);
