@@ -25,8 +25,17 @@ export function badgeName(name: string): string {
   return chars.slice(0, 3).join('').toUpperCase();
 }
 
-/** Text of the big line badge: the route's name, the lines' shared letter, or their count. */
+/**
+ * Text of the big line badge (the Swiss layout): what the user wrote (`text.badgeText`), else
+ * the automatic text (autoBadgeText).
+ */
 export function lineBadgeText(poster: Poster): string {
+  const own = poster.text.badgeText?.trim() ?? '';
+  return own === '' ? autoBadgeText(poster) : own;
+}
+
+/** The automatic badge text: the route's name, the lines' shared letter, or their count. */
+export function autoBadgeText(poster: Pick<Poster, 'routes'>): string {
   const names = poster.routes.map((r) => badgeName(r.shortName.trim() || r.name.trim()));
   if (names.length === 0) return '';
   if (names.length === 1) return names[0] ?? '';

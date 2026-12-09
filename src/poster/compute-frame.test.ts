@@ -116,6 +116,20 @@ describe('computeFrame', () => {
     expect(badge?.kind === 'badge' && badge.style.color).toBe('#ffffff');
   });
 
+  it('prints the badge text the user wrote, on screen and in the export alike', () => {
+    const poster = tinyPoster();
+    const own = { ...poster, text: { ...poster.text, badgeText: 'S41' } };
+    const badgeOf = (p: typeof poster) =>
+      [...computeFrame(p, { ...options, layoutId: 'swiss' }).under].find((i) => i.kind === 'badge');
+    const badge = badgeOf(own);
+    expect(badge?.kind === 'badge' && badge.text).toBe('S41');
+    const auto = badgeOf(poster);
+    expect(auto?.kind === 'badge' && auto.text).toBe('2');
+    // Other layouts have no badge to print it in.
+    const classic = computeFrame(own, options);
+    expect([...classic.under, ...classic.over].some((i) => i.kind === 'badge')).toBe(false);
+  });
+
   it('gives a several-line swiss badge the accent, not the first line’s color', () => {
     const poster = tinyPoster();
     const frame = computeFrame(poster, { ...options, layoutId: 'swiss' });

@@ -21,9 +21,11 @@ import {
 } from '@/domain/poster';
 import { basemapChoices, basemapLabels, basemapTone, mapboxToken } from '@/map/basemaps';
 import { mapboxNote, useMapboxStatus } from '@/map/mapbox-token';
+import { autoBadgeText } from '@/poster/content';
 import {
   applyPalette,
   applyRouteColors,
+  setBadgeText,
   setBasemap,
   setFonts,
   setLayoutId,
@@ -88,6 +90,9 @@ function useEdit() {
 
 function TextSection() {
   const text = useEditorStore((s) => s.poster.text);
+  const layoutId = useEditorStore((s) => s.poster.layout.id);
+  const routes = useEditorStore((s) => s.poster.routes);
+  const autoBadge = useMemo(() => autoBadgeText({ routes }), [routes]);
   const edit = useEdit();
   return (
     <Section title="Text">
@@ -106,6 +111,21 @@ function TextSection() {
         multiline
         onChange={(v) => edit((p) => setSubtitle(p, v), 'text.subtitle')}
       />
+      {layoutId === 'swiss' ? (
+        <>
+          <TextField
+            label="Badge"
+            value={text.badgeText ?? ''}
+            maxLength={POSTER_LIMITS.badge}
+            placeholder={autoBadge ? `Automatic: ${autoBadge}` : 'Automatic'}
+            onChange={(v) => edit((p) => setBadgeText(p, v), 'text.badgeText')}
+          />
+          <p className={styles.tip}>
+            The big square of the Swiss layout. Leave it empty for the line’s name, the lines’
+            shared letter or their count.
+          </p>
+        </>
+      ) : null}
     </Section>
   );
 }

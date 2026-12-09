@@ -93,6 +93,11 @@ describe('the editor', () => {
 
     // Style: layout and palette.
     await screen.getByRole('button', { name: /^Step 4:/ }).click();
+    // The Swiss layout's badge: automatic until the user writes one.
+    await expect.element(screen.getByRole('textbox', { name: 'Badge' })).not.toBeInTheDocument();
+    await screen.getByRole('radio', { name: 'Swiss' }).click();
+    await screen.getByRole('textbox', { name: 'Badge' }).fill('S41');
+    expect(poster().text.badgeText).toBe('S41');
     await screen.getByRole('radio', { name: 'Framed' }).click();
     await screen.getByRole('radio', { name: 'Midnight' }).click();
     expect(poster().layout.id).toBe('framed');

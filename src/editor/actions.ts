@@ -50,6 +50,16 @@ export function setSubtitle(poster: Poster, subtitle: string): Poster {
   };
 }
 
+/**
+ * The Swiss layout's badge text (capped at POSTER_LIMITS.badge characters). Blank removes it, so
+ * the badge goes back to its automatic text.
+ */
+export function setBadgeText(poster: Poster, badgeText: string): Poster {
+  const { badgeText: _old, ...text } = poster.text;
+  const next = badgeText.slice(0, POSTER_LIMITS.badge);
+  return { ...poster, text: next.trim() === '' ? text : { ...text, badgeText: next } };
+}
+
 // --- Network and routes ------------------------------------------------------------------------
 
 /** The name new posters get (createPoster); a poster still called this is renamed for its network. */

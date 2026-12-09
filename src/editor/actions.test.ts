@@ -27,6 +27,7 @@ import {
   defaultLabelText,
   renameLabel,
   setTitle,
+  setBadgeText,
   setSubtitle,
   setName,
   setStopDot,
@@ -392,6 +393,18 @@ describe('style', () => {
     const poster = setStyle(testPoster(), { lineWidth: 999, lineGap: -4, labelSize: 1 });
     expect(poster.style).toMatchObject({ lineWidth: 60, lineGap: 0, labelSize: 4 });
     expectValid(poster);
+  });
+
+  it('sets the badge text, caps it, and removes it when blank (automatic again)', () => {
+    const own = setBadgeText(testPoster(), 'S41');
+    expect(own.text.badgeText).toBe('S41');
+    const long = setBadgeText(own, 'Ringbahn S41 S42');
+    expect(long.text.badgeText).toHaveLength(POSTER_LIMITS.badge);
+    expectValid(long);
+    const cleared = setBadgeText(long, '  ');
+    expect('badgeText' in cleared.text).toBe(false);
+    expect(cleared.text.title).toBe(long.text.title);
+    expectValid(cleared);
   });
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  autoBadgeText,
   badgeName,
   formatCoordinate,
   lineBadgeText,
@@ -29,6 +30,18 @@ describe('lineBadgeText', () => {
     expect(badgeName('Hammersmith & City')).toBe('H&C');
     expect(badgeName('Elizabeth line')).toBe('ELI');
     expect(badgeName('Waterloo & City line')).toBe('W&C');
+  });
+});
+
+describe('the badge text the user wrote', () => {
+  it('replaces the automatic text; blank means automatic', () => {
+    const poster = tinyPoster({ routes: [named('U1'), named('U8')] });
+    const own = (badgeText: string) => ({ ...poster, text: { ...poster.text, badgeText } });
+    expect(lineBadgeText(own('S41'))).toBe('S41');
+    expect(lineBadgeText(own('  M10 '))).toBe('M10');
+    expect(lineBadgeText(own(''))).toBe('U');
+    expect(lineBadgeText(own('   '))).toBe('U');
+    expect(autoBadgeText(own('S41'))).toBe('U');
   });
 });
 
