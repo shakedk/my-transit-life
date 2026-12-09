@@ -94,7 +94,7 @@ One line each, newest last: the decision, then why.
 - Picking a network names an untitled poster after it and fills empty text: the city from `place` as the title ("Berlin, Germany" → "Berlin"), the network as the subtitle.
 - Route color presets: six poster palettes (each with a matching plain map color), four route color sets ("Vivid" is the data layer's `ROUTE_PALETTE`), and "Network colors" when the network's route list is loaded.
 - Home thumbnails are a small SVG of the routes, not `PosterView`. Why: one WebGL context per card would hit the browser's context limit.
-- Export opens a placeholder dialog (`src/editor/ExportDialog.tsx`, `PRINT_EXPORT_READY`) that offers the poster file meanwhile; phase 3 replaces its body.
+- Export opens the print export dialog (`src/export/ExportDialog`, through `src/editor/PrintExport.tsx`); the phase-2 placeholder is gone. Why: phase 3 landed.
 - Styling: CSS Modules with tokens on a `.theme` class (`src/editor/ui/theme.module.css`), because `globals.css` is P1's; text keeps at least 4.5:1 contrast; card radios cover their card (opacity 0), so the input is the real click target and focus shows on the card.
 - No new dependencies.
 
@@ -132,3 +132,43 @@ One line each, newest last: the decision, then why.
 - Tests start on the plain background: `Editor` takes an optional `newPoster` factory (browser tests) and `/editor?new=1&background=plain` starts a plain poster (e2e). Why: tests never fetch tiles.
 - Vitest browser `optimizeDeps.include` lists the map's dependencies (deck.gl, MapLibre, Mapbox, transit-braid). Why: after the map merge Vite re-bundled them mid-run and loaded a second React, failing the Editor browser tests.
 
+## Phase 3 · export
+
+- Follow the research plan: tiled offscreen map, frame painted on canvas from the layout spec, bands streamed to a deflate encoder, PNG as IDAT chunks, PDF image at the exact page size. Why: measured to hold up to A0 at 300 dpi in headless Chromium.
+- Whole-number pixel ratio: CSS width = width / ratio with ratio = round(width / 1000). Why: luma.gl sizes the buffer as floor(css × ratio), so whole ratios make tiles meet on whole pixels; geometry in meters stays the preview's.
+- One Deck, one zoom, one tile size per export; tiles only move the center and labels are placed in the whole map's frame. Why: braid computes lanes once and every tile agrees.
+- Tiles form a grid anchored at the poster's top-left (each rendered with 8 px plain / 32 px street overlap and clipped); bands are the grid's rows. Why: no tile is rendered twice and bands are independent.
+- Each band is painted with 64 spare rows above and below. Why: canvas anti-aliasing of glyphs cut by a band edge differed between bands.
+- "Loaded" = braid answered, every layer loaded, no pending layer update, two frames in a row; street maps wait for MapLibre `idle` per tile (30 s cap). Why: copying earlier gave partial tiles.
+- The export's street map lives in `src/export/basemap.ts`, mirroring `src/map/tiled-basemap.ts` with pixel ratio, max canvas size, preserved buffer and the idle wait. Why: avoided a conflict while the map was being polished (keep them in step).
+- Mapbox in the export: `devicePixelRatio` is overridden while that map exists; the wordmark comes from Mapbox's own CSS. Why: Mapbox has no pixel-ratio option. Untested (token revoked).
+- Circle markers are hard-edged at ratio ≥ 3 (optional `sharpEdges` on the map layers). Why: deck's 1-CSS-px anti-aliasing became a 10-device-px blur at A0.
+- One zlib stream for both formats (adaptive PNG filters, fflate in a worker); the PDF uses it as `/FlateDecode` with `/Predictor 15`. Why: no re-encode; the e2e proves identical pixels.
+- `fflate` 0.8.3 is a direct dependency. Why: already in the tree; 0.8.4 is too new for the 5-day rule.
+- The PDF's title is raster with an invisible Helvetica text layer; the Title metadata keeps the full Unicode title. Why: the poster fonts are variable and the only pdf-lib font kit is unmaintained.
+- PNG carries pHYs (DPI) and iTXt Title/Software/Copyright (credits); the PDF carries Title, Subject (credits), Creator, Producer, Keywords, dates and language. Why: files say what and whose they are.
+- DPI defaults: A4–A1 300 (A1 200 on low-memory devices), A0 200 (150 low-memory); the dialog offers 150/200/300, the API 36–600. Why: print quality within memory.
+- Device limits are measured once (longest canvas side, WebGL limits, low memory); budgets 160 MP per export and 48 MP per band on desktop, 40/8 MP on phones; the DPI is lowered to fit and the dialog says so; tiles halve down to 256 px before failing. Why: never crash a tab on big paper.
+- Export paper may differ from the document's (same A-series aspect); orientation stays the document's. Why: one layout for every A size.
+- The dialog uses the editor's UI primitives (`@/editor/ui/controls`), the only import from `src/export` into `src/editor`; `exportPoster` imports no editor code. Why: one look, small coupling.
+- The dialog loads the export code on demand and offers the file as a Download link. Why: pdf-lib and the worker stay out of the editor bundle, and a late programmatic download may be blocked.
+- `/dev/export` is a `noindex` test page like `/dev/poster`, hidden with `TRANSIT_LIFE_HIDE_DEV_PAGES=1`. Why: the e2e drives the exporter directly.
+- A hidden tab pauses the export (animation frames); the dialog says to keep the tab open. Why: browsers throttle hidden tabs.
+
+## Fix · E editor (review fixes)
+
+- The editor root is `position: fixed; inset: 0` and every scroll box (step panel body, inspector) is positioned. Why: visually hidden legends and inputs (absolute) stretched the page in the Style step.
+- Below 1,180 px the inspector is a drawer column, below 900 px a sheet under the poster; both take their own space (the poster shrinks) and open on a selection or the top bar's Properties button. Below 640 px everything stacks and the editor scrolls inside its frame. Why: the inspector covered the poster on tablets; phones stay out of scope.
+- Below 1,100 px the top bar shows Import and Save file as icons (names kept for screen readers) and drops the network name; the network badge never shrinks under its neighbors. Why: the bar overlapped itself at 768 px.
+- The canvas toolbar sits under the canvas (not over it) and zooms the preview (Fit, 150–400 %, the canvas scrolls); when labels would be under 4.5 CSS px it says so and offers "Zoom in". Why: small previews hid every label silently; the map's floor stays the map's.
+- Export is mounted only while open (`PrintExport`), waits for the upload sticker images, and passes no `layoutOverride`. Why: no export code or image reads until someone exports.
+- No shortcut fires inside a `<dialog>`; ⌘Z/Ctrl+Z undoes from a focused slider (Delete and letters still leave sliders alone). Why: keys in the export dialog edited the poster behind it; sliders have no undo of their own.
+- `setNetwork(poster, network, previous)`: title, subtitle and name follow the new network while empty or equal (case-insensitive) to what the previous network gave; NetworkStep finds the previous summary in recent networks or with `getNetwork`. Why: switching networks kept "BERLIN" on a London poster; user text must never be clobbered.
+- A picked network frames its city: the stops of its first metro (else tram, rail, bus) line, zoom capped at 11, applied with `store.amend` (part of the pick's undo step) only if nothing else moved the map. Why: New York posters showed Berlin until the first route; no geocoder or bbox in the data contract.
+- Two tabs: autosave writes only over the stored copy it is based on (`savedAt`; read-compare-write in one IndexedDB transaction), and saves are announced on `BroadcastChannel('transit-life-posters')`; a tab that is behind shows a notice (Open the newer version / Keep this version) and never overwrites silently. Why: the second tab silently erased the first tab's edits.
+- A storage error or conflict shows a persistent notice and a `beforeunload` prompt; the error notice offers "Save file". Why: closing a tab that could not save lost work silently.
+- "Map follows the routes" is stored per poster in the prefs store (`poster-ui:<id>`), kept beside each undo step, and also refits on label size or visible-label changes. Why: guessing it on open from the label-padded fit turned it off after reloads.
+- Opening another poster (import, reload of a conflict) first saves an edit still waiting for its save. Why: an edit less than 700 ms before an import was lost.
+- Route list badges show the poster's color for routes on the poster, the feed's color otherwise, else an outlined badge; auto colors (`autoRouteColor`) skip palette colors within CIE76 ΔE 20 of a color already on the poster. Why: badges promised colors the poster did not use, and auto red sat beside U2's red.
+- "Reset label" compares against and resets to the cleaned default (`defaultLabelText`: the data layer's `stopLabels` over the stop's route); an emptied label goes back to that default. Why: the button showed on nearly every stop and restored "(Berlin)"; empty labels drew nothing.
+- Upload sticker URLs are made once per image and revoked only when no sticker uses them. Why: every add or flip re-read every image.

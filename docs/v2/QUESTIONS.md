@@ -41,3 +41,16 @@ Each question has the assumption we took meanwhile, so nothing is blocked.
 - **Should a layout bring its own fonts?** Swiss looks best with a grotesk (Archivo, Inter); picking a layout keeps the poster's fonts (Bebas Neue by default). _Assumption meanwhile:_ layouts never change fonts.
 - **Swiss badge on multi-line posters** shows the lines' shared letter ("U") or their count ("8" for London). _Assumption meanwhile:_ keep B's rule; a custom badge text would need a schema field.
 
+## Phase 3 · export
+
+- **Lane order after edits.** The export starts a fresh braid session; the editor's session keeps lanes stable through incremental edits, which can differ from a cold start. _Assumption meanwhile:_ the export matches what the editor shows after a reload. For exact parity the editor could pass braid's result (or a lane order) to the export.
+- **Keep `src/export/basemap.ts` and `src/map/tiled-basemap.ts` in step.** _Assumption meanwhile:_ the map's current options are final; better later is one shared `mapLibreOptions(basemap, paper)`.
+- **Mapbox printing rights.** The export prints the wordmark and "© Mapbox © OpenStreetMap". _Assumption meanwhile:_ personal prints are fine; selling prints needs Mapbox's written OK. Untested without a token.
+- **Vector title in the PDF.** _Assumption meanwhile:_ not needed (raster at 300 dpi prints sharp); a vector title needs static font files per weight or a maintained font kit.
+- **CMYK and bleed.** _Assumption meanwhile:_ RGB, no bleed, page = paper. A 3 mm bleed would need the map box to extend past the trim.
+
+## Fix · E editor (review fixes)
+
+- **Phones.** Below 640 px the editor stacks and scrolls; it is usable but not designed for phones. _Assumption meanwhile:_ tablets (768 px and up) are the smallest supported size.
+- **Labels too small on screen.** The map does not draw labels under 4.5 CSS px (`MIN_LABEL_PX`); the editor mirrors that number to say so and offer zoom. _Assumption meanwhile:_ keep the floor; if the map lowers it for the interactive preview, update `src/editor/canvas/PosterCanvas.tsx`.
+- **Two tabs.** A tab that is behind is warned and can open the newer copy or keep its own; there is no merge of both tabs' edits. _Assumption meanwhile:_ last explicit choice wins.
