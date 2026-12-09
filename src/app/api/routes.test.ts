@@ -21,8 +21,8 @@ describe('/api route files', () => {
     }
   });
 
-  it('report live data as off without a key', async () => {
-    expect(await status.GET().json()).toEqual({ live: false });
+  it('report live data as off without a key, and limits on (not the dev server)', async () => {
+    expect(await status.GET().json()).toEqual({ live: false, clientLimits: true });
   });
 
   it.each([
