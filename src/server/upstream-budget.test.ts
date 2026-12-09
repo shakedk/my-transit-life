@@ -101,6 +101,18 @@ describe('UpstreamBudget', () => {
     expect(budget.usedToday).toBe(1);
   });
 
+  it('without per-client limits (the dev server) lets one client use everyone’s, up to the day', () => {
+    const { budget, advance } = setup({ client: null, clientDaily: null });
+    for (let i = 0; i < 5; i++) budget.charge('a');
+    expect(refusal(() => budget.charge('a')).meter).toBe('global');
+    advance(3000);
+    for (let i = 0; i < 3; i++) budget.charge('a');
+    expect(budget.usedToday).toBe(8);
+    const error = refusal(() => budget.charge('a'));
+    expect(error.meter).toBe('daily');
+    expect(error.code).toBe('unavailable');
+  });
+
   it('turns live fetching off with a daily budget of 0', () => {
     const { budget } = setup({ daily: 0 });
     expect(refusal(() => budget.charge('a')).meter).toBe('daily');

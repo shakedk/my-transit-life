@@ -138,3 +138,19 @@ The owner hit "You have loaded a lot of live data…" after browsing BVG and the
   for the global bucket to refill (tested).
 - `docs/v2/DECISIONS.md` line 178 still states the old numbers (30 burst, 1 per 30 s, a fifth of
   the day). This note replaces it; `docs/v2/notes/fix-security.md` is updated.
+
+## Follow-up: no per-client limits on the development server
+
+- On `pnpm dev` (`next dev`, NODE_ENV `development`) the API skips the per-client request
+  limit, the per-client upstream bucket and the daily share. Everyone's bucket (60 burst, 1/s,
+  Transitland's pace) and the daily budget still apply. The server logs "Development server:
+  per-client rate limits are off" once.
+- **It cannot switch on in a production build.** `isDevServer()` in `src/server/context.ts`
+  reads `process.env.NODE_ENV` written exactly like that, and `next build` replaces that
+  expression with "production". The built server chunk holds `clientLimits:!0` and no
+  "development" at all (checked in `.next/server`). So even `NODE_ENV=development next start`
+  keeps the limits. `next build` itself refuses to run with NODE_ENV `development`.
+- `/api/status` now also says `clientLimits` (true except on the development server). The e2e
+  suite, which runs `next start`, asserts it is true. Unit tests cover both modes:
+  `context.test.ts` (which mode is picked), `handlers.test.ts` (a client is never refused on the
+  dev server, but the daily budget still stops it) and `upstream-budget.test.ts`.

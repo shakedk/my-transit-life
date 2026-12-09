@@ -39,6 +39,16 @@ test('/api/status says whether live data is on, uncached', async ({ request }) =
   expect(statusSchema.safeParse(await response.json()).success).toBe(true);
 });
 
+test('a production build limits every client (the dev-server bypass is compiled out)', async ({
+  request,
+}) => {
+  // e2e runs `next start` on a `next build`: NODE_ENV is "production" in the bundle itself.
+  const body = z
+    .object({ clientLimits: z.boolean() })
+    .parse(await (await request.get('/api/status')).json());
+  expect(body.clientLimits).toBe(true);
+});
+
 for (const path of [
   '/api/networks?search=a',
   '/api/networks?search=bvg&apikey=x',

@@ -44,21 +44,41 @@ export interface ApiContextOptions {
   dailyBudget?: number;
   /** Which proxy headers to trust for client addresses (default: TRUST_PROXY / VERCEL). */
   trustProxy?: TrustProxy;
+  /**
+   * False skips the per-client limits: requests (CLIENT_REQUEST_LIMIT), upstream calls
+   * (CLIENT_UPSTREAM_LIMIT) and the daily share. Everyone's bucket and the daily budget still
+   * apply. Default true; apiContext() passes false only on the development server.
+   */
+  clientLimits?: boolean;
 }
+
+/**
+ * True only on the development server (`pnpm dev`, which is `next dev`). Written as
+ * `process.env.NODE_ENV` on purpose: `next build` replaces that exact expression with
+ * "production" in the server bundle, so a production build (and `next start`, which e2e runs)
+ * can never take the development path, whatever NODE_ENV says when it runs.
+ */
+export function isDevServer(): boolean {
+  return process.env.NODE_ENV === 'development';
+}
+
+/** Logged once when the development server runs without per-client limits. */
+export const DEV_LIMITS_NOTICE =
+  'Development server: per-client rate limits are off. The daily budget still applies.';
 
 /** A fresh context. Without a key the live routes answer 503 'unavailable'. */
 export function createApiContext(options: ApiContextOptions): ApiContext {
-  const { apiKey, now = Date.now } = options;
+  const { apiKey, now = Date.now, clientLimits = true } = options;
   const log = options.log ?? ((message: string) => console.warn(`[api] ${message}`));
   const trustProxy = options.trustProxy ?? trustProxyFromEnv(process.env);
-  const limiter = new RateLimiter({ ...CLIENT_REQUEST_LIMIT, now });
+  const limiter = clientLimits ? new RateLimiter({ ...CLIENT_REQUEST_LIMIT, now }) : null;
   if (!apiKey) return { service: null, limiter, trustProxy, log };
   const daily = options.dailyBudget ?? dailyBudgetFromEnv(process.env, DEFAULT_DAILY_BUDGET);
   const budget = new UpstreamBudget({
-    client: CLIENT_UPSTREAM_LIMIT,
+    client: clientLimits ? CLIENT_UPSTREAM_LIMIT : null,
     global: GLOBAL_UPSTREAM_LIMIT,
     daily,
-    clientDaily: Math.max(1, Math.floor(daily * CLIENT_DAILY_SHARE)),
+    clientDaily: clientLimits ? Math.max(1, Math.floor(daily * CLIENT_DAILY_SHARE)) : null,
     now,
   });
   const client = createTransitlandClient({
@@ -75,7 +95,9 @@ let shared: ApiContext | undefined;
 /** The context every route handler uses. */
 export function apiContext(): ApiContext {
   if (!shared) {
-    shared = createApiContext({ apiKey: transitlandKey() });
+    const dev = isDevServer();
+    shared = createApiContext({ apiKey: transitlandKey(), clientLimits: !dev });
+    if (dev) shared.log(DEV_LIMITS_NOTICE);
     if (shared.trustProxy.kind === 'none' && process.env['NODE_ENV'] === 'production') {
       shared.log(
         'TRUST_PROXY is not set: every client shares one rate-limit bucket. Set it behind a proxy.',

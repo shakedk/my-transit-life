@@ -1,6 +1,7 @@
 // The /api route handlers' logic (src/app/api/*/route.ts only wire these to the shared context).
 // Query parameters, all required, nothing else accepted:
-//   GET /api/status                    → { live: boolean }  (is a Transitland key configured)
+//   GET /api/status                    → { live, clientLimits } (a Transitland key? per-client
+//                                         limits? false only on the development server)
 //   GET /api/networks?search=<text>    → networkListSchema  (2 to 64 characters)
 //   GET /api/network?id=<o-…>          → { network, attributionComplete } (the license credit)
 //   GET /api/routes?network=<o-…>      → routeListSchema
@@ -32,7 +33,7 @@ export const searchSchema = z
   .max(64, 'Search for at most 64 characters')
   .regex(/^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]+$/u, 'Search contains characters we do not accept');
 
-export const statusSchema = z.object({ live: z.boolean() });
+export const statusSchema = z.object({ live: z.boolean(), clientLimits: z.boolean() });
 
 /**
  * One network. `attributionComplete: false` means its credit may lack what a license asks for
@@ -54,7 +55,7 @@ export const CACHE_SECONDS = {
 
 export function handleStatus(context: ApiContext): Response {
   return Response.json(
-    { live: context.service !== null },
+    { live: context.service !== null, clientLimits: context.limiter !== null },
     { headers: { 'cache-control': 'no-store' } },
   );
 }

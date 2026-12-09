@@ -12,8 +12,11 @@ import { BudgetError } from './upstream-budget';
 export interface ApiContext {
   /** Null when the server has no TRANSITLAND_API_KEY: live routes answer 503 'unavailable'. */
   service: TransitlandService | null;
-  /** Requests per client, cached answers included (upstream calls have their own budget). */
-  limiter: RateLimiter;
+  /**
+   * Requests per client, cached answers included (upstream calls have their own budget). Null
+   * on the development server only: no per-client limits there (context.ts).
+   */
+  limiter: RateLimiter | null;
   /** Which proxy headers name the client (client-address.ts). */
   trustProxy: TrustProxy;
   log: (message: string) => void;
@@ -107,8 +110,8 @@ export async function runApiRoute<Q, V extends object, B>(
   route: ApiRoute<Q, V, B>,
 ): Promise<Response> {
   const client = clientKey(request, context.trustProxy);
-  const limit = context.limiter.take(client);
-  if (!limit.ok) {
+  const limit = context.limiter?.take(client);
+  if (limit && !limit.ok) {
     return errorResponse(
       new NetworkError('rate-limited', 'Too many requests. Try again in a moment.'),
       limit.retryAfterSeconds,
