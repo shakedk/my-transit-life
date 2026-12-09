@@ -1016,3 +1016,22 @@
   opacity: 0;
   cursor: pointer;
 }
+
+/* A short note with one action beside it (the layout's fonts, stops off the drawn line). */
+.inlineNote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+
+.inlineNote > button {
+  flex: none;
+}

@@ -98,9 +98,16 @@ describe('the editor', () => {
     await screen.getByRole('radio', { name: 'Swiss' }).click();
     await screen.getByRole('textbox', { name: 'Badge' }).fill('S41');
     expect(poster().text.badgeText).toBe('S41');
+    // The layout brought its fonts; a font the user picks then stays.
+    expect(poster().fonts).toEqual({ title: 'archivo', body: 'inter' });
+    await screen.getByRole('radio', { name: 'Oswald' }).first().click();
+    expect(poster().fonts.title).toBe('oswald');
     await screen.getByRole('radio', { name: 'Framed' }).click();
     await screen.getByRole('radio', { name: 'Midnight' }).click();
     expect(poster().layout.id).toBe('framed');
+    expect(poster().fonts.title).toBe('oswald');
+    await screen.getByRole('button', { name: 'Use them' }).click();
+    expect(poster().fonts.title).toBe('playfair-display');
     expect(poster().palette.paper).toBe('#15171c');
 
     // Stickers: add one, flip it, nudge it.

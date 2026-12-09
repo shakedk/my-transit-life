@@ -16,6 +16,7 @@ export const FONT_IDS = [
   'dm-sans',
   'overpass',
   'work-sans',
+  'playfair-display',
 ] as const;
 export const fontIdSchema = z.enum(FONT_IDS);
 export type FontId = z.infer<typeof fontIdSchema>;
@@ -30,6 +31,7 @@ export interface FontInfo {
 }
 
 const fallback = 'system-ui, sans-serif';
+const serifFallback = "Georgia, 'Times New Roman', serif";
 
 export const FONTS: Readonly<Record<FontId, FontInfo>> = {
   inter: { label: 'Inter', family: `'Inter Variable', ${fallback}`, weights: [100, 900] },
@@ -58,5 +60,10 @@ export const FONTS: Readonly<Record<FontId, FontInfo>> = {
     label: 'Work Sans',
     family: `'Work Sans Variable', ${fallback}`,
     weights: [100, 900],
+  },
+  'playfair-display': {
+    label: 'Playfair Display',
+    family: `'Playfair Display Variable', ${serifFallback}`,
+    weights: [400, 900],
   },
 };

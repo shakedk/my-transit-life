@@ -22,9 +22,12 @@ import {
 import { basemapChoices, basemapLabels, basemapTone, mapboxToken } from '@/map/basemaps';
 import { mapboxNote, useMapboxStatus } from '@/map/mapbox-token';
 import { autoBadgeText } from '@/poster/content';
+import { layoutFonts } from '@/poster/layouts';
 import {
+  applyLayoutFonts,
   applyPalette,
   applyRouteColors,
+  hasLayoutFonts,
   setBadgeText,
   setBasemap,
   setFonts,
@@ -40,7 +43,16 @@ import {
 import { useNetworkProvider } from '../data/network-data';
 import { PALETTE_PRESETS, ROUTE_COLOR_SETS } from '../palettes';
 import { useEditorStore, type UpdateOptions } from '../store';
-import { ColorField, Group, Section, Segmented, Slider, TextField, cx } from '../ui/controls';
+import {
+  Button,
+  ColorField,
+  Group,
+  Section,
+  Segmented,
+  Slider,
+  TextField,
+  cx,
+} from '../ui/controls';
 import { RoutePill } from './RoutePill';
 import { basemapName, LayoutThumb, MapPreview, sameBasemapChoice } from './previews';
 import styles from './steps.module.css';
@@ -465,9 +477,29 @@ function FontPicker({
 
 function FontsSection() {
   const fonts = useEditorStore((s) => s.poster.fonts);
+  const layoutId = useEditorStore((s) => s.poster.layout.id);
+  const own = useEditorStore((s) => !hasLayoutFonts(s.poster));
   const edit = useEdit();
+  const preferred = layoutFonts(layoutId);
+  const names =
+    preferred.title === preferred.body
+      ? FONTS[preferred.title].label
+      : `${FONTS[preferred.title].label} and ${FONTS[preferred.body].label}`;
   return (
-    <Section title="Fonts" description="Open-licensed typefaces, bundled with the app.">
+    <Section
+      title="Fonts"
+      description="Open-licensed typefaces, bundled with the app. Each layout brings its own until you pick one here."
+    >
+      {own ? (
+        <div className={styles.inlineNote}>
+          <span>
+            The {LAYOUT_LABELS[layoutId]} layout is designed for {names}.
+          </span>
+          <Button size="sm" onClick={() => edit((p) => applyLayoutFonts(p))}>
+            Use them
+          </Button>
+        </div>
+      ) : null}
       <FontPicker
         label="Title"
         value={fonts.title}

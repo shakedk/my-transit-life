@@ -10,7 +10,7 @@
 // The schema's LAYOUT_IDS (src/domain/poster.ts) lists all four. PosterView's `layoutOverride`
 // still draws a document in another layout than its own (the dev preview grid uses it).
 
-import { LAYOUT_IDS, type LayoutId } from '@/domain/poster';
+import { LAYOUT_IDS, type LayoutId, type PosterFonts } from '@/domain/poster';
 import type { LayoutRegions, LayoutSpec, TextSlotSpec, TextStyleSpec } from './layout-spec';
 
 /** Every layout id this renderer knows: the schema's (kept under this name for its callers). */
@@ -381,24 +381,30 @@ export const LAYOUTS: Readonly<Record<RenderLayoutId, LayoutSpec>> = {
     id: 'classic',
     label: 'Classic',
     description: 'A title band on top, the map below, the legend and credits along the foot.',
+    fonts: { title: 'bebas-neue', body: 'inter' },
     regions: { portrait: classic('portrait'), landscape: classic('landscape') },
   },
   'full-bleed': {
     id: 'full-bleed',
     label: 'Full bleed',
     description: 'The map fills the paper; the title sits on a card in the corner.',
+    fonts: { title: 'bebas-neue', body: 'inter' },
     regions: { portrait: fullBleed('portrait'), landscape: fullBleed('landscape') },
   },
   swiss: {
     id: 'swiss',
     label: 'Swiss',
     description: 'A big line-number badge, heavy rules and a strict grid.',
+    // A neo-grotesque, as the style's posters were set in.
+    fonts: { title: 'archivo', body: 'inter' },
     regions: { portrait: swiss('portrait'), landscape: swiss('landscape') },
   },
   framed: {
     id: 'framed',
     label: 'Museum print',
     description: 'Wide margins, a double rule around the map and a centered caption.',
+    // A serif title, as on a gallery label; labels stay in a sans for legibility on the map.
+    fonts: { title: 'playfair-display', body: 'inter' },
     regions: { portrait: framed('portrait'), landscape: framed('landscape') },
   },
 };
@@ -406,6 +412,12 @@ export const LAYOUTS: Readonly<Record<RenderLayoutId, LayoutSpec>> = {
 /** The spec for a layout id. Every schema id has one (this would not compile otherwise). */
 export function layoutSpec(id: LayoutId): LayoutSpec {
   return LAYOUTS[id];
+}
+
+/** The fonts a layout is designed for (a copy, ready for a poster's `fonts`). */
+export function layoutFonts(id: LayoutId): PosterFonts {
+  const { title, body } = LAYOUTS[id].fonts;
+  return { title, body };
 }
 
 /** The spec for any string; unknown ids get `classic`, so an odd document still draws. */

@@ -16,3 +16,4 @@ import '@fontsource-variable/ibm-plex-sans/index.css';
 import '@fontsource-variable/dm-sans/index.css';
 import '@fontsource-variable/overpass/index.css';
 import '@fontsource-variable/work-sans/index.css';
+import '@fontsource-variable/playfair-display/index.css';

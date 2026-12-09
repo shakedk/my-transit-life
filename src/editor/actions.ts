@@ -26,6 +26,7 @@ import {
 import { countPoints } from '@/domain/geo';
 import type { PosterSelection } from '@/poster/PosterView';
 import { fitPosterView } from '@/poster/fit';
+import { layoutFonts } from '@/poster/layouts';
 import { nudgeLonLat, orderAlong } from './geo';
 
 const close = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
@@ -412,8 +413,14 @@ export function setBasemap(poster: Poster, basemap: Basemap): Poster {
   return { ...poster, basemap };
 }
 
+/**
+ * Picks a layout. Its own fonts (layoutFonts) come with it, unless the user picked fonts
+ * themselves (`fontsChosenByUser`, set by setFonts).
+ */
 export function setLayoutId(poster: Poster, id: LayoutId): Poster {
-  return { ...poster, layout: { ...poster.layout, id } };
+  const layout = { ...poster.layout, id };
+  if (poster.fontsChosenByUser === true) return { ...poster, layout };
+  return { ...poster, layout, fonts: layoutFonts(id) };
 }
 
 export function setPaper(poster: Poster, paper: PaperSize): Poster {
@@ -440,8 +447,20 @@ export function applyPalette(poster: Poster, palette: Palette, mapColor: HexColo
   return { ...poster, palette: { ...palette }, basemap };
 }
 
+/** The user picks a font: from now on, a layout change keeps the poster's fonts. */
 export function setFonts(poster: Poster, patch: Partial<PosterFonts>): Poster {
-  return { ...poster, fonts: { ...poster.fonts, ...patch } };
+  return { ...poster, fonts: { ...poster.fonts, ...patch }, fontsChosenByUser: true };
+}
+
+/** Back to the layout's own fonts; layout changes bring theirs again. */
+export function applyLayoutFonts(poster: Poster): Poster {
+  return { ...poster, fonts: layoutFonts(poster.layout.id), fontsChosenByUser: false };
+}
+
+/** True when the poster has its layout's own fonts. */
+export function hasLayoutFonts(poster: Poster): boolean {
+  const fonts = layoutFonts(poster.layout.id);
+  return poster.fonts.title === fonts.title && poster.fonts.body === fonts.body;
 }
 
 export function setStyle(poster: Poster, patch: Partial<PosterStyle>): Poster {

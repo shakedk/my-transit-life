@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ORIENTATIONS, PAPER_SIZES, posterUnits } from '@/domain/paper';
-import { LAYOUT_IDS } from '@/domain/poster';
+import { FONT_IDS, FONTS } from '@/domain/fonts';
+import { createPoster, LAYOUT_IDS } from '@/domain/poster';
 import { computeFrame, legendEntries, overlaps, resolveBox, snapWeight } from './compute-frame';
 import type { FrameItem, Rect } from './layout-spec';
-import { LAYOUTS, layoutSpec, layoutSpecFor, RENDER_LAYOUT_IDS } from './layouts';
+import { layoutFonts, LAYOUTS, layoutSpec, layoutSpecFor, RENDER_LAYOUT_IDS } from './layouts';
 import { tinyPoster } from './test-poster';
 
 const SIZE = { width: 1000, height: 1414 };
@@ -46,6 +47,21 @@ describe('layout specs', () => {
     expect(RENDER_LAYOUT_IDS).toContain('swiss');
     expect(RENDER_LAYOUT_IDS.length).toBeGreaterThanOrEqual(4);
     expect(layoutSpecFor('no-such-layout')).toBe(LAYOUTS.classic);
+  });
+
+  it('declare their own open fonts: Bebas Neue and Inter, Archivo for Swiss, a serif framed', () => {
+    for (const id of LAYOUT_IDS) {
+      const fonts = layoutFonts(id);
+      expect(FONT_IDS).toContain(fonts.title);
+      expect(FONT_IDS).toContain(fonts.body);
+    }
+    expect(layoutFonts('classic')).toEqual({ title: 'bebas-neue', body: 'inter' });
+    expect(layoutFonts('full-bleed')).toEqual({ title: 'bebas-neue', body: 'inter' });
+    expect(layoutFonts('swiss').title).toBe('archivo');
+    expect(FONTS[layoutFonts('framed').title].family).toMatch(/serif$/);
+    expect(FONTS[layoutFonts('framed').title].family).not.toMatch(/sans-serif$/);
+    // A new poster (classic) starts with its layout's fonts.
+    expect(createPoster().fonts).toEqual(layoutFonts(createPoster().layout.id));
   });
 
   for (const id of RENDER_LAYOUT_IDS) {

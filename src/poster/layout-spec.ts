@@ -121,6 +121,11 @@ export interface LayoutSpec {
   /** Shown in the style panel. */
   label: string;
   description: string;
+  /**
+   * The fonts the layout is designed for. Picking the layout in the editor applies them, unless
+   * the user picked fonts themselves (the poster's `fontsChosenByUser`).
+   */
+  fonts: { readonly title: FontId; readonly body: FontId };
   regions: Readonly<Record<Orientation, LayoutRegions>>;
 }
 

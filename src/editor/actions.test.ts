@@ -28,6 +28,10 @@ import {
   renameLabel,
   setTitle,
   setBadgeText,
+  setFonts,
+  setLayoutId,
+  applyLayoutFonts,
+  hasLayoutFonts,
   setSubtitle,
   setName,
   setStopDot,
@@ -393,6 +397,30 @@ describe('style', () => {
     const poster = setStyle(testPoster(), { lineWidth: 999, lineGap: -4, labelSize: 1 });
     expect(poster.style).toMatchObject({ lineWidth: 60, lineGap: 0, labelSize: 4 });
     expectValid(poster);
+  });
+
+  it('brings a layout’s fonts with it until the user picks a font', () => {
+    const poster = testPoster();
+    expect(poster.fontsChosenByUser).toBe(false);
+    const swiss = setLayoutId(poster, 'swiss');
+    expect(swiss.fonts).toEqual({ title: 'archivo', body: 'inter' });
+    expect(setLayoutId(swiss, 'framed').fonts.title).toBe('playfair-display');
+    expect(hasLayoutFonts(swiss)).toBe(true);
+
+    // The user's pick sticks through layout changes.
+    const picked = setFonts(swiss, { title: 'oswald' });
+    expect(picked.fontsChosenByUser).toBe(true);
+    expect(hasLayoutFonts(picked)).toBe(false);
+    const framed = setLayoutId(picked, 'framed');
+    expect(framed.layout.id).toBe('framed');
+    expect(framed.fonts).toEqual({ title: 'oswald', body: 'inter' });
+    expectValid(framed);
+
+    // "Use them" goes back to the layout's fonts, and later layouts bring theirs again.
+    const reset = applyLayoutFonts(framed);
+    expect(reset.fonts.title).toBe('playfair-display');
+    expect(reset.fontsChosenByUser).toBe(false);
+    expect(setLayoutId(reset, 'classic').fonts).toEqual({ title: 'bebas-neue', body: 'inter' });
   });
 
   it('sets the badge text, caps it, and removes it when blank (automatic again)', () => {
