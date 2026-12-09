@@ -15,6 +15,7 @@ import {
 import { PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers';
 import type { LonLat } from '@/domain/geo';
 import type { PosterStop } from '@/domain/poster';
+import { toVisualOrder } from '@/text/bidi';
 import type { LabelObstacle } from './box-grid';
 import type { DeckColor } from './color';
 import { metersPerPixel, type Position } from './geo-math';
@@ -403,7 +404,8 @@ export class StopLayers {
           metersPerPixel: (lat: number) => metersPerPixel(lat, placeZoom),
           lineWidth: host.lineWidth + 2 * (casing?.width ?? 0),
           project,
-          measure: style.measure,
+          // Measured as drawn: in visual order (below).
+          measure: (text: string) => style.measure(toVisualOrder(text)),
           forcedStopId: selectedStopId,
           lines: lines.map((f) => f.geometry.coordinates.map(project)),
           bounds: { width: reference.width, height: reference.height },
@@ -451,7 +453,8 @@ export class StopLayers {
         ...host.sub(SUBLAYER.labels),
         data: placed,
         getPosition: (l: PlacedLabel) => l.position,
-        getText: (l: PlacedLabel) => l.text,
+        // TextLayer has no bidi: Hebrew and Arabic go in already in visual order (text/bidi.ts).
+        getText: (l: PlacedLabel) => toVisualOrder(l.text),
         getPixelOffset: (l: PlacedLabel) => l.pixelOffset,
         getTextAnchor: (l: PlacedLabel) => l.anchor,
         getAlignmentBaseline: (l: PlacedLabel) => l.baseline,
