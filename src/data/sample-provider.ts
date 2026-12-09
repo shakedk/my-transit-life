@@ -1,4 +1,4 @@
-// The sample provider: the networks bundled in public/samples/ (BVG and London Underground),
+// The sample provider: the networks bundled in public/samples/ (today BVG only, in three files),
 // read as static files. It needs no key and no network beyond our own origin, so the app and
 // every test work with it alone. The files are already normalised at build time
 // (src/server/samples/convert.ts): routes in display order, longest line first, stops sorted.

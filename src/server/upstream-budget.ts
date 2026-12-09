@@ -1,10 +1,13 @@
 // What calls to Transitland may cost. Every upstream call (not every request: one route list can
 // be 25 pages) is charged to four meters, and it goes out only if all four have room:
 //
-//   1. the asking client's bucket          small: one client can't take everyone's share
-//   2. the asking client's daily share     a fifth of the daily budget by default
+//   1. the asking client's bucket          a burst, then a slow refill
+//   2. the asking client's daily share     40 % of the daily budget by default
 //   3. everyone's bucket                   Transitland's own rate limit (about 60 a minute)
 //   4. everyone's daily budget             TRANSITLAND_DAILY_BUDGET, under the monthly cap
+//
+// The development server (`pnpm dev`) passes null for the first two: no per-client limits, while
+// everyone's bucket and the daily budget still count (context.ts).
 //
 // When the daily budget is spent, cached answers still work (they cost nothing) and the sample
 // networks still work; fresh questions answer 503 with a notice until midnight UTC.
@@ -22,14 +25,14 @@ export interface BucketLimit {
 }
 
 export interface UpstreamBudgetOptions {
-  /** Upstream calls one client may cause: bursts, then a slow refill. */
-  client: BucketLimit;
+  /** Upstream calls one client may cause: bursts, then a slow refill. Null: no limit. */
+  client: BucketLimit | null;
   /** Upstream calls from everyone together. */
   global: BucketLimit;
   /** Upstream calls per UTC day, from everyone together. 0 turns live fetching off. */
   daily: number;
-  /** Upstream calls per UTC day one client may cause. */
-  clientDaily: number;
+  /** Upstream calls per UTC day one client may cause. Null: no limit. */
+  clientDaily: number | null;
   now?: () => number;
 }
 
@@ -65,7 +68,7 @@ const dayOf = (ms: number) => Math.floor(ms / DAY_MS);
 
 export class UpstreamBudget {
   readonly options: Readonly<UpstreamBudgetOptions>;
-  readonly #client: RateLimiter;
+  readonly #client: RateLimiter | null;
   readonly #global: RateLimiter;
   readonly #clientDaily: LruCache<number>;
   readonly #now: () => number;
@@ -76,7 +79,7 @@ export class UpstreamBudget {
     const now = options.now ?? Date.now;
     this.options = options;
     this.#now = now;
-    this.#client = new RateLimiter({ ...options.client, now });
+    this.#client = options.client ? new RateLimiter({ ...options.client, now }) : null;
     this.#global = new RateLimiter({ ...options.global, now });
     // A client's count for today; kept a day, bounded like every other map here.
     this.#clientDaily = new LruCache<number>({ maxBytes: 1 << 20, sizeOf: () => 16, now });
@@ -98,10 +101,11 @@ export class UpstreamBudget {
       throw new BudgetError('daily', 'unavailable', BUDGET_MESSAGES.daily, untilMidnight);
     }
     const clientToday = this.#clientDaily.get(client) ?? 0;
-    if (clientToday >= this.options.clientDaily) {
+    const { clientDaily } = this.options;
+    if (clientDaily !== null && clientToday >= clientDaily) {
       throw new BudgetError('client', 'rate-limited', BUDGET_MESSAGES.client, untilMidnight);
     }
-    if (this.#client.available(client) < 1) {
+    if (this.#client && this.#client.available(client) < 1) {
       throw new BudgetError(
         'client',
         'rate-limited',
@@ -117,7 +121,7 @@ export class UpstreamBudget {
         this.#global.retryAfter('all'),
       );
     }
-    this.#client.take(client);
+    this.#client?.take(client);
     this.#global.take('all');
     this.#clientDaily.set(client, clientToday + 1, DAY_MS - (now % DAY_MS));
     this.#usedToday += 1;

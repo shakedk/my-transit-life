@@ -8,16 +8,23 @@ import {
   POSTER_LIMITS,
   posterRouteSchema,
   posterStopSchema,
+  type PosterRoute,
   type PosterStop,
 } from '@/domain/poster';
-import { lineLengthMeters } from './geometry';
+import { distanceMeters, lineLengthMeters } from './geometry';
 import { pickRouteColor } from './palette';
-import { BVG_SAMPLE, diskSampleProvider, LONDON_SAMPLE } from './test-samples';
+import { BVG_SAMPLE, diskSampleProvider } from './test-samples';
 import {
   baseName,
   mergePosterStops,
+  OFF_LINE_METERS,
+  offLineStopIds,
+  PLATFORM_MERGE_METERS,
+  PREFIX_MERGE_METERS,
   removeRouteStops,
+  sameStation,
   sharedSuffix,
+  startsWithName,
   stopLabels,
   toPosterNetwork,
   toPosterRoute,
@@ -40,6 +47,24 @@ async function sampleRoute(networkId: string, shortName: string) {
 function stop(id: string, name: string, position: LonLat, station: string | null = null) {
   const summary: StopSummary = { id, onestopId: null, name, station, position };
   return summary;
+}
+
+/** `position` moved `meters` north (south when negative). */
+function north([lon, lat]: LonLat, meters: number): LonLat {
+  return [lon, lat + meters / 111_195];
+}
+
+/** A poster route drawn along `lines`. */
+function lineRoute(...lines: LonLat[][]): PosterRoute {
+  return {
+    id: 'r',
+    onestopId: null,
+    shortName: 'R',
+    name: 'R',
+    mode: 'tram',
+    color: '#000000',
+    geometry: { type: 'MultiLineString', coordinates: lines },
+  };
 }
 
 describe('toPosterNetwork', () => {
@@ -67,7 +92,7 @@ describe('toPosterRoute', () => {
   });
 
   it('uses the given color when the feed has none', async () => {
-    const { route, geometry } = await sampleRoute(LONDON_SAMPLE, 'Circle');
+    const { route, geometry } = await sampleRoute(BVG_SAMPLE, 'M10');
     expect(route.color).toBeNull();
     const color = pickRouteColor(route, []);
     expect(toPosterRoute(route, geometry, color).color).toBe(color);
@@ -117,6 +142,52 @@ describe('labels', () => {
     expect(baseName('Edgware Road (Bakerloo) Underground Station')).toBe('edgware road');
     expect(baseName('Station')).toBe('station');
     expect(baseName('  ')).toBe('');
+    // DELFI marks platforms and modes in brackets.
+    expect(baseName('U Mehringdamm (Berlin) [Pos 7 Endstelle]')).toBe('u mehringdamm');
+    expect(baseName('U Alexanderplatz (Berlin) [Tram]')).toBe('u alexanderplatz');
+    expect(baseName('S+U Alexanderplatz Bhf/Memhardstr. (Berlin)')).toBe(
+      's+u alexanderplatz bhf/memhardstr.',
+    );
+  });
+});
+
+describe('one station (sameStation)', () => {
+  const alex: LonLat = [13.4127, 52.521];
+  const bhf = { name: 'S+U Alexanderplatz Bhf (Berlin)', position: alex };
+  /** A stop named `name`, `meters` north of `alex`. */
+  const at = (name: string, meters: number) => ({ name, position: north(alex, meters) });
+
+  it('starts a name only with a whole word or more, at least four characters long', () => {
+    expect(startsWithName('s+u alexanderplatz bhf/memhardstr.', 's+u alexanderplatz')).toBe(true);
+    expect(startsWithName('u hermannplatz/urbanstr.', 'u hermannplatz')).toBe(true);
+    expect(startsWithName('philharmonie süd', 'philharmonie')).toBe(true);
+    expect(startsWithName('u kurfürstendamm', 'u kurfürsten')).toBe(false);
+    expect(startsWithName('s+u alexanderplatz', 's+u alexanderplatz')).toBe(false);
+    expect(startsWithName('s+u alexanderplatz', 's+u alexanderplatz bhf/memhardstr.')).toBe(false);
+    expect(startsWithName('zoo garten', 'zoo')).toBe(false);
+    expect(startsWithName('a', '')).toBe(false);
+  });
+
+  it("merges an interchange's stops named after their street, within PREFIX_MERGE_METERS", () => {
+    const street = 'S+U Alexanderplatz Bhf/Memhardstr. (Berlin)';
+    expect(sameStation(bhf, at(street, PREFIX_MERGE_METERS - 10))).toBe(true);
+    expect(sameStation(at(street, -(PREFIX_MERGE_METERS - 10)), bhf)).toBe(true);
+    expect(sameStation(bhf, at(street, PREFIX_MERGE_METERS + 10))).toBe(false);
+  });
+
+  it('still merges the same name within PLATFORM_MERGE_METERS', () => {
+    const same = 'S+U Alexanderplatz Bhf';
+    expect(sameStation(bhf, at(same, PLATFORM_MERGE_METERS - 10))).toBe(true);
+    expect(sameStation(bhf, at(same, PLATFORM_MERGE_METERS + 10))).toBe(false);
+  });
+
+  it('keeps different names apart, however close', () => {
+    expect(sameStation(bhf, at('Alexanderstr. (Berlin)', 20))).toBe(false);
+    expect(sameStation(bhf, at('S+U Alexanderpl. (Berlin)', 20))).toBe(false);
+    const damm = at('U Kurfürstendamm (Berlin)', 0);
+    // "U Kurfürstendamm" starts with "U Kurfürsten", but not at the end of a word.
+    expect(sameStation(damm, at('U Kurfürsten (Berlin)', 20))).toBe(false);
+    expect(sameStation(damm, at('U Kurfürstenstr. (Berlin)', 20))).toBe(false);
   });
 });
 
@@ -153,14 +224,22 @@ describe('toPosterStops', () => {
     expect(poster[0]!.position[0]).toBeCloseTo((a![0] + b![0]) / 2, 9);
   });
 
-  it("merges London's 'X Station' and 'X Underground Station' with the shorter label", async () => {
-    const { route, stops } = await sampleRoute(LONDON_SAMPLE, 'Bakerloo');
-    const poster = toPosterStops(stops, route.id);
-    expect(poster.length).toBeLessThan(stops.length);
-    const kenton = poster.filter((s) => baseName(s.name) === 'south kenton');
-    expect(kenton).toHaveLength(1);
-    expect(kenton[0]!.label.text).toBe('South Kenton');
-    expect(new Set(poster.map((s) => s.id)).size).toBe(poster.length);
+  it("merges 'X Station' and 'X Underground Station' with the shorter label", () => {
+    // Live UK feeds name one station both ways, a few metres apart.
+    const poster = toPosterStops(
+      [
+        stop('1', 'Kenton Underground Station', [-0.3171, 51.5817]),
+        stop('2', 'South Kenton Underground Station', [-0.3085, 51.5701]),
+        stop('3', 'South Kenton Station', [-0.3086, 51.5702]),
+        stop('4', 'North Wembley Underground Station', [-0.3039, 51.5625]),
+      ],
+      'r',
+    );
+    expect(poster.map((s) => [s.id, s.label.text])).toEqual([
+      ['1', 'Kenton'],
+      ['2', 'South Kenton'],
+      ['4', 'North Wembley'],
+    ]);
   });
 
   it('keeps same-name stops far apart separate, and handles no stops', () => {
@@ -170,6 +249,22 @@ describe('toPosterStops', () => {
     );
     expect(far.map((s) => s.id)).toEqual(['1', '2']);
     expect(toPosterStops([], 'r')).toEqual([]);
+  });
+
+  it("merges a route's stops at one interchange, with the shortest label", () => {
+    const eberswalder: LonLat = [13.4118, 52.5413];
+    const poster = toPosterStops(
+      [
+        stop('1', 'U Eberswalder Str. (Berlin)', eberswalder),
+        stop('2', 'U Eberswalder Str./Pappelallee (Berlin)', north(eberswalder, 137)),
+        stop('3', 'Kastanienallee/Oderberger Str. (Berlin)', north(eberswalder, -40)),
+      ],
+      'r',
+    );
+    expect(poster.map((s) => [s.id, s.label.text])).toEqual([
+      ['1', 'U Eberswalder Str.'],
+      ['3', 'Kastanienallee/Oderberger Str.'],
+    ]);
   });
 
   it('caps long names and labels', () => {
@@ -196,6 +291,33 @@ describe('mergePosterStops and removeRouteStops', () => {
     expect(removeRouteStops(back, u1.route.id)).toEqual([]);
   });
 
+  it("share U2's Alexanderplatz with bus 100's stop named after its street, 280 m away", async () => {
+    const u2 = await sampleRoute(BVG_SAMPLE, 'U2');
+    const bus = await sampleRoute(BVG_SAMPLE, '100');
+    const u2Stops = toPosterStops(u2.stops, u2.route.id);
+    const busStops = toPosterStops(bus.stops, bus.route.id);
+    const alex = u2Stops.find((s) => s.name === 'S+U Alexanderplatz Bhf (Berlin)');
+    const memhard = busStops.find((s) => s.name === 'S+U Alexanderplatz Bhf/Memhardstr. (Berlin)');
+    if (!alex || !memhard) throw new Error('Alexanderplatz is missing from the sample');
+    // Too far apart for the same-name rule, close enough for the name-prefix one.
+    const apart = distanceMeters(alex.position, memhard.position);
+    expect(apart).toBeGreaterThan(PLATFORM_MERGE_METERS);
+    expect(apart).toBeLessThan(PREFIX_MERGE_METERS);
+
+    const merged = mergePosterStops(u2Stops, busStops);
+    expect(merged.filter((s) => s.name.includes('Alexanderplatz'))).toEqual([
+      { ...alex, routeIds: [u2.route.id, bus.route.id] },
+    ]);
+    // A near miss: Breitscheidplatz is 264 m from Zoologischer Garten, but the names share
+    // nothing, so it stays a stop of its own.
+    const zoo = merged.find((s) => s.name === 'S+U Zoologischer Garten Bhf (Berlin)');
+    const breitscheid = merged.find((s) => s.name === 'Breitscheidplatz (Berlin)');
+    if (!zoo || !breitscheid) throw new Error('Zoologischer Garten is missing from the sample');
+    expect(distanceMeters(zoo.position, breitscheid.position)).toBeLessThan(PREFIX_MERGE_METERS);
+    expect(zoo.routeIds).toEqual([u2.route.id, bus.route.id]);
+    expect(breitscheid.routeIds).toEqual([bus.route.id]);
+  });
+
   it('merges the same id, adds nothing twice, and stops at the cap', () => {
     const one = toPosterStops([stop('a', 'A', [13, 52])], 'r1');
     const again = toPosterStops([stop('a', 'A elsewhere', [14, 53])], 'r2');
@@ -211,6 +333,72 @@ describe('mergePosterStops and removeRouteStops', () => {
     expect(mergePosterStops(full, toPosterStops([stop('new', 'New', [50, 50])], 'r'))).toHaveLength(
       POSTER_LIMITS.stops,
     );
+  });
+});
+
+describe('offLineStopIds', () => {
+  // Drawn west to east along latitude 52.5, about 2.7 km.
+  const route = lineRoute([
+    [13.4, 52.5],
+    [13.44, 52.5],
+  ]);
+
+  it('lists the stations none of whose platforms is within OFF_LINE_METERS of the line', () => {
+    const stops = [
+      stop('on', 'On the line', north([13.405, 52.5], 20)),
+      // A platform pair: one beside the line, one across a wide street. On the line.
+      stop('pair-a', 'Pair', north([13.42, 52.5], 30)),
+      stop('pair-b', 'Pair', north([13.42, 52.5], -(OFF_LINE_METERS + 40))),
+      // Both platforms just farther than OFF_LINE_METERS: off.
+      stop('far-a', 'Far', north([13.43, 52.5], OFF_LINE_METERS + 10)),
+      stop('far-b', 'Far', north([13.4301, 52.5], -(OFF_LINE_METERS + 10))),
+      // A branch 500 m north.
+      stop('branch', 'Branch', north([13.435, 52.5], 500)),
+    ];
+    expect(toPosterStops(stops, route.id).map((s) => s.id)).toEqual([
+      'on',
+      'pair-a',
+      'far-a',
+      'branch',
+    ]);
+    expect(offLineStopIds(route, stops)).toEqual(['far-a', 'branch']);
+  });
+
+  it('measures from the longest line, the one the poster draws', () => {
+    const short: LonLat[] = [
+      [13.4, 52.6],
+      [13.41, 52.6],
+    ];
+    const long: LonLat[] = [
+      [13.4, 52.5],
+      [13.44, 52.5],
+    ];
+    const stops = [stop('a', 'A', [13.405, 52.6]), stop('b', 'B', [13.405, 52.5])];
+    expect(offLineStopIds(lineRoute(short, long), stops)).toEqual(['a']);
+  });
+
+  it('flags nothing for no stops or a route without a line', () => {
+    expect(offLineStopIds(route, [])).toEqual([]);
+    expect(offLineStopIds(lineRoute(), [stop('a', 'A', [13.405, 52.6])])).toEqual([]);
+  });
+
+  it('finds no U-Bahn stop off its line, and the branch and depot stops of tram M1', async () => {
+    for (const name of ['U1', 'U2', 'U3', 'U4', 'U5', 'U6', 'U7', 'U8']) {
+      // oxlint-disable-next-line no-await-in-loop -- one line after the other is fine here
+      const { route: r, geometry, stops } = await sampleRoute(BVG_SAMPLE, name);
+      expect(offLineStopIds(toPosterRoute(r, geometry, '#000000'), stops)).toEqual([]);
+    }
+    const m1 = await sampleRoute(BVG_SAMPLE, 'M1');
+    const posterStops = toPosterStops(m1.stops, m1.route.id);
+    const off = offLineStopIds(toPosterRoute(m1.route, m1.geometry, '#000000'), m1.stops);
+    // Poster stop ids, in route order.
+    expect(posterStops.map((s) => s.id).filter((id) => off.includes(id))).toEqual(off);
+    const offLabels = posterStops.filter((s) => off.includes(s.id)).map((s) => s.label.text);
+    const onLabels = posterStops.filter((s) => !off.includes(s.id)).map((s) => s.label.text);
+    // M1 forks in the north (Schillerstr. is the end of the branch not drawn); its depot runs
+    // reach Weißensee.
+    expect(offLabels).toEqual(expect.arrayContaining(['Schillerstr.', 'Betriebshof Weißensee']));
+    expect(onLabels).toEqual(expect.arrayContaining(['Am Kupfergraben', 'U Eberswalder Str.']));
   });
 });
 

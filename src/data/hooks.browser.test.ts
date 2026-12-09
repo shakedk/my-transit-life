@@ -77,7 +77,7 @@ describe('useNetworks', () => {
     await expect.poll(() => statusOf(result.current)).toBe('success');
     const state = result.current;
     if (state.status !== 'success') throw new Error('not loaded');
-    expect(state.data.map((n) => n.id)).toEqual([BVG_SAMPLE, 'o-gcpv-londonundergroundtfl~sample']);
+    expect(state.data.map((n) => n.id)).toEqual([BVG_SAMPLE]);
     expect(state.notice).toBe(LIVE_OFF_NOTICE);
   });
 

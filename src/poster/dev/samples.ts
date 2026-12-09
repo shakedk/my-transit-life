@@ -6,27 +6,19 @@
 // Data credits (also in each poster's network.attribution, printed on the poster):
 //   Berlin (BVG): DELFI e.V. (www.delfi.de) via www.opendata-oepnv.de, CC BY 4.0; shapes derived
 //   from OpenStreetMap (ODbL); U-Bahn colors from the VBB feed (CC BY 4.0).
-//   London Underground: UK Department for Transport Bus Open Data Service (BODS), via Transitland.
 
 import { parsePoster, type Poster } from '@/domain/poster';
 import berlinBus from './fixtures/sample-berlin-bus.json';
 import berlinTram from './fixtures/sample-berlin-tram.json';
 import berlinUbahn from './fixtures/sample-berlin-ubahn.json';
-import londonUnderground from './fixtures/sample-london-underground.json';
 
-export const SAMPLE_IDS = [
-  'berlin-ubahn',
-  'berlin-tram',
-  'berlin-bus',
-  'london-underground',
-] as const;
+export const SAMPLE_IDS = ['berlin-ubahn', 'berlin-tram', 'berlin-bus'] as const;
 export type SampleId = (typeof SAMPLE_IDS)[number];
 
 const RAW: Readonly<Record<SampleId, unknown>> = {
   'berlin-ubahn': berlinUbahn,
   'berlin-tram': berlinTram,
   'berlin-bus': berlinBus,
-  'london-underground': londonUnderground,
 };
 
 /** A sample network as a poster (A3 portrait, classic, plain background). */

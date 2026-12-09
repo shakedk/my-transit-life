@@ -1,4 +1,4 @@
-// Route colors. Most feeds send no route color (BVG buses and trams, all of London), so routes
+// Route colors. Most feeds send no route color (BVG buses and trams, for example), so routes
 // without one get a color from a palette; each badge gets a text color it is readable on.
 
 import type { HexColor } from '@/domain/geo';

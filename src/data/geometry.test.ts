@@ -1,13 +1,48 @@
 import { describe, expect, it } from 'vitest';
 import type { LonLat } from '@/domain/geo';
 import { BoundedMap } from './bounded-map';
-import { distanceMeters, lineLengthMeters, longestLine } from './geometry';
+import { distanceMeters, distanceToLineMeters, lineLengthMeters, longestLine } from './geometry';
 
 describe('distanceMeters and lineLengthMeters', () => {
   it('measure about 111 km per degree of latitude, 0 for one point', () => {
     expect(distanceMeters([0, 0], [0, 1])).toBeCloseTo(111_195, -1);
     expect(lineLengthMeters([[1, 1]])).toBe(0);
     expect(lineLengthMeters([])).toBe(0);
+  });
+});
+
+describe('distanceToLineMeters', () => {
+  // About 3 km west to east along latitude 52 (Berlin).
+  const line: LonLat[] = [
+    [13.4, 52],
+    [13.42, 52],
+    [13.44, 52],
+  ];
+
+  it('is Infinity for no line, and the plain distance for one point', () => {
+    expect(distanceToLineMeters([13.4, 52], [])).toBe(Number.POSITIVE_INFINITY);
+    expect(distanceToLineMeters([13.4, 52.001], [[13.4, 52]])).toBeCloseTo(111.2, 0);
+  });
+
+  it('measures across to the nearest segment, and to the end beyond it', () => {
+    expect(distanceToLineMeters([13.43, 52], line)).toBeCloseTo(0, 6);
+    // 0.0005° of latitude north of the middle of the second segment: about 56 m.
+    expect(distanceToLineMeters([13.43, 52.0005], line)).toBeCloseTo(55.6, 0);
+    // West of the start: the distance to the first point.
+    const west: LonLat = [13.399, 52];
+    expect(distanceToLineMeters(west, line)).toBeCloseTo(distanceMeters(west, [13.4, 52]), 0);
+  });
+
+  it('handles repeated points and lines across the antimeridian', () => {
+    expect(distanceToLineMeters([13.41, 52.001], [line[0]!, line[0]!, line[1]!])).toBeCloseTo(
+      111.2,
+      0,
+    );
+    const across: LonLat[] = [
+      [179.9, 0],
+      [-179.9, 0],
+    ];
+    expect(distanceToLineMeters([180, 0.001], across)).toBeCloseTo(111.2, 0);
   });
 });
 

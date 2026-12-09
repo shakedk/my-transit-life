@@ -22,10 +22,7 @@ test('the sample networks are served with their credits', async ({ request }) =>
   const index = await request.get('/samples/index.json');
   expect(index.status()).toBe(200);
   const body = indexSchema.parse(await index.json());
-  expect(body.networks.map((n) => n.network.id)).toEqual([
-    `${BVG}~sample`,
-    'o-gcpv-londonundergroundtfl~sample',
-  ]);
+  expect(body.networks.map((n) => n.network.id)).toEqual([`${BVG}~sample`]);
   expect(body.networks[0]?.network.attribution).toContain('DELFI');
   const files = body.networks.flatMap((n) => n.files);
   const statuses = await Promise.all(
@@ -40,6 +37,16 @@ test('/api/status says whether live data is on, uncached', async ({ request }) =
   expect(response.status()).toBe(200);
   expect(response.headers()['cache-control']).toBe('no-store');
   expect(statusSchema.safeParse(await response.json()).success).toBe(true);
+});
+
+test('a production build limits every client (the dev-server bypass is compiled out)', async ({
+  request,
+}) => {
+  // e2e runs `next start` on a `next build`: NODE_ENV is "production" in the bundle itself.
+  const body = z
+    .object({ clientLimits: z.boolean() })
+    .parse(await (await request.get('/api/status')).json());
+  expect(body.clientLimits).toBe(true);
 });
 
 for (const path of [

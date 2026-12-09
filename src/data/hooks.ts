@@ -6,7 +6,7 @@
 //
 //   useNetworks(search)     networks for a search (debounced); `notice` says when live data is off
 //   useNetwork(networkId)   one network with its full license credit (for poster.network)
-//   useRoutes(networkId)    a network's routes, sorted for display
+//   useRoutes(networkId)    a network's routes, sorted for display, with their cities if known
 //   useStops(routeId)       a route's stops in order along it
 //   useLiveStatus()         'checking' | 'available' | 'unavailable' | 'unreachable'
 //
@@ -14,13 +14,13 @@
 // getNetworkProvider(). `{ retry }` is a counter: bump it (a "Try again" button) to load again.
 
 import { useCallback, useEffect, useState } from 'react';
+import { NetworkError, type NetworkSummary, type StopSummary } from '@/domain/network';
 import {
-  NetworkError,
-  type NetworkSummary,
-  type RouteSummary,
-  type StopSummary,
-} from '@/domain/network';
-import { getNetworkProvider, type AppNetworkProvider, type LiveStatus } from './provider';
+  getNetworkProvider,
+  type AppNetworkProvider,
+  type ListedRoute,
+  type LiveStatus,
+} from './provider';
 
 /**
  * A request's state. `error` is a message safe to show (NetworkError.message). On success,
@@ -135,7 +135,7 @@ export function useNetwork(
 export function useRoutes(
   networkId: string | null,
   options: HookOptions = {},
-): AsyncState<RouteSummary[]> {
+): AsyncState<ListedRoute[]> {
   const provider = options.provider ?? getNetworkProvider();
   const load = useCallback(
     async (signal: AbortSignal) => ({

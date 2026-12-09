@@ -20,12 +20,7 @@ const target = new URL('../../../public/samples/', import.meta.url);
 
 describe.skipIf(!source)('generate public/samples', () => {
   it('converts every extract', () => {
-    const names = [
-      'berlin-ubahn.json',
-      'berlin-tram.json',
-      'berlin-bus.json',
-      'london-underground.json',
-    ];
+    const names = ['berlin-ubahn.json', 'berlin-tram.json', 'berlin-bus.json'];
     const extracts = new Map<string, SampleExtract>(
       names.map((name) => [
         name,

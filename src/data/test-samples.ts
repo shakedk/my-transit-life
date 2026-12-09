@@ -20,4 +20,3 @@ export function requestUrl(input: string | URL | Request): string {
 }
 
 export const BVG_SAMPLE = 'o-u33d-berlinerverkehrsbetriebe~sample';
-export const LONDON_SAMPLE = 'o-gcpv-londonundergroundtfl~sample';

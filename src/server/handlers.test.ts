@@ -8,7 +8,7 @@ import {
 } from '@/domain/network';
 import { NO_KEY_MESSAGE, type ApiContext } from './api';
 import { SHARED_CLIENT } from './client-address';
-import { CLIENT_UPSTREAM_LIMIT, createApiContext } from './context';
+import { CLIENT_REQUEST_LIMIT, CLIENT_UPSTREAM_LIMIT, createApiContext } from './context';
 import {
   handleNetwork,
   handleNetworks,
@@ -49,13 +49,23 @@ function transitland(url: URL): Response {
 /** Behind one proxy of ours, which appends the address it saw to X-Forwarded-For. */
 const ONE_PROXY = { kind: 'hops', hops: 1 } as const;
 
-function liveContext(options: { dailyBudget?: number; answer?: (url: URL) => Response } = {}): {
+function liveContext(
+  options: {
+    dailyBudget?: number;
+    answer?: (url: URL) => Response;
+    clientLimits?: boolean;
+  } = {},
+): {
   context: ApiContext;
   logs: string[];
   calls: () => number;
+  /** Moves the context's clock on. */
+  advance: (ms: number) => void;
 } {
   const logs: string[] = [];
   let calls = 0;
+  let time = Date.UTC(2026, 11, 9, 12); // noon UTC: no day ends during a test
+  const { clientLimits } = options;
   const fetchMock = vi.fn<typeof fetch>((input) => {
     calls += 1;
     try {
@@ -69,9 +79,18 @@ function liveContext(options: { dailyBudget?: number; answer?: (url: URL) => Res
     fetch: fetchMock,
     log: (m) => logs.push(m),
     trustProxy: ONE_PROXY,
+    now: () => time,
     ...(options.dailyBudget === undefined ? {} : { dailyBudget: options.dailyBudget }),
+    ...(clientLimits === undefined ? {} : { clientLimits }),
   });
-  return { context, logs, calls: () => calls };
+  return {
+    context,
+    logs,
+    calls: () => calls,
+    advance: (ms) => {
+      time += ms;
+    },
+  };
 }
 
 const noKey = () => createApiContext({ apiKey: null, log: () => undefined, trustProxy: ONE_PROXY });
@@ -94,9 +113,14 @@ async function expectError(response: Response, status: number, code: string) {
 describe('GET /api/status', () => {
   it('says whether live data is configured, uncached', async () => {
     const off = handleStatus(noKey());
-    expect(await off.json()).toEqual({ live: false });
+    expect(await off.json()).toEqual({ live: false, clientLimits: true });
     expect(off.headers.get('cache-control')).toBe('no-store');
-    expect(await handleStatus(liveContext().context).json()).toEqual({ live: true });
+    expect(await handleStatus(liveContext().context).json()).toEqual({
+      live: true,
+      clientLimits: true,
+    });
+    const dev = liveContext({ clientLimits: false }).context;
+    expect(await handleStatus(dev).json()).toEqual({ live: true, clientLimits: false });
   });
 });
 
@@ -322,20 +346,35 @@ describe('rate limit per client', () => {
 
 describe('upstream budget', () => {
   it('charges a client for upstream calls, not requests, and others still get through', async () => {
-    const { context, calls } = liveContext({ answer: () => Response.json({ routes: [] }) });
-    // Each new route id is one upstream call (answered "not found").
-    for (let id = 1; id <= CLIENT_UPSTREAM_LIMIT.capacity; id++) {
+    const { context, calls, advance } = liveContext();
+    // Each new network's route list reads two pages: two upstream calls for one request.
+    for (let i = 0; i < CLIENT_UPSTREAM_LIMIT.capacity / 2; i++) {
       // oxlint-disable-next-line no-await-in-loop -- one after the other, like a script would
-      const response = await handleStops(via('1.1.1.1', `/api/stops?route=${id}`), context);
-      expect(response.status).toBe(404);
+      const response = await handleRoutes(
+        via('1.1.1.1', `/api/routes?network=o-u33d-n${i}`),
+        context,
+      );
+      expect(response.status).toBe(200);
     }
-    const limited = await handleStops(via('1.1.1.1', '/api/stops?route=999'), context);
-    await expectError(limited, 429, 'rate-limited');
-    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(1);
+    expect(calls()).toBe(CLIENT_UPSTREAM_LIMIT.capacity);
+    const limited = await handleRoutes(via('1.1.1.1', '/api/routes?network=o-u33d-more'), context);
+    expect(await expectError(limited, 429, 'rate-limited')).toBe(BUDGET_MESSAGES.client);
+    expect(Number(limited.headers.get('retry-after'))).toBe(10);
     expect(calls()).toBe(CLIENT_UPSTREAM_LIMIT.capacity);
     // Cached answers cost nothing, so the same client still gets them.
-    expect((await handleStops(via('1.1.1.1', '/api/stops?route=1'), context)).status).toBe(404);
+    const cached = await handleRoutes(via('1.1.1.1', '/api/routes?network=o-u33d-n0'), context);
+    expect(cached.status).toBe(200);
+    // That burst also took everyone's; a second later another client gets through.
+    advance(1000);
     expect((await handleStops(via('2.2.2.2', '/api/stops?route=999'), context)).status).toBe(404);
+    // The first client gets one call every 10 s.
+    advance(9000);
+    expect((await handleStops(via('1.1.1.1', '/api/stops?route=998'), context)).status).toBe(404);
+    await expectError(
+      await handleStops(via('1.1.1.1', '/api/stops?route=997'), context),
+      429,
+      'rate-limited',
+    );
   });
 
   it('charges a route list for every page it reads', async () => {
@@ -345,7 +384,7 @@ describe('upstream budget', () => {
   });
 
   it('answers 503 with a notice once the daily budget is spent; cached answers still work', async () => {
-    // 10 a day, 2 a day per client (CLIENT_DAILY_SHARE).
+    // 10 a day, 4 a day per client (CLIENT_DAILY_SHARE).
     const { context, calls } = liveContext({ dailyBudget: 10 });
     const routes = await handleRoutes(via('1.1.1.1', `/api/routes?network=${BVG}`), context);
     expect(routes.status).toBe(200);
@@ -364,5 +403,43 @@ describe('upstream budget', () => {
     const cached = await handleRoutes(via('3.3.3.3', `/api/routes?network=${BVG}`), context);
     expect(cached.status).toBe(200);
     expect(calls()).toBe(10);
+  });
+});
+
+/** The statuses of six route lists (two upstream pages each) one client asks for in a row. */
+async function sixRouteLists(context: ApiContext): Promise<number[]> {
+  const statuses: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    // oxlint-disable-next-line no-await-in-loop -- one after the other, like a script would
+    const response = await handleRoutes(
+      via('1.1.1.1', `/api/routes?network=o-u33d-n${i}`),
+      context,
+    );
+    statuses.push(response.status);
+  }
+  return statuses;
+}
+
+describe('the development server (clientLimits: false)', () => {
+  it('never refuses a client for asking too often', async () => {
+    const context = createApiContext({
+      apiKey: null,
+      log: () => undefined,
+      trustProxy: { kind: 'none' },
+      clientLimits: false,
+    });
+    for (let i = 0; i < CLIENT_REQUEST_LIMIT.capacity * 2; i++) {
+      // oxlint-disable-next-line no-await-in-loop -- one after the other, like a script would
+      expect((await handleNetworks(via('1.1.1.1'), context)).status).toBe(400);
+    }
+  });
+
+  it("skips the client's upstream limits, but not the daily budget", async () => {
+    // 10 calls a day: with client limits a client stops at its share (4 calls), here at the day.
+    const limited = liveContext({ dailyBudget: 10 });
+    expect(await sixRouteLists(limited.context)).toEqual([200, 200, 429, 429, 429, 429]);
+    const dev = liveContext({ dailyBudget: 10, clientLimits: false });
+    expect(await sixRouteLists(dev.context)).toEqual([200, 200, 200, 200, 200, 503]);
+    expect(dev.calls()).toBe(10);
   });
 });
