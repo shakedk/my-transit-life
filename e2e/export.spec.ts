@@ -273,5 +273,81 @@ test.describe('print export', () => {
     const { readFile } = await import('node:fs/promises');
     const png = decodePng(new Uint8Array(await readFile(path)));
     expect([png.width, png.height]).toEqual([1240, 1754]);
+
+    // A thumbnail of the file, made from the same pixels.
+    const thumbnail = dialog.getByTestId('export-thumbnail');
+    await expect(thumbnail).toBeVisible();
+    const thumb = await thumbnail.evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      const canvas = new OffscreenCanvas(img.naturalWidth, img.naturalHeight);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('no 2d context');
+      ctx.drawImage(img, 0, 0);
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const colors = new Set<number>();
+      for (let i = 0; i < data.length; i += 4) {
+        colors.add(((data[i] ?? 0) << 16) | ((data[i + 1] ?? 0) << 8) | (data[i + 2] ?? 0));
+      }
+      return { width: img.naturalWidth, height: img.naturalHeight, colors: colors.size };
+    });
+    expect(thumb.width).toBe(360);
+    expect(thumb.height).toBe(Math.round((360 * 1754) / 1240));
+    expect(thumb.colors).toBeGreaterThan(50);
+
+    // Preview opens the file itself in a new tab, from a blob: URL.
+    const preview = dialog.getByRole('link', { name: 'Preview PNG' });
+    const href = (await preview.getAttribute('href')) ?? '';
+    expect(href).toMatch(/^blob:/);
+    expect(await preview.getAttribute('target')).toBe('_blank');
+    const [tab] = await Promise.all([page.context().waitForEvent('page'), preview.click()]);
+    await tab.waitForLoadState();
+    expect(tab.url()).toBe(href);
+    const shown = await tab.evaluate(async () => {
+      const img = document.querySelector('img');
+      await img?.decode();
+      return [img?.naturalWidth, img?.naturalHeight];
+    });
+    expect(shown).toEqual([1240, 1754]);
+    await tab.close();
+
+    // Closing the dialog revokes the file's URL.
+    const loads = (url: string) =>
+      page.evaluate(
+        (u) =>
+          new Promise<boolean>((resolve) => {
+            const img = new Image();
+            img.addEventListener('load', () => resolve(true));
+            img.addEventListener('error', () => resolve(false));
+            img.src = u;
+          }),
+        url,
+      );
+    expect(await loads(href)).toBe(true);
+    await dialog.getByRole('button', { name: 'Close' }).first().click();
+    await expect(dialog).toBeHidden();
+    expect(await loads(href)).toBe(false);
+  });
+
+  test('a PDF export has a thumbnail and a preview link too', async ({ page }) => {
+    await openPage(page);
+    await page.getByRole('button', { name: 'Export…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Export for print' });
+    await dialog.getByRole('radio', { name: 'PDF' }).check({ timeout: 10_000 });
+    await dialog.getByRole('radio', { name: 'A4' }).check();
+    await dialog.getByRole('radio', { name: '150 dpi' }).check();
+    await dialog.getByRole('button', { name: 'Export PDF' }).click();
+    await expect(dialog.getByRole('link', { name: 'Download PDF' })).toBeVisible({
+      timeout: 90_000,
+    });
+    await expect(dialog.getByTestId('export-thumbnail')).toBeVisible();
+    // Preview opens the very file Download saves (a blob: URL), a PDF.
+    const href = await dialog.getByRole('link', { name: 'Preview PDF' }).getAttribute('href');
+    expect(href).toMatch(/^blob:/);
+    const download = dialog.getByRole('link', { name: 'Download PDF' });
+    expect(await download.getAttribute('href')).toBe(href);
+    const [file] = await Promise.all([page.waitForEvent('download'), download.click()]);
+    const { readFile } = await import('node:fs/promises');
+    const bytes = await readFile(await file.path());
+    expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
   });
 });

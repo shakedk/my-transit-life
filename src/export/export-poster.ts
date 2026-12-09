@@ -81,6 +81,11 @@ export interface ExportOptions {
   onProgress?: ((progress: ExportProgress) => void) | undefined;
   /** Something was left out or drawn differently (a sticker that failed to load, …). */
   onWarning?: ((message: string) => void) | undefined;
+  /**
+   * A small picture of the finished file (THUMBNAIL_WIDTH px wide, the same pixels scaled down),
+   * handed over once the file is made: the dialog shows it beside Preview and Download.
+   */
+  onThumbnail?: ((thumbnail: HTMLCanvasElement) => void) | undefined;
   /** NEXT_PUBLIC_MAPBOX_TOKEN when set: without it a Mapbox background prints its color only. */
   mapboxToken?: string | null | undefined;
   /** Uploaded sticker images by asset id (blob: URLs), as the editor gives PosterView. */
@@ -108,6 +113,35 @@ export class ExportError extends Error {
     this.name = 'ExportError';
     this.code = code;
   }
+}
+
+/** The thumbnail's width in pixels (onThumbnail). */
+export const THUMBNAIL_WIDTH = 360;
+
+/**
+ * Copies a painted band into the thumbnail, scaled. Each band also copies some of the rows its
+ * canvas painted above and below it (the band margin, the same picture), so the bands overlap
+ * and no faint seam shows where they meet.
+ */
+function addToThumbnail(
+  thumb: CanvasRenderingContext2D,
+  band: CanvasRenderingContext2D,
+  rows: { y: number; height: number },
+  pageWidth: number,
+): void {
+  const k = thumb.canvas.width / pageWidth;
+  const extra = Math.min(BAND_MARGIN, Math.ceil(2 / k));
+  thumb.drawImage(
+    band.canvas,
+    0,
+    BAND_MARGIN - extra,
+    pageWidth,
+    rows.height + 2 * extra,
+    0,
+    (rows.y - extra) * k,
+    thumb.canvas.width,
+    (rows.height + 2 * extra) * k,
+  );
 }
 
 /** Rows read from the band canvas and sent to the encoder at a time. */
@@ -396,6 +430,14 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
     const marks = cropMarks(plan);
     const ctx = session.band;
     const encoder = session.encoder;
+    const thumbnail = options.onThumbnail ? document.createElement('canvas') : null;
+    const thumbCtx = thumbnail?.getContext('2d') ?? null;
+    if (thumbnail && thumbCtx) {
+      thumbnail.width = THUMBNAIL_WIDTH;
+      thumbnail.height = Math.max(1, Math.round((THUMBNAIL_WIDTH * plan.height) / plan.width));
+      thumbCtx.imageSmoothingEnabled = true;
+      thumbCtx.imageSmoothingQuality = 'high';
+    }
     const progress = () => {
       const mapPart = tiles > 0 ? tilesDone / tiles : 1;
       const encoded = encoder.rows() / plan.height;
@@ -414,6 +456,7 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
           report('map', progress(), `Drawing the map: tile ${tilesDone} of ${tiles}`);
         },
       });
+      if (thumbCtx) addToThumbnail(thumbCtx, ctx, band, plan.width);
       for (let y = 0; y < band.height; y += STRIP_ROWS) {
         const rows = Math.min(STRIP_ROWS, band.height - y);
         const strip = ctx.getImageData(0, BAND_MARGIN + y, plan.width, rows);
@@ -473,6 +516,7 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
       });
       blob = new Blob([bytes], { type: 'application/pdf' });
     }
+    if (thumbnail && thumbCtx) options.onThumbnail?.(thumbnail);
     report('finish', 1, 'Done');
     return blob;
   } finally {

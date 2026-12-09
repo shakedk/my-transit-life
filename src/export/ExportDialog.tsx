@@ -66,6 +66,8 @@ type Status =
       bytes: number;
       seconds: number;
       warnings: string[];
+      /** A small picture of the file (exportPoster's onThumbnail) as a data: URL, if made. */
+      thumbnail: string | null;
     }
   | { kind: 'error'; message: string };
 
@@ -157,6 +159,7 @@ export function ExportDialog({
     const abort = new AbortController();
     controller.current = abort;
     const warnings: string[] = [];
+    let thumbnail: string | null = null;
     const started = performance.now();
     setStatus({ kind: 'running', progress: null });
     try {
@@ -176,6 +179,9 @@ export function ExportDialog({
           if (!abort.signal.aborted) setStatus({ kind: 'running', progress });
         },
         onWarning: (message) => warnings.push(message),
+        onThumbnail: (canvas) => {
+          thumbnail = canvas.toDataURL('image/png');
+        },
       });
       const url = URL.createObjectURL(blob);
       downloadUrl.current = url;
@@ -186,6 +192,7 @@ export function ExportDialog({
         bytes: blob.size,
         seconds: (performance.now() - started) / 1000,
         warnings,
+        thumbnail,
       });
     } catch (error) {
       if (isAbortError(error)) setStatus({ kind: 'idle' });
@@ -201,8 +208,11 @@ export function ExportDialog({
   };
 
   const cancel = () => controller.current?.abort();
+  // Closing ends the file's life: its URL (Download, Preview) is revoked.
   const close = () => {
     cancel();
+    forgetDownload();
+    setStatus({ kind: 'idle' });
     onClose();
   };
 
@@ -293,6 +303,16 @@ export function ExportDialog({
         ) : null}
         {status.kind === 'done' ? (
           <output className={styles.done}>
+            {status.thumbnail ? (
+              // A data: URL of a small PNG we drew: nothing for next/image to do.
+              // oxlint-disable-next-line nextjs/no-img-element -- see above
+              <img
+                className={styles.thumbnail}
+                src={status.thumbnail}
+                alt={`What ${status.name} looks like`}
+                data-testid="export-thumbnail"
+              />
+            ) : null}
             <p className={styles.status}>
               <Badge tone="live">Ready</Badge> {status.name} · {formatBytes(status.bytes)} · made in{' '}
               {status.seconds.toFixed(1)} s
@@ -328,9 +348,21 @@ export function ExportDialog({
             </Button>
           )}
           {status.kind === 'done' ? (
-            <a className={styles.download} href={status.url} download={status.name}>
-              Download {format.toUpperCase()}
-            </a>
+            <>
+              {/* The file itself, in a new tab (the browser's image or PDF viewer). */}
+              <a
+                className={styles.preview}
+                href={status.url}
+                target="_blank"
+                rel="noopener"
+                data-testid="export-preview"
+              >
+                Preview {format.toUpperCase()}
+              </a>
+              <a className={styles.download} href={status.url} download={status.name}>
+                Download {format.toUpperCase()}
+              </a>
+            </>
           ) : (
             <Button
               variant="primary"
