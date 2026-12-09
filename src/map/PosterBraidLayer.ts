@@ -101,6 +101,11 @@ export interface PosterBraidOwnProps {
   onLabelsPlaced: ((labels: readonly PlacedLabel[]) => void) | null;
   /** Labels smaller than this (CSS px) are not drawn; MIN_LABEL_PX on screen, 0 for export. */
   minLabelPx: number;
+  /**
+   * Hard-edged circle markers (no 1-CSS-px blur): for exports at a high pixel ratio, where
+   * deck.gl's anti-aliasing band would be several device pixels wide.
+   */
+  sharpEdges: boolean;
 }
 
 export type PosterBraidLayerProps = BraidLayerProps & Partial<PosterBraidOwnProps>;
@@ -116,6 +121,7 @@ const defaultProps: DefaultProps<PosterBraidOwnProps> = {
   onLabelsHidden: { type: 'function', value: null, optional: true },
   onLabelsPlaced: { type: 'function', value: null, optional: true },
   minLabelPx: { type: 'number', value: MIN_LABEL_PX },
+  sharpEdges: { type: 'boolean', value: false },
 };
 
 interface Derived {
@@ -367,6 +373,7 @@ export class PosterBraidLayer extends BraidLayer {
         lineWidthUnits: 'pixels',
         stroked: true,
         filled: true,
+        antialiasing: !this.props.sharpEdges,
       }),
     ];
   }
