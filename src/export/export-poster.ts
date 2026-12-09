@@ -13,8 +13,10 @@ import { paperMm } from '@/domain/paper';
 import type { PaperSize } from '@/domain/paper';
 import type { Poster } from '@/domain/poster';
 import { basemapAttribution, basemapBackground } from '@/map/basemaps';
+import { checkMapboxToken, usableMapboxToken } from '@/map/mapbox-token';
 import { computeFrame } from '@/poster/compute-frame';
 import { displayText, fitFrame, type FittedFrame } from '@/poster/fit-frame';
+import { labelObstacles } from '@/poster/label-obstacles';
 import type { PosterFrame } from '@/poster/layout-spec';
 import type { RenderLayoutId } from '@/poster/layouts';
 import { canvasMeasure } from '@/poster/measure';
@@ -262,7 +264,13 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
   report('prepare', 0, 'Loading fonts and images');
 
   // The frame, exactly as the screen computes it (no stand-in text).
-  const token = options.mapboxToken ?? null;
+  // A Mapbox map only with a token Mapbox accepted (cached from the screen's check): a revoked
+  // token prints the fallback color and no Mapbox credit, as the screen shows it.
+  const rawToken = options.mapboxToken ?? null;
+  const token =
+    doc.basemap.kind === 'mapbox' && rawToken
+      ? usableMapboxToken(rawToken, await checkMapboxToken(rawToken))
+      : rawToken;
   const mapBackground = basemapBackground(doc.basemap, doc.palette.paper);
   const mapCredit =
     doc.basemap.kind === 'mapbox' && !token ? null : basemapAttribution(doc.basemap);
@@ -316,6 +324,8 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
             plan,
             mapBackground,
             mapboxToken: token,
+            // Stickers and cards over the map, as on screen: labels keep out from under them.
+            labelObstacles: labelObstacles(frame, doc.stickers, plan.cssWidth / 1000),
             signal,
             onWarning: warn,
           })

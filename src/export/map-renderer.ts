@@ -19,9 +19,10 @@ import {
   labelStyleFor,
   layerStops,
   pixelStyle,
+  isBraidError,
   routeColorLookup,
-  ROUTES_LAYER_ID,
 } from '@/map/layers';
+import type { LabelObstacle } from '@/map/labels';
 import type { DeckViewState } from '@/map/view';
 import { nextFrame, throwIfAborted } from './abort';
 import { createExportBasemap, type ExportBasemap } from './basemap';
@@ -46,6 +47,8 @@ export interface MapRendererInput {
   /** The color behind the routes (basemaps.ts basemapBackground). */
   mapBackground: string;
   mapboxToken: string | null;
+  /** labelObstacles() of the poster's frame at the export's CSS width (as the screen passes). */
+  labelObstacles?: readonly LabelObstacle[] | undefined;
   signal: AbortSignal;
   /** Something did not draw as it should (the export carries on). */
   onWarning?: ((message: string) => void) | undefined;
@@ -119,7 +122,7 @@ export class MapRenderer {
       style: { position: 'absolute', left: '0', top: '0' },
       onError: (error, layer) => {
         // Braid refused or failed: draw plain lines instead, like the screen does.
-        if (layer?.id.startsWith(ROUTES_LAYER_ID) && !this.braidFailed) {
+        if (isBraidError(layer) && !this.braidFailed) {
           this.braidFailed = error.message;
           this.input.onWarning?.(`Routes drawn without side-by-side lanes: ${error.message}`);
           this.layers = this.buildLayers(error.message);
@@ -181,6 +184,7 @@ export class MapRenderer {
         width: plan.mapCss.width,
         height: plan.mapCss.height,
       },
+      labelObstacles: this.input.labelObstacles,
       casing: casingFor(poster.basemap.kind, mapBackground, px),
       braidProblem: problem,
       selectedStopId: null,
