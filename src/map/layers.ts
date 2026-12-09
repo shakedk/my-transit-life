@@ -147,6 +147,8 @@ export interface PosterLayersInput {
   onLabelsPlaced?: ((labels: readonly PlacedLabel[]) => void) | null | undefined;
   /** Labels smaller than this (CSS px) are not drawn: leave out on screen, 0 for export. */
   minLabelPx?: number | undefined;
+  /** Hard-edged circle markers, for exports at a high pixel ratio (see PosterBraidLayer). */
+  sharpEdges?: boolean | undefined;
 }
 
 /** The map's deck.gl layers (see the top of the file). */
@@ -178,6 +180,7 @@ export function createPosterLayers(input: PosterLayersInput): Layer[] {
         radiusUnits: 'pixels',
         lineWidthUnits: 'pixels',
         stroked: true,
+        antialiasing: !input.sharpEdges,
       }),
     ];
   }
@@ -198,6 +201,7 @@ export function createPosterLayers(input: PosterLayersInput): Layer[] {
       onLabelsHidden: input.onLabelsHidden,
       onLabelsPlaced: input.onLabelsPlaced ?? null,
       ...(input.minLabelPx === undefined ? {} : { minLabelPx: input.minLabelPx }),
+      ...(input.sharpEdges === undefined ? {} : { sharpEdges: input.sharpEdges }),
       pickable: input.interactive,
     }),
   ];

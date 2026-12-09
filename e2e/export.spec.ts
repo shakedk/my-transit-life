@@ -1,0 +1,187 @@
+// Print export, end to end, on /dev/export (sample Berlin U-Bahn, plain background; the fixture
+// blocks every other host). It exports real files in Chromium (SwiftShader WebGL) and reads them
+// back in Node: PNG size, DPI and pixels; the PDF's page size and image; that the map is drawn;
+// that a many-tile export matches a one-tile export (no seams); that Cancel cleans up; and that
+// the dialog's Export and Download buttons work.
+import { inflateSync } from 'node:zlib';
+import { PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream } from '@cantoo/pdf-lib';
+import type { Page } from '@playwright/test';
+import { unfilterRow } from '../src/export/encoder';
+import { decodePng, type DecodedPng } from '../src/export/testing/decode-png';
+import type { ExportRun } from '../src/export/dev/ExportPreview';
+import type { ExportOptions } from '../src/export/export-poster';
+import { expect, test } from './fixtures';
+
+type RunOptions = Pick<ExportOptions, 'format' | 'paper' | 'dpi' | 'tileSize'>;
+
+async function openPage(page: Page, query = 'layout=classic&sample=berlin-ubahn') {
+  await page.goto(`/dev/export?${query}`);
+  await page.waitForFunction(() => Boolean(window.transitLifeExport), null, { timeout: 30_000 });
+}
+
+async function run(page: Page, options: RunOptions): Promise<ExportRun & { file: Buffer }> {
+  const result = await page.evaluate(async (o) => {
+    const handle = window.transitLifeExport;
+    if (!handle) throw new Error('no export handle');
+    return handle.run(o);
+  }, options);
+  return { ...result, file: Buffer.from(result.base64, 'base64') };
+}
+
+const at = (png: DecodedPng, x: number, y: number): [number, number, number] => {
+  const i = (y * png.width + x) * 3;
+  return [png.rgb[i] ?? 0, png.rgb[i + 1] ?? 0, png.rgb[i + 2] ?? 0];
+};
+
+/** Pixels near `rgb` (sum of channel differences under 40). */
+function countNear(png: DecodedPng, rgb: [number, number, number]): number {
+  let n = 0;
+  for (let i = 0; i < png.rgb.length; i += 3) {
+    const d =
+      Math.abs((png.rgb[i] ?? 0) - rgb[0]) +
+      Math.abs((png.rgb[i + 1] ?? 0) - rgb[1]) +
+      Math.abs((png.rgb[i + 2] ?? 0) - rgb[2]);
+    if (d < 40) n += 1;
+  }
+  return n;
+}
+
+function distinctColors(png: DecodedPng): number {
+  const colors = new Set<number>();
+  for (let i = 0; i < png.rgb.length; i += 3) {
+    colors.add(((png.rgb[i] ?? 0) << 16) | ((png.rgb[i + 1] ?? 0) << 8) | (png.rgb[i + 2] ?? 0));
+  }
+  return colors.size;
+}
+
+/** The PDF's page box and its one image, decoded to RGB. */
+async function readPdf(bytes: Buffer) {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  const page = doc.getPage(0);
+  const xobjects = page.node.Resources()?.lookup(PDFName.of('XObject'), PDFDict);
+  const key = xobjects?.keys()[0];
+  const image = key ? xobjects?.lookup(key) : undefined;
+  if (!(image instanceof PDFRawStream)) throw new Error('no image in the PDF');
+  const num = (name: string): number => {
+    const v = image.dict.get(PDFName.of(name));
+    return v instanceof PDFNumber ? v.asNumber() : Number.NaN;
+  };
+  const width = num('Width');
+  const height = num('Height');
+  const raw = inflateSync(image.getContents());
+  const stride = width * 3;
+  const rgb = new Uint8Array(height * stride);
+  let prev = new Uint8Array(stride);
+  for (let y = 0; y < height; y += 1) {
+    const out = rgb.subarray(y * stride, (y + 1) * stride);
+    unfilterRow(raw.subarray(y * (stride + 1), (y + 1) * (stride + 1)), prev, out);
+    prev = out;
+  }
+  return { doc, box: page.getMediaBox(), pages: doc.getPageCount(), width, height, rgb };
+}
+
+test.describe('print export', () => {
+  // SwiftShader draws every tile in software: give each test room.
+  test.describe.configure({ timeout: 120_000 });
+
+  test('an A4 PNG has the paper’s pixel size and DPI, and the poster on it', async ({ page }) => {
+    await openPage(page);
+    const result = await run(page, { format: 'png', paper: 'A4', dpi: 150 });
+    expect(result.type).toBe('image/png');
+    expect(result.warnings).toEqual([]);
+    expect(result.leftovers).toBe(0);
+    // Progress only moves forward and ends at 1.
+    expect(result.progress.every((v, i, a) => i === 0 || v >= (a[i - 1] ?? 0))).toBe(true);
+    expect(result.progress.at(-1)).toBe(1);
+
+    const png = decodePng(new Uint8Array(result.file));
+    expect([png.width, png.height]).toEqual([1240, 1754]);
+    expect(png.ppm).toBe(Math.round(150 / 0.0254));
+    expect(png.text['Title']).toBe('Berlin U-Bahn');
+    expect(png.text['Copyright']).toContain('DELFI');
+    // Not blank: the paper in the corner, many colors, and the lines in their own colors.
+    expect(at(png, 3, 3)).toEqual([0xf6, 0xf3, 0xec]);
+    expect(distinctColors(png)).toBeGreaterThan(200);
+    expect(countNear(png, [0xda, 0x42, 0x1e])).toBeGreaterThan(500); // U2 red
+    expect(countNear(png, [0x00, 0x99, 0xd6])).toBeGreaterThan(500); // U7 blue
+  });
+
+  test('an A4 PDF is one page of A4 with the same image filling it', async ({ page }) => {
+    await openPage(page);
+    const pdfRun = await run(page, { format: 'pdf', paper: 'A4', dpi: 150 });
+    expect(pdfRun.type).toBe('application/pdf');
+    expect(pdfRun.file.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    const pdf = await readPdf(pdfRun.file);
+    expect(pdf.pages).toBe(1);
+    expect(pdf.box.width).toBeCloseTo(595.276, 2);
+    expect(pdf.box.height).toBeCloseTo(841.89, 2);
+    expect([pdf.width, pdf.height]).toEqual([1240, 1754]);
+    expect(pdf.doc.getTitle()).toBe('Berlin U-Bahn');
+    expect(pdf.doc.getSubject()).toContain('DELFI');
+
+    const pngRun = await run(page, { format: 'png', paper: 'A4', dpi: 150 });
+    const png = decodePng(new Uint8Array(pngRun.file));
+    expect(Buffer.from(pdf.rgb).equals(Buffer.from(png.rgb))).toBe(true);
+  });
+
+  test('a many-tile export matches a one-tile export: no seams', async ({ page }) => {
+    await openPage(page);
+    const tiled = await run(page, { format: 'png', paper: 'A4', dpi: 100, tileSize: 256 });
+    const whole = await run(page, { format: 'png', paper: 'A4', dpi: 100, tileSize: 4096 });
+    expect(tiled.tiles).toBeGreaterThan(8);
+    expect(whole.tiles).toBe(1);
+    const a = decodePng(new Uint8Array(tiled.file));
+    const b = decodePng(new Uint8Array(whole.file));
+    expect([a.width, a.height]).toEqual([b.width, b.height]);
+    // The tiles' inner size at 100 dpi (ratio 1): 256 − 2 × 8 px overlap.
+    const inner = 240;
+    let differing = 0;
+    let onSeams = 0;
+    for (let y = 0; y < a.height; y += 1) {
+      for (let x = 0; x < a.width; x += 1) {
+        const i = (y * a.width + x) * 3;
+        let d = 0;
+        for (let c = 0; c < 3; c += 1)
+          d = Math.max(d, Math.abs((a.rgb[i + c] ?? 0) - (b.rgb[i + c] ?? 0)));
+        if (d <= 2) continue;
+        differing += 1;
+        const nearSeam =
+          x % inner <= 1 || x % inner >= inner - 1 || y % inner <= 1 || y % inner >= inner - 1;
+        if (nearSeam) onSeams += 1;
+      }
+    }
+    expect(differing / (a.width * a.height)).toBeLessThan(1e-4);
+    expect(onSeams).toBeLessThanOrEqual(4);
+  });
+
+  test('cancel stops the export and removes the offscreen map', async ({ page }) => {
+    await openPage(page);
+    const result = await page.evaluate(() => {
+      const handle = window.transitLifeExport;
+      if (!handle) throw new Error('no export handle');
+      return handle.cancelAfter({ format: 'png', paper: 'A3', dpi: 150, tileSize: 512 }, 1);
+    });
+    expect(result).toEqual({ error: 'AbortError', leftovers: 0 });
+  });
+
+  test('the dialog exports a PNG and offers it for download', async ({ page }) => {
+    await openPage(page);
+    await page.getByRole('button', { name: 'Export…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Export for print' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('radio', { name: 'A4' }).check({ timeout: 10_000 });
+    await dialog.getByRole('radio', { name: '150 dpi' }).check({ timeout: 10_000 });
+    await expect(dialog.getByTestId('export-size')).toContainText('1,240 × 1,754 px');
+    await expect(dialog.getByTestId('export-size')).toContainText('210 × 297 mm at 150 dpi');
+    await dialog.getByRole('button', { name: 'Export PNG' }).click();
+    const link = dialog.getByRole('link', { name: 'Download PNG' });
+    await expect(link).toBeVisible({ timeout: 90_000 });
+    await expect(dialog).toContainText('berlin-u-bahn-a4-150dpi.png');
+    const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+    expect(download.suggestedFilename()).toBe('berlin-u-bahn-a4-150dpi.png');
+    const path = await download.path();
+    const { readFile } = await import('node:fs/promises');
+    const png = decodePng(new Uint8Array(await readFile(path)));
+    expect([png.width, png.height]).toEqual([1240, 1754]);
+  });
+});
