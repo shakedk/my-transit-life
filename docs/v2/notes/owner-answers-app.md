@@ -96,6 +96,27 @@ made on the way. One line each, with why. (The data side is another agent's.)
   Hebrew pieces get `dir="auto"` and their own ellipsis, so the cut is at the end of their
   reading direction.
 
+## Bug: the export ignored the map's zoom
+
+- Root cause: deck.gl flags a wheel or key zoom as `isZooming`/`isPanning` and clears the flags
+  only when its smooth transition ends. The map's view state is controlled and rebuilt without
+  transition props, so no transition ran and the flags never cleared. `PosterMap` held the view
+  report while any flag was set, so after one wheel zoom no view change reached the document:
+  the screen showed the zoom, the export (and autosave) used the old view.
+- Fix: only a held pointer (`isDragging`: a drag or a pinch) holds the report back; the 250 ms
+  settle timer already waits for a zoom to stop. Export, preview zoom and auto-fit were checked
+  and were not involved (the export's zoom-at-width matches the screen's).
+- `e2e/editor-export-view.spec.ts` zooms and drags the map at a 200 % preview, exports an A4
+  PNG and compares where two lines sit in the file and in a screenshot (within 2 %).
+
+## Export preview
+
+- After an export the dialog shows a 360 px thumbnail (painted from the same bands while the
+  file is made, as a data: image) and a "Preview" link opening the PNG or PDF in a new tab from
+  its blob: URL. Top-level navigation is not limited by our CSP; `img-src` allows data:.
+- Closing the dialog revokes the URL (before, only unmounting did). Headless Chromium has no
+  PDF viewer, so the PDF preview is tested as "the link is the same blob Download saves".
+
 ## For the merge
 
 - Nothing in `src/data` must change for `visible` (optional). `src/poster/dev/samples.ts`,
