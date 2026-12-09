@@ -13,6 +13,7 @@ import {
 } from '@/domain/poster';
 import { paperMm } from '@/domain/paper';
 import {
+  defaultLabelText,
   isAutoLabel,
   isInterchange,
   isStopShown,
@@ -21,6 +22,7 @@ import {
   resetLabelPlacement,
   removeRoute,
   removeSticker,
+  renameLabel,
   reorderSticker,
   setLabel,
   setName,
@@ -317,6 +319,7 @@ function StopPanel({
   const custom = stop.dot !== null && shown;
   const auto = isAutoLabel(stop.label);
   const key = `stop.${stop.id}`;
+  const defaultLabel = defaultLabelText(poster, stop.id);
   return (
     <>
       <Header kind="Stop" title={stop.name} onClose={close} />
@@ -346,6 +349,14 @@ function StopPanel({
           maxLength={120}
           onChange={(text) =>
             update((p) => setLabel(p, stop.id, { text }), { coalesce: `${key}.text` })
+          }
+          // Left empty, the label goes back to its default (part of the same undo step).
+          onBlur={() =>
+            update(
+              (p) =>
+                renameLabel(p, stop.id, p.stops.find((s) => s.id === stop.id)?.label.text ?? ''),
+              { coalesce: `${key}.text` },
+            )
           }
         />
         <Segmented
@@ -406,13 +417,13 @@ function StopPanel({
             </div>
           </>
         )}
-        {stop.label.text !== stop.name ? (
+        {stop.label.text !== defaultLabel ? (
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => update((p) => setLabel(p, stop.id, { text: stop.name }))}
+            onClick={() => update((p) => setLabel(p, stop.id, { text: defaultLabel }))}
           >
-            Reset to “{stop.name}”
+            Reset to “{defaultLabel}”
           </Button>
         ) : null}
       </Section>

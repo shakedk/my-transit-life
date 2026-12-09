@@ -10,7 +10,7 @@ import {
   applyStopPreset,
   isInterchange,
   isStopShown,
-  setLabelText,
+  renameLabel,
   setLabelVisible,
   setStopShown,
   stopsOfRoute,
@@ -56,7 +56,8 @@ function LabelEditor({ stop, onDone }: { stop: PosterStop; onDone: () => void })
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.select(), []);
   const commit = () => {
-    if (draft !== stop.label.text) update((p) => setLabelText(p, stop.id, draft));
+    // An emptied name brings back the default label (renameLabel).
+    if (draft !== stop.label.text) update((p) => renameLabel(p, stop.id, draft));
     onDone();
   };
   return (
@@ -94,6 +95,7 @@ function StopRow({
   const [renaming, setRenaming] = useState(false);
   const shown = isStopShown(stop);
   const others = routes.filter((r) => r.id !== routeId && stop.routeIds.includes(r.id));
+  // The tooltip names the stop whenever its label says something else.
   const renamed = stop.label.text !== stop.name;
 
   return (

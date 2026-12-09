@@ -11,6 +11,7 @@ import { useAutosave } from './hooks/useAutosave';
 import { useBoot } from './hooks/useBoot';
 import { useShortcuts } from './hooks/useShortcuts';
 import { Inspector } from './Inspector';
+import { SaveProblem } from './SaveProblem';
 import { NetworkStep } from './steps/NetworkStep';
 import { RoutesStep } from './steps/RoutesStep';
 import { StickersStep } from './steps/StickersStep';
@@ -180,6 +181,7 @@ export function Editor({ newPoster }: EditorProps = {}) {
       ) : (
         <Loading />
       )}
+      {ready ? <SaveProblem /> : null}
       <Toasts />
     </div>
   );

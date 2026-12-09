@@ -23,6 +23,7 @@ const SAVE_TEXT: Record<SaveStatus, { text: string; icon: IconName }> = {
   unsaved: { text: 'Unsaved changes', icon: 'cloud' },
   saving: { text: 'Saving…', icon: 'cloud' },
   error: { text: 'Not saved', icon: 'cloudOff' },
+  conflict: { text: 'Changed elsewhere', icon: 'alert' },
 };
 
 const isMac = (): boolean =>
@@ -86,7 +87,7 @@ function SaveIndicator() {
   const { text, icon } = SAVE_TEXT[status];
   return (
     <output
-      className={cx(styles.save, status === 'error' && styles.saveError)}
+      className={cx(styles.save, (status === 'error' || status === 'conflict') && styles.saveError)}
       title={error ?? text}
       data-testid="save-status"
       data-status={status}

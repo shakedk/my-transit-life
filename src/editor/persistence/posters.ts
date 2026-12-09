@@ -2,11 +2,12 @@
 // itself (it carries its schemaVersion); reading one always goes through parsePoster(), which
 // checks it and moves older versions forward (the schema's migrate()).
 
-import { del, entries, get, set } from 'idb-keyval';
+import { del, entries, get, set, update } from 'idb-keyval';
 import { newLocalId } from '@/domain/ids';
 import { parsePoster, POSTER_LIMITS, type ParseResult, type Poster } from '@/domain/poster';
 import { collectUnusedAssets } from './assets';
 import { postersStore } from './db';
+import { forgetPosterUi } from './poster-ui';
 
 export type LoadResult =
   | { status: 'found'; poster: Poster }
@@ -25,6 +26,47 @@ export async function savePoster(poster: Poster, now = new Date()): Promise<Pars
   if (!checked.ok) return checked;
   await set(checked.value.id, checked.value, postersStore());
   return checked;
+}
+
+/** What savePosterOver did. */
+export type GuardedSave =
+  | { status: 'saved'; poster: Poster }
+  | { status: 'invalid'; error: string }
+  | { status: 'conflict' };
+
+/** A stored record's `updatedAt`, or null when there is no record (or it has none). */
+function storedUpdatedAt(record: unknown): string | null {
+  if (typeof record !== 'object' || record === null || !('updatedAt' in record)) return null;
+  return typeof record.updatedAt === 'string' ? record.updatedAt : null;
+}
+
+/**
+ * Saves a poster (stamping `updatedAt`) only over the stored copy it was based on: `base` is that
+ * copy's `updatedAt` (as opened or last saved here). When another tab saved a newer copy since,
+ * nothing is written and the answer is a conflict, so one tab never silently overwrites another.
+ * Reading and writing happen in one IndexedDB transaction.
+ */
+export async function savePosterOver(
+  poster: Poster,
+  base: string | null,
+  now = new Date(),
+): Promise<GuardedSave> {
+  const checked = parsePoster({ ...poster, updatedAt: now.toISOString() });
+  if (!checked.ok) return { status: 'invalid', error: checked.error };
+  let conflict = false;
+  await update(
+    poster.id,
+    (old: unknown) => {
+      const stored = storedUpdatedAt(old);
+      if (stored !== null && stored !== base) {
+        conflict = true;
+        return old;
+      }
+      return checked.value;
+    },
+    postersStore(),
+  );
+  return conflict ? { status: 'conflict' } : { status: 'saved', poster: checked.value };
 }
 
 export async function loadPoster(id: string): Promise<LoadResult> {
@@ -58,6 +100,7 @@ export async function listPosters(): Promise<SavedPoster[]> {
 /** Deletes a poster, then the uploaded images no other poster uses. */
 export async function deletePoster(id: string): Promise<void> {
   await del(id, postersStore());
+  await forgetPosterUi(id);
   await cleanUpAssets();
 }
 

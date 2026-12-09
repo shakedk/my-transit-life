@@ -85,9 +85,10 @@ export function PosterCanvas() {
 
   const onViewChange = useCallback(
     (view: MapView) => {
-      // A pan or zoom by hand: the map stops following the routes until "Fit".
-      setAutoFit(false);
+      // A pan or zoom by hand: the map stops following the routes until "Fit". (After the edit,
+      // so its undo step remembers that the map was following them.)
       update((p) => setView(p, view), { coalesce: 'view' });
+      setAutoFit(false);
     },
     [update, setAutoFit],
   );

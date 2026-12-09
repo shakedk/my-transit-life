@@ -3,12 +3,16 @@
 // cancels stale requests; with an empty search it lists recent networks and the bundled sample
 // networks (no key needed), and its `notice` says when live data is off. A picked network is
 // loaded with getNetwork first, for the full credit its data's license asks for. Switching to
-// another network removes the routes on the poster, so it asks first.
+// another network removes the routes on the poster, so it asks first. The poster's text follows
+// the network unless the user wrote their own (setNetwork), and the map moves to the network's
+// city as soon as one of its lines' stops has loaded (frameNetwork).
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { errorMessage, useNetworks, type AsyncState } from '@/data/hooks';
-import type { NetworkSummary } from '@/domain/network';
-import { setNetwork } from '../actions';
+import type { AppNetworkProvider } from '@/data/provider';
+import type { LonLat } from '@/domain/geo';
+import type { NetworkSummary, RouteMode, RouteSummary } from '@/domain/network';
+import { frameNetwork, setNetwork } from '../actions';
 import { useNetworkProvider } from '../data/network-data';
 import { recentNetworks, rememberNetwork } from '../persistence/prefs';
 import { useEditorStore } from '../store';
@@ -16,6 +20,26 @@ import { toast, useUiStore } from '../ui-store';
 import { Badge, Button, Section, Spinner, cx } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import styles from './steps.module.css';
+
+/** Modes that best show where a network's city is, most central first. */
+const CENTRAL_MODES: readonly RouteMode[] = ['subway', 'tram', 'rail', 'monorail', 'bus'];
+
+/** A route near the middle of the network: its first metro (else tram, rail…) line. */
+function centralRoute(routes: readonly RouteSummary[]): RouteSummary | undefined {
+  for (const mode of CENTRAL_MODES) {
+    const found = routes.find((r) => r.mode === mode);
+    if (found) return found;
+  }
+  return routes[0];
+}
+
+/** Where a network runs: the stops of one of its central lines (the provider caches both lists). */
+async function networkPlaces(provider: AppNetworkProvider, networkId: string): Promise<LonLat[]> {
+  const route = centralRoute(await provider.listRoutes(networkId));
+  if (!route) return [];
+  const stops = await provider.listStops(route.id);
+  return stops.map((s) => s.position);
+}
 
 function SourceBadge({ network }: { network: Pick<NetworkSummary, 'source'> }) {
   return network.source === 'sample' ? (
@@ -154,6 +178,32 @@ export function NetworkStep() {
     };
   }, []);
 
+  /** The poster's current network as a summary (its place names the city in the title). */
+  const currentSummary = async (signal: AbortSignal): Promise<NetworkSummary | null> => {
+    if (!network) return null;
+    const mine = (n: NetworkSummary) => n.id === network.id && n.source === network.source;
+    return (
+      recent.find(mine) ??
+      (await provider.getNetwork(network.id, { signal }).catch(() => null)) ??
+      null
+    );
+  };
+
+  /** Moves the map to the network's city once a line's stops are in, if nothing else moved it. */
+  const frame = (picked: NetworkSummary) => {
+    const before = useEditorStore.getState().poster.view;
+    void networkPlaces(provider, picked.id)
+      .then((places) => {
+        const { poster, amend } = useEditorStore.getState();
+        if (poster.network?.id !== picked.id || poster.view !== before) return;
+        // Part of picking the network: no undo step of its own.
+        amend((p) => frameNetwork(p, places));
+      })
+      .catch(() => {
+        // Not framing the city is harmless: the first route frames the map anyway.
+      });
+  };
+
   const choose = async (next: NetworkSummary) => {
     setConfirm(null);
     openRequest.current?.abort();
@@ -162,9 +212,13 @@ export function NetworkStep() {
     setOpening(next.id);
     try {
       // Search results carry a generic credit: the poster gets the network's full one.
-      const full = await provider.getNetwork(next.id, { signal: request.signal });
+      const [full, previous] = await Promise.all([
+        provider.getNetwork(next.id, { signal: request.signal }),
+        currentSummary(request.signal),
+      ]);
       if (request.signal.aborted) return;
-      update((p) => setNetwork(p, full));
+      update((p) => setNetwork(p, full, previous));
+      frame(full);
       void rememberNetwork(full).then(setRecent);
       setStep('routes');
     } catch (error) {

@@ -21,6 +21,14 @@ import {
   setLabel,
   setLabelText,
   setNetwork,
+  networkText,
+  frameNetwork,
+  NETWORK_FRAME_MAX_ZOOM,
+  defaultLabelText,
+  renameLabel,
+  setTitle,
+  setSubtitle,
+  setName,
   setStopShown,
   setStyle,
   setView,
@@ -77,6 +85,45 @@ describe('network', () => {
     expect(poster.routes).toEqual([]);
     expect(poster.stops).toEqual([]);
     expect(poster.network?.source).toBe('transitland');
+  });
+
+  it('moves text the old network gave to the new one, and keeps text the user wrote', () => {
+    const first = setNetwork(testPoster(), SAMPLE_NETWORK);
+    expect(networkText(SAMPLE_NETWORK)).toEqual({
+      title: 'Testville',
+      subtitle: 'Test Transit',
+      name: 'Test Transit',
+    });
+    // Still the old network's text: all of it follows the new network.
+    const switched = setNetwork(first, LIVE_NETWORK, SAMPLE_NETWORK);
+    expect(switched.text).toEqual({ title: 'Elsewhere', subtitle: 'Live Lines' });
+    expect(switched.name).toBe('Live Lines');
+    // Without the old network's summary, its name still marks the subtitle and name as its own.
+    const unknown = setNetwork(first, LIVE_NETWORK);
+    expect(unknown.text.subtitle).toBe('Live Lines');
+    expect(unknown.name).toBe('Live Lines');
+    // Edited text stays; an emptied field is filled.
+    const edited = setTitle(setSubtitle(setName(first, 'For Ana'), ''), 'My lines');
+    const kept = setNetwork(edited, LIVE_NETWORK, SAMPLE_NETWORK);
+    expect(kept.text).toEqual({ title: 'My lines', subtitle: 'Live Lines' });
+    expect(kept.name).toBe('For Ana');
+  });
+
+  it('frames a picked network on its places, but never a poster with routes', () => {
+    const blank = setNetwork(testPoster(), LIVE_NETWORK);
+    const places: [number, number][] = [
+      [-74.01, 40.7],
+      [-73.95, 40.8],
+    ];
+    const framed = frameNetwork(blank, places);
+    expect(framed.view.center[0]).toBeCloseTo(-73.98, 1);
+    expect(framed.view.center[1]).toBeCloseTo(40.75, 1);
+    expect(framed.view.zoom).toBeLessThanOrEqual(NETWORK_FRAME_MAX_ZOOM);
+    expect(framed.stops).toEqual([]);
+    expectValid(framed);
+    expect(frameNetwork(blank, [])).toBe(blank);
+    const withRoute = withRoutes(0);
+    expect(frameNetwork(withRoute, places)).toBe(withRoute);
   });
 });
 
@@ -150,6 +197,35 @@ describe('routes', () => {
   it('recolors routes from a color set, cycling', () => {
     const poster = applyRouteColors(withRoutes(0, 1, 2), ['#111111', '#222222']);
     expect(poster.routes.map((r) => r.color)).toEqual(['#111111', '#222222', '#111111']);
+  });
+});
+
+/** A one-route poster whose stops are called `names`. */
+const named = (names: string[]): Poster => {
+  const poster = withRoutes(0);
+  const stops = poster.stops.map((stop, i) => ({
+    ...stop,
+    name: names[i] ?? stop.name,
+    label: { ...stop.label, text: names[i] ?? stop.name },
+  }));
+  return { ...poster, stops };
+};
+
+describe('labels', () => {
+  it('knows a label’s default: the name without the suffix its route repeats', () => {
+    const poster = named(['Alpha (Berlin)', 'Beta (Berlin)', 'Gamma (Berlin)', 'Delta (Berlin)']);
+    const id = poster.stops[1]!.id;
+    expect(defaultLabelText(poster, id)).toBe('Beta');
+    expect(defaultLabelText(poster, 'missing')).toBe('');
+  });
+
+  it('renames a label, and an empty name brings back the default', () => {
+    const poster = named(['Alpha (Berlin)', 'Beta (Berlin)', 'Gamma (Berlin)', 'Delta (Berlin)']);
+    const id = poster.stops[0]!.id;
+    const renamed = renameLabel(poster, id, 'Home');
+    expect(renamed.stops[0]?.label.text).toBe('Home');
+    expect(renameLabel(renamed, id, '   ').stops[0]?.label.text).toBe('Alpha');
+    expect(renameLabel(renamed, id, 'Home')).toBe(renamed);
   });
 });
 

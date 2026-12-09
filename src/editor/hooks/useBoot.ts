@@ -11,6 +11,7 @@ import { localIdSchema } from '@/domain/ids';
 import { createPoster, PLAIN_BASEMAP, type Poster } from '@/domain/poster';
 import { storageErrorMessage } from '../persistence/db';
 import { loadPoster } from '../persistence/posters';
+import { loadPosterUi } from '../persistence/poster-ui';
 import { currentPosterId, setCurrentPosterId } from '../persistence/prefs';
 import { useEditorStore } from '../store';
 import { toast, useUiStore } from '../ui-store';
@@ -38,10 +39,10 @@ export function useBoot(options: BootOptions = {}): BootState {
       const { load, setSaveStatus } = useEditorStore.getState();
       if (id) {
         try {
-          const loaded = await loadPoster(id);
+          const [loaded, ui] = await Promise.all([loadPoster(id), loadPosterUi(id)]);
           if (cancelled) return;
           if (loaded.status === 'found') {
-            load(loaded.poster);
+            load(loaded.poster, { autoFit: ui?.autoFit });
             setCurrentPosterId(loaded.poster.id);
             // Returning to a poster: start where the work is.
             useUiStore.getState().setStep(loaded.poster.network ? 'routes' : 'network');

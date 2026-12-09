@@ -311,6 +311,12 @@
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 15%);
 }
 
+.pillAuto {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--text-2);
+}
+
 .swatchAuto {
   background: conic-gradient(#e4002b, #f2a900, #00a651, #0072ce, #7b2d8e, #e4002b);
   opacity: 0.55;

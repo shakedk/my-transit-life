@@ -3,7 +3,7 @@
 // They never break the schema: sizes are capped and numbers clamped here, and an edit that
 // can't apply (over a cap, unknown id) returns the same poster object, which the store ignores.
 
-import { mergePosterStops, removeRouteStops, toPosterNetwork } from '@/data/to-poster';
+import { mergePosterStops, removeRouteStops, stopLabels, toPosterNetwork } from '@/data/to-poster';
 import type { HexColor, LonLat } from '@/domain/geo';
 import type { NetworkSummary } from '@/domain/network';
 import { posterUnits, type Orientation, type PaperSize } from '@/domain/paper';
@@ -54,20 +54,56 @@ export function setSubtitle(poster: Poster, subtitle: string): Poster {
 /** The name new posters get (createPoster); a poster still called this is renamed for its network. */
 const DEFAULT_NAME = 'Untitled poster';
 
+/** The text a network gives a poster: its city as the title, its name as subtitle and name. */
+export interface NetworkText {
+  title: string;
+  subtitle: string;
+  name: string;
+}
+
+/** What setNetwork writes for `network` ("Berlin, Germany" → title "Berlin"). */
+export function networkText(network: NetworkSummary): NetworkText {
+  const city = network.place?.split(',')[0]?.trim();
+  const title = city || network.shortName || network.name;
+  return {
+    title: title.slice(0, POSTER_LIMITS.title),
+    subtitle: (title === network.name ? '' : network.name).slice(0, POSTER_LIMITS.subtitle),
+    name: network.name.slice(0, POSTER_LIMITS.name),
+  };
+}
+
+const sameText = (a: string, b: string | null | undefined): boolean =>
+  b !== null && b !== undefined && a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+
+/** Text the poster got from its network: empty, or equal to one of the network's `given` texts. */
+const auto = (value: string, ...given: (string | null | undefined)[]): boolean =>
+  value.trim() === '' || given.some((g) => sameText(value, g));
+
 /**
  * Picks the poster's network. Pass the network with its full credit (the data layer's
- * getNetwork/useNetwork; search results carry a generic one). A different network removes the
- * routes and stops (they belong to the old one). Empty text gets a start: the city as the title
- * ("Berlin, Germany" → "Berlin"), the network as the subtitle; an untitled poster is named after
- * the network.
+ * getNetwork/useNetwork; search results carry a generic one), and the poster's current network
+ * as a summary when known (`previous`). A different network removes the routes and stops (they
+ * belong to the old one). The title, subtitle and name follow the network (networkText) while
+ * they are empty or still what the previous network gave them; text the user wrote stays.
  */
-export function setNetwork(poster: Poster, network: NetworkSummary): Poster {
+export function setNetwork(
+  poster: Poster,
+  network: NetworkSummary,
+  previous?: NetworkSummary | null,
+): Poster {
   const next = { ...toPosterNetwork(network), name: network.name.slice(0, POSTER_LIMITS.name) };
   const same = poster.network?.id === network.id && poster.network.source === network.source;
-  const city = network.place?.split(',')[0]?.trim();
-  const title = poster.text.title || city || network.shortName || network.name;
-  const subtitle = poster.text.subtitle || (title === network.name ? '' : network.name);
-  const name = poster.name === DEFAULT_NAME ? network.name : poster.name;
+  const fresh = networkText(network);
+  // What the current network gave the poster: from its summary, or (unknown) its stored name.
+  const known = previous && previous.id === poster.network?.id ? networkText(previous) : null;
+  const oldName = poster.network?.name ?? null;
+  const title = auto(poster.text.title, known?.title, oldName) ? fresh.title : poster.text.title;
+  const subtitle = auto(poster.text.subtitle, known?.subtitle, oldName)
+    ? title === fresh.title
+      ? fresh.subtitle
+      : network.name
+    : poster.text.subtitle;
+  const name = auto(poster.name, DEFAULT_NAME, known?.name, oldName) ? fresh.name : poster.name;
   return {
     ...poster,
     name: name.slice(0, POSTER_LIMITS.name),
@@ -79,6 +115,27 @@ export function setNetwork(poster: Poster, network: NetworkSummary): Poster {
       subtitle: subtitle.slice(0, POSTER_LIMITS.subtitle),
     },
   };
+}
+
+/** The zoom a picked network is framed at, at most: the city around its first line. */
+export const NETWORK_FRAME_MAX_ZOOM = 11;
+
+/**
+ * Frames the map on some places of the network (a line's stops) before any route is on the
+ * poster, so a picked network shows its own city. Posters with routes are left alone.
+ */
+export function frameNetwork(poster: Poster, places: readonly LonLat[]): Poster {
+  if (poster.routes.length > 0 || places.length === 0) return poster;
+  const stops: PosterStop[] = places.map((position, i) => ({
+    id: `frame-${i}`,
+    name: '',
+    position: [position[0], position[1]],
+    routeIds: [],
+    dot: null,
+    label: { text: '', visible: false, offset: [0, 0], anchor: 'start' },
+  }));
+  const fitted = fitPosterView({ ...poster, stops });
+  return setView(poster, { ...fitted, zoom: Math.min(fitted.zoom, NETWORK_FRAME_MAX_ZOOM) });
 }
 
 /** Why `route` with `stops` can't be added, or null when it can. */
@@ -248,6 +305,31 @@ export function setLabelVisible(poster: Poster, stopId: string, visible: boolean
 
 export function setLabelText(poster: Poster, stopId: string, text: string): Poster {
   return setLabel(poster, stopId, { text });
+}
+
+/**
+ * A stop's label as the data layer first made it: its name without the suffix its route's stops
+ * share ("U Kurfürstendamm (Berlin)" → "U Kurfürstendamm"; stopLabels). For an interchange, the
+ * shortest of its routes' versions.
+ */
+export function defaultLabelText(poster: Poster, stopId: string): string {
+  const stop = poster.stops.find((s) => s.id === stopId);
+  if (!stop) return '';
+  let best = stop.name;
+  for (const routeId of stop.routeIds) {
+    const stops = poster.stops.filter((s) => s.routeIds.includes(routeId));
+    const label = stopLabels(stops.map((s) => s.name))[stops.indexOf(stop)];
+    if (label && label.length < best.length) best = label;
+  }
+  return best.slice(0, POSTER_LIMITS.label);
+}
+
+/** Renames a label; an empty name brings back its default (an empty label would draw nothing). */
+export function renameLabel(poster: Poster, stopId: string, text: string): Poster {
+  const next = text.trim() === '' ? defaultLabelText(poster, stopId) : text;
+  const stop = poster.stops.find((s) => s.id === stopId);
+  if (!stop || stop.label.text === next) return poster;
+  return setLabel(poster, stopId, { text: next });
 }
 
 /** A stop's own dot style, or null to use the poster's default. */

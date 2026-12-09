@@ -208,4 +208,59 @@ describe('editor store', () => {
     expect(changesMapFrame(poster, setTitle(poster, 'x'))).toBe(false);
     expect(changesMapFrame(poster, setPaper(poster, 'A0'))).toBe(true);
   });
+
+  it('amends the latest step without a step of its own', () => {
+    const { store } = setup();
+    store.getState().update((p) => setTitle(p, 'One'));
+    const before = store.getState().past.length;
+    store.getState().amend((p) => setTitle(p, 'One, framed'));
+    expect(store.getState().past).toHaveLength(before);
+    expect(store.getState().revision).toBe(2);
+    store.getState().undo();
+    expect(store.getState().poster.text.title).toBe('');
+    store.getState().amend((p) => p);
+    expect(store.getState().revision).toBe(3);
+  });
+
+  it('undo and redo bring back whether the map followed the routes', () => {
+    const { store } = setup();
+    expect(store.getState().autoFit).toBe(true);
+    // A pan: the edit, then following stops (as the canvas does).
+    store.getState().update((p) => setView(p, { center: [13, 52], zoom: 9, bearing: 0 }));
+    store.getState().setAutoFit(false);
+    store.getState().undo();
+    expect(store.getState().autoFit).toBe(true);
+    store.getState().redo();
+    expect(store.getState().autoFit).toBe(false);
+  });
+
+  it('opens a poster following its routes as remembered, else as its map looks', () => {
+    const { store } = setup();
+    const poster = addRoute(testPoster(), fixturePosterRoute(0), fixturePosterStops(0));
+    store.getState().load(poster, { autoFit: false });
+    expect(store.getState().autoFit).toBe(false);
+    expect(store.getState().savedAt).toBe(poster.updatedAt);
+    store.getState().load(poster);
+    expect(store.getState().autoFit).toBe(isFittedView(poster));
+  });
+
+  it('refits when the room labels need changes: label size, labels shown', () => {
+    const poster = addRoute(testPoster(), fixturePosterRoute(0), fixturePosterStops(0));
+    const bigger = { ...poster, style: { ...poster.style, labelSize: 30 } };
+    expect(changesMapFrame(poster, bigger)).toBe(true);
+    const hidden = {
+      ...poster,
+      stops: poster.stops.map((s, i) =>
+        i === 0 ? { ...s, label: { ...s.label, visible: false } } : s,
+      ),
+    };
+    expect(changesMapFrame(poster, hidden)).toBe(true);
+    const moved = {
+      ...poster,
+      stops: poster.stops.map((s, i) =>
+        i === 0 ? { ...s, position: [13, 52] as [number, number] } : s,
+      ),
+    };
+    expect(changesMapFrame(poster, moved)).toBe(false);
+  });
 });

@@ -6,13 +6,13 @@
 
 import { useId, useMemo, useState } from 'react';
 import { errorMessage, useRoutes } from '@/data/hooks';
-import { pickRouteColor, routeBadgeColors } from '@/data/palette';
 import { loadPosterRoute } from '@/data/provider';
 import type { RouteMode, RouteSummary } from '@/domain/network';
 import { POSTER_LIMITS } from '@/domain/poster';
 import { addRoute, addRouteProblem, removeRoute } from '../actions';
 import { useNetworkProvider } from '../data/network-data';
 import { MODE_LABELS, MODE_ORDER } from '../modes';
+import { autoRouteColor, listBadgeColors } from '../route-colors';
 import { useEditorStore } from '../store';
 import { toast, useUiStore } from '../ui-store';
 import { Button, EmptyState, Group, IconButton, Section, Spinner, cx } from '../ui/controls';
@@ -106,8 +106,6 @@ export function RoutesStep() {
   const filterId = useId();
 
   const all = useMemo(() => (state.status === 'success' ? state.data : []), [state]);
-  // A route's place in the network's list picks its badge color when the feed has none.
-  const listIndex = useMemo(() => new Map(all.map((route, i) => [route.id, i])), [all]);
   const counts = useMemo(() => {
     const map = new Map<RouteMode, number>();
     for (const route of all) map.set(route.mode, (map.get(route.mode) ?? 0) + 1);
@@ -137,7 +135,7 @@ export function RoutesStep() {
     );
   }
 
-  const onPoster = new Set(routes.map((r) => r.id));
+  const onPoster = new Map(routes.map((r) => [r.id, r]));
 
   const setBusy = (id: string, busy: boolean) =>
     setPending((current) => {
@@ -160,14 +158,14 @@ export function RoutesStep() {
     });
     try {
       const taken = useEditorStore.getState().poster.routes.map((r) => r.color);
-      const loaded = await loadPosterRoute(route, pickRouteColor(route, taken), {
+      const loaded = await loadPosterRoute(route, autoRouteColor(route, taken), {
         provider,
         signal: controller.signal,
       });
       const current = useEditorStore.getState().poster;
       if (controller.signal.aborted || current.network?.id !== route.networkId) return;
       // Pick the color again: other routes may have been added while this one loaded.
-      const color = pickRouteColor(
+      const color = autoRouteColor(
         route,
         current.routes.map((r) => r.color),
       );
@@ -262,7 +260,8 @@ export function RoutesStep() {
               {visible.slice(0, limit).map((route) => {
                 const checked = onPoster.has(route.id);
                 const busy = pending.has(route.id);
-                const badge = routeBadgeColors(route, listIndex.get(route.id) ?? 0);
+                // The color it has on the poster, or the feed's: never a guess.
+                const badge = listBadgeColors(route, onPoster.get(route.id));
                 return (
                   <li key={route.id}>
                     <label className={cx(styles.routeRow, checked && styles.routeRowOn)}>
@@ -274,17 +273,19 @@ export function RoutesStep() {
                         onChange={(e) => void toggle(route, e.target.checked)}
                       />
                       <span
-                        className={cx(styles.swatch, !route.color && styles.swatchAuto)}
-                        style={route.color ? { background: route.color } : undefined}
+                        className={cx(styles.swatch, !badge && styles.swatchAuto)}
+                        style={badge ? { background: badge.background } : undefined}
                         title={
-                          route.color ? route.color : 'No color in the feed: one will be picked'
+                          badge
+                            ? badge.background
+                            : 'No color in the feed: one is picked when you add it'
                         }
                         aria-hidden="true"
                       />
                       <RoutePill
                         name={route.shortName}
-                        color={badge.background}
-                        text={badge.text}
+                        color={badge?.background ?? null}
+                        text={badge?.text}
                       />
                       <span className={styles.rowText}>
                         <span className={styles.rowTitle}>
