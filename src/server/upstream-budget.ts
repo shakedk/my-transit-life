@@ -1,8 +1,8 @@
 // What calls to Transitland may cost. Every upstream call (not every request: one route list can
 // be 25 pages) is charged to four meters, and it goes out only if all four have room:
 //
-//   1. the asking client's bucket          small: one client can't take everyone's share
-//   2. the asking client's daily share     a fifth of the daily budget by default
+//   1. the asking client's bucket          a burst, then a slow refill
+//   2. the asking client's daily share     40 % of the daily budget by default
 //   3. everyone's bucket                   Transitland's own rate limit (about 60 a minute)
 //   4. everyone's daily budget             TRANSITLAND_DAILY_BUDGET, under the monthly cap
 //

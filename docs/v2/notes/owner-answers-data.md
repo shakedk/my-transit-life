@@ -1,8 +1,8 @@
 # Owner answers, data side (2026-12-09)
 
 How the data layer (`src/server`, `src/app/api`, `src/data`, `public/samples`) applies the
-owner's morning answers 1, 7 and 8. Decisions first, then what the editor must do, then what is
-left for the owner.
+owner's morning answers 1, 7 and 8, and the follow-ups the same day (rate limits, route cities).
+Decisions first, then what the editor must do, then what is left for the owner.
 
 ## Answer 1: the London sample is gone
 
@@ -124,3 +124,17 @@ left for the owner.
    step: "{n} stops of {route} are off the line the poster draws (a branch or variant), so they
    start hidden. Show them in Stops." The Stops step needs a show/hide control per stop, and
    could offer "Show all".
+
+## Follow-up: fairer rate limits
+
+The owner hit "You have loaded a lot of live data…" after browsing BVG and then opening Dan
+(`o-sv8y-דן`), whose route list alone is up to 25 upstream pages.
+
+- **Per client** (`src/server/context.ts`): upstream burst 60 (was 30), then 1 call per 10 s (was
+  1 per 30 s); daily share 40 % of the budget (was 20 %), so 120 of the default 300.
+- **Unchanged:** everyone's bucket (60 burst, 1/s), the per-client request limit (60 burst, 1/s,
+  cache hits included) and the daily budget (`TRANSITLAND_DAILY_BUDGET`, default 300).
+- One client's burst can now use everyone's burst too: another client then waits about a second
+  for the global bucket to refill (tested).
+- `docs/v2/DECISIONS.md` line 178 still states the old numbers (30 burst, 1 per 30 s, a fifth of
+  the day). This note replaces it; `docs/v2/notes/fix-security.md` is updated.

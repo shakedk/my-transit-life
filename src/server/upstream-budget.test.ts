@@ -6,6 +6,7 @@ import {
   DEFAULT_DAILY_BUDGET,
   GLOBAL_UPSTREAM_LIMIT,
 } from './context';
+import { DEFAULT_MAX_PAGES } from './transitland/service';
 import {
   BUDGET_MESSAGES,
   BudgetError,
@@ -107,14 +108,23 @@ describe('UpstreamBudget', () => {
 });
 
 describe('the configured limits', () => {
-  it('keep a client well below everyone: burst, pace and day', () => {
-    expect(CLIENT_UPSTREAM_LIMIT.capacity * 2).toBeLessThanOrEqual(GLOBAL_UPSTREAM_LIMIT.capacity);
+  it('let a client open a big network in one burst', () => {
+    // A 25-page route list (Dan) and a dozen routes (geometry and stops: two calls each).
+    expect(CLIENT_UPSTREAM_LIMIT.capacity).toBeGreaterThanOrEqual(DEFAULT_MAX_PAGES + 12 * 2);
+    // Then one call every 10 s, and 40 % of the day.
+    expect(CLIENT_UPSTREAM_LIMIT.refillPerSecond).toBe(1 / 10);
+    expect(CLIENT_DAILY_SHARE).toBe(0.4);
+  });
+
+  it('keep a client within everyone: burst, pace and day', () => {
+    expect(CLIENT_UPSTREAM_LIMIT.capacity).toBeLessThanOrEqual(GLOBAL_UPSTREAM_LIMIT.capacity);
     expect(CLIENT_UPSTREAM_LIMIT.refillPerSecond * 10).toBeLessThanOrEqual(
       GLOBAL_UPSTREAM_LIMIT.refillPerSecond,
     );
-    expect(CLIENT_DAILY_SHARE).toBeLessThanOrEqual(0.25);
-    // A client may still ask for more cached answers than upstream calls.
-    expect(CLIENT_REQUEST_LIMIT.capacity).toBeGreaterThan(CLIENT_UPSTREAM_LIMIT.capacity);
+    // No one client can spend the day: others keep at least 60 % of it.
+    expect(CLIENT_DAILY_SHARE).toBeLessThan(0.5);
+    // A client may still ask for as many cached answers as upstream calls.
+    expect(CLIENT_REQUEST_LIMIT.capacity).toBeGreaterThanOrEqual(CLIENT_UPSTREAM_LIMIT.capacity);
   });
 
   it('default the daily budget to under the free plan (10,000 a month)', () => {

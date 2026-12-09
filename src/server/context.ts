@@ -16,10 +16,11 @@ import { dailyBudgetFromEnv, UpstreamBudget, type BucketLimit } from './upstream
 export const CLIENT_REQUEST_LIMIT: BucketLimit = { capacity: 60, refillPerSecond: 1 };
 
 /**
- * Upstream calls one client may cause: bursts of 30 (a fresh poster with a dozen routes costs
- * about 20), then one every 30 seconds.
+ * Upstream calls one client may cause: bursts of 60, then one every 10 seconds. A big network's
+ * route list alone can be 25 pages (Dan: o-sv8y-דן), and a dozen routes cost about 24 more, so a
+ * client can open one big network after browsing another without waiting.
  */
-export const CLIENT_UPSTREAM_LIMIT: BucketLimit = { capacity: 30, refillPerSecond: 1 / 30 };
+export const CLIENT_UPSTREAM_LIMIT: BucketLimit = { capacity: 60, refillPerSecond: 1 / 10 };
 
 /** Upstream calls from everyone together: bursts of 60, then 1 a second (Transitland's pace). */
 export const GLOBAL_UPSTREAM_LIMIT: BucketLimit = { capacity: 60, refillPerSecond: 1 };
@@ -31,8 +32,8 @@ export const GLOBAL_UPSTREAM_LIMIT: BucketLimit = { capacity: 60, refillPerSecon
  */
 export const DEFAULT_DAILY_BUDGET = 300;
 
-/** The part of the daily budget one client may use. */
-export const CLIENT_DAILY_SHARE = 0.2;
+/** The part of the daily budget one client may use (120 of the default 300). */
+export const CLIENT_DAILY_SHARE = 0.4;
 
 export interface ApiContextOptions {
   apiKey: string | null;

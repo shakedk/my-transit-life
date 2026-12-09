@@ -8,14 +8,15 @@ first, then the deployment assumptions, questions for the owner, and changes oth
 
 - **Upstream calls are charged, not requests.** Every Transitland call is charged to four meters,
   and it goes out only when all four have room:
-  - the client's bucket: 30 burst, then 1 per 30 s;
-  - the client's daily share: a fifth of the daily budget;
+  - the client's bucket: 60 burst, then 1 per 10 s (was 30 and 1 per 30 s until 2026-12-09);
+  - the client's daily share: 40 % of the daily budget (was a fifth);
   - everyone's bucket: 60 burst, then 1/s;
   - the daily budget: `TRANSITLAND_DAILY_BUDGET`, default 300.
 
   The client's own request limit (60 burst, 1/s, cache hits included) stays.
   - Why 300: Transitland's free Explorer plan allows 10,000 REST queries a month, and 300 × 31 is
-    9,300. A test asserts that the client's limits stay well below everyone's.
+    9,300. Tests assert that one client's burst covers a 25-page route list plus a dozen routes,
+    stays within everyone's, and that no client gets half the day.
 
 - **A spent day answers 503 `unavailable`** with a plain notice and `Retry-After` until midnight
   UTC. Cached answers cost nothing and still work; the sample networks always work.
