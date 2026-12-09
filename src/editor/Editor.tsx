@@ -1,14 +1,17 @@
 'use client';
 // The poster editor: top bar; on the left the five steps (network, routes, stops, style,
 // stickers); the poster preview in the middle; the selected item's properties on the right.
+// On a phone it opens view-only (the poster and Export, with a note), unless asked to edit.
 // It opens the right poster (useBoot), autosaves it (useAutosave) and handles the keyboard
 // shortcuts (useShortcuts). The document lives in store.ts; everything else is UI.
 
+import { useState } from 'react';
 import type { Poster } from '@/domain/poster';
 import { isStopShown } from './actions';
 import { PosterCanvas } from './canvas/PosterCanvas';
 import { useAutosave } from './hooks/useAutosave';
 import { useBoot } from './hooks/useBoot';
+import { usePhoneScreen } from './hooks/usePhoneScreen';
 import { useShortcuts } from './hooks/useShortcuts';
 import { Inspector } from './Inspector';
 import { SaveProblem } from './SaveProblem';
@@ -21,7 +24,7 @@ import { useEditorStore } from './store';
 import { Toasts } from './Toasts';
 import { TopBar } from './TopBar';
 import { STEPS, useUiStore, type StepId } from './ui-store';
-import { cx } from './ui/controls';
+import { Button, cx } from './ui/controls';
 import { Icon, type IconName } from './ui/Icon';
 import { Logo } from './ui/Logo';
 import theme from './ui/theme.module.css';
@@ -160,15 +163,42 @@ export interface EditorProps {
   newPoster?: (() => Poster) | undefined;
 }
 
+/** On a phone: the editor is made for bigger screens; look at the poster, export it, or edit. */
+function PhoneNote({ onEdit }: { onEdit: () => void }) {
+  return (
+    <aside className={styles.phoneNote} data-testid="phone-note" aria-label="About small screens">
+      <Icon name="info" size={18} />
+      <p>
+        <strong>Transit Life is best on a tablet or computer.</strong> Here you can look at this
+        poster and export it.
+      </p>
+      <Button size="sm" variant="secondary" onClick={onEdit}>
+        Edit anyway
+      </Button>
+    </aside>
+  );
+}
+
 export function Editor({ newPoster }: EditorProps = {}) {
   const boot = useBoot({ newPoster });
   const ready = boot === 'ready';
+  const phone = usePhoneScreen();
+  const [editAnyway, setEditAnyway] = useState(false);
+  const viewOnly = phone && !editAnyway;
   useAutosave(ready);
-  useShortcuts(ready);
+  useShortcuts(ready && !viewOnly);
 
   return (
     <div className={cx(theme.theme, styles.root)}>
-      {ready ? (
+      {ready && viewOnly ? (
+        <div className={cx(styles.shell, styles.viewOnly)}>
+          <TopBar viewOnly />
+          <PhoneNote onEdit={() => setEditAnyway(true)} />
+          <main className={styles.canvas} aria-label="Poster preview">
+            <PosterCanvas readOnly />
+          </main>
+        </div>
+      ) : ready ? (
         <div className={styles.shell}>
           <TopBar />
           <StepRail />

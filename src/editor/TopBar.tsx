@@ -122,7 +122,8 @@ function PropertiesToggle() {
   );
 }
 
-export function TopBar() {
+/** `viewOnly` (a phone): only what looking at and exporting a poster needs. */
+export function TopBar({ viewOnly = false }: { viewOnly?: boolean } = {}) {
   const network = useEditorStore((s) => s.poster.network);
   const canUndo = useEditorStore((s) => s.canUndo);
   const canRedo = useEditorStore((s) => s.canRedo);
@@ -166,15 +167,17 @@ export function TopBar() {
       </div>
 
       <div className={styles.center}>
-        <Group label="History" className={styles.history}>
-          <IconButton icon="undo" label={`Undo (${mod}Z)`} disabled={!canUndo} onClick={undo} />
-          <IconButton
-            icon="redo"
-            label={`Redo (${mod}${isMac() ? '⇧Z' : 'Y'})`}
-            disabled={!canRedo}
-            onClick={redo}
-          />
-        </Group>
+        {viewOnly ? null : (
+          <Group label="History" className={styles.history}>
+            <IconButton icon="undo" label={`Undo (${mod}Z)`} disabled={!canUndo} onClick={undo} />
+            <IconButton
+              icon="redo"
+              label={`Redo (${mod}${isMac() ? '⇧Z' : 'Y'})`}
+              disabled={!canRedo}
+              onClick={redo}
+            />
+          </Group>
+        )}
         <SaveIndicator />
       </div>
 
@@ -193,16 +196,18 @@ export function TopBar() {
           }}
           data-testid="import-file-input"
         />
-        <Button
-          variant="ghost"
-          icon="upload"
-          busy={importing}
-          onClick={() => fileInput.current?.click()}
-          title="Open a poster file (.json)"
-          className={styles.fileButton}
-        >
-          <span className={styles.buttonText}>Import</span>
-        </Button>
+        {viewOnly ? null : (
+          <Button
+            variant="ghost"
+            icon="upload"
+            busy={importing}
+            onClick={() => fileInput.current?.click()}
+            title="Open a poster file (.json)"
+            className={styles.fileButton}
+          >
+            <span className={styles.buttonText}>Import</span>
+          </Button>
+        )}
         <Button
           variant="ghost"
           icon="download"
@@ -212,7 +217,7 @@ export function TopBar() {
         >
           <span className={styles.buttonText}>Save file</span>
         </Button>
-        <PropertiesToggle />
+        {viewOnly ? null : <PropertiesToggle />}
         <Button
           variant="primary"
           icon="export"

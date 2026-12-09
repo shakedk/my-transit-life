@@ -76,7 +76,8 @@ function statusNote(status: MapStatus | null): string | null {
   return null;
 }
 
-export function PosterCanvas() {
+/** The poster in the middle of the editor; `readOnly` (a phone) shows it without editing. */
+export function PosterCanvas({ readOnly = false }: { readOnly?: boolean } = {}) {
   const poster = useEditorStore((s) => s.poster);
   const selection = useEditorStore((s) => s.selection);
   const update = useEditorStore((s) => s.update);
@@ -206,8 +207,8 @@ export function PosterCanvas() {
             <PosterView
               poster={poster}
               mapboxToken={token}
-              interactive
-              selection={selection}
+              interactive={!readOnly}
+              selection={readOnly ? null : selection}
               stickerImages={stickerImages}
               onViewChange={onViewChange}
               onSelect={onSelect}
@@ -278,7 +279,7 @@ export function PosterCanvas() {
             <span className={styles.noteText}>{note}</span>
           </output>
         ) : null}
-        {poster.routes.length > 0 ? (
+        {poster.routes.length > 0 && !readOnly ? (
           <button
             type="button"
             className={styles.pill}

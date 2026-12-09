@@ -387,3 +387,39 @@
     flex-direction: row;
   }
 }
+
+/* --- Phone, view-only (owner's answer 16): the top bar, a note, and the poster filling the
+   rest. "Edit anyway" brings back the stacked editor above. --- */
+
+.shell.viewOnly {
+  height: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 3.5rem auto minmax(0, 1fr);
+  grid-template-areas:
+    'top'
+    'note'
+    'canvas';
+}
+
+.phoneNote {
+  grid-area: note;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.phoneNote > p {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+
+.phoneNote > svg {
+  flex: none;
+}
