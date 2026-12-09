@@ -27,6 +27,11 @@ export interface ExportRun {
   progress: number[];
   phases: string[];
   warnings: string[];
+  /** Map tiles rendered. */
+  tiles: number;
+  width: number;
+  height: number;
+  dpi: number;
   milliseconds: number;
   /** Renderer boxes left in the page afterwards (should be 0). */
   leftovers: number;
@@ -90,6 +95,7 @@ function testHandle(poster: Poster, layout: RenderLayoutId): ExportTestHandle {
       const progress: number[] = [];
       const phases: string[] = [];
       const warnings: string[] = [];
+      const seen: { last: ExportProgress | null } = { last: null };
       const started = performance.now();
       const blob = await exportPoster(poster, {
         layoutId: layout,
@@ -97,6 +103,7 @@ function testHandle(poster: Poster, layout: RenderLayoutId): ExportTestHandle {
         onProgress: (p: ExportProgress) => {
           progress.push(p.fraction);
           phases.push(p.phase);
+          seen.last = p;
         },
         onWarning: (w) => warnings.push(w),
       });
@@ -108,6 +115,10 @@ function testHandle(poster: Poster, layout: RenderLayoutId): ExportTestHandle {
         progress,
         phases,
         warnings,
+        tiles: seen.last?.tiles ?? 0,
+        width: seen.last?.width ?? 0,
+        height: seen.last?.height ?? 0,
+        dpi: seen.last?.dpi ?? 0,
         milliseconds,
         leftovers: leftovers(),
       };
