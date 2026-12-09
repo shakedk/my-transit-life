@@ -8,6 +8,7 @@ import {
   POSTER_LIMITS,
   posterRouteSchema,
   posterStopSchema,
+  type PosterRoute,
   type PosterStop,
 } from '@/domain/poster';
 import { lineLengthMeters } from './geometry';
@@ -16,6 +17,8 @@ import { BVG_SAMPLE, diskSampleProvider } from './test-samples';
 import {
   baseName,
   mergePosterStops,
+  OFF_LINE_METERS,
+  offLineStopIds,
   PLATFORM_MERGE_METERS,
   PREFIX_MERGE_METERS,
   removeRouteStops,
@@ -49,6 +52,19 @@ function stop(id: string, name: string, position: LonLat, station: string | null
 /** `position` moved `meters` north (south when negative). */
 function north([lon, lat]: LonLat, meters: number): LonLat {
   return [lon, lat + meters / 111_195];
+}
+
+/** A poster route drawn along `lines`. */
+function lineRoute(...lines: LonLat[][]): PosterRoute {
+  return {
+    id: 'r',
+    onestopId: null,
+    shortName: 'R',
+    name: 'R',
+    mode: 'tram',
+    color: '#000000',
+    geometry: { type: 'MultiLineString', coordinates: lines },
+  };
 }
 
 describe('toPosterNetwork', () => {
@@ -306,6 +322,72 @@ describe('mergePosterStops and removeRouteStops', () => {
     expect(mergePosterStops(full, toPosterStops([stop('new', 'New', [50, 50])], 'r'))).toHaveLength(
       POSTER_LIMITS.stops,
     );
+  });
+});
+
+describe('offLineStopIds', () => {
+  // Drawn west to east along latitude 52.5, about 2.7 km.
+  const route = lineRoute([
+    [13.4, 52.5],
+    [13.44, 52.5],
+  ]);
+
+  it('lists the stations none of whose platforms is within OFF_LINE_METERS of the line', () => {
+    const stops = [
+      stop('on', 'On the line', north([13.405, 52.5], 20)),
+      // A platform pair: one beside the line, one across a wide street. On the line.
+      stop('pair-a', 'Pair', north([13.42, 52.5], 30)),
+      stop('pair-b', 'Pair', north([13.42, 52.5], -(OFF_LINE_METERS + 40))),
+      // Both platforms just farther than OFF_LINE_METERS: off.
+      stop('far-a', 'Far', north([13.43, 52.5], OFF_LINE_METERS + 10)),
+      stop('far-b', 'Far', north([13.4301, 52.5], -(OFF_LINE_METERS + 10))),
+      // A branch 500 m north.
+      stop('branch', 'Branch', north([13.435, 52.5], 500)),
+    ];
+    expect(toPosterStops(stops, route.id).map((s) => s.id)).toEqual([
+      'on',
+      'pair-a',
+      'far-a',
+      'branch',
+    ]);
+    expect(offLineStopIds(route, stops)).toEqual(['far-a', 'branch']);
+  });
+
+  it('measures from the longest line, the one the poster draws', () => {
+    const short: LonLat[] = [
+      [13.4, 52.6],
+      [13.41, 52.6],
+    ];
+    const long: LonLat[] = [
+      [13.4, 52.5],
+      [13.44, 52.5],
+    ];
+    const stops = [stop('a', 'A', [13.405, 52.6]), stop('b', 'B', [13.405, 52.5])];
+    expect(offLineStopIds(lineRoute(short, long), stops)).toEqual(['a']);
+  });
+
+  it('flags nothing for no stops or a route without a line', () => {
+    expect(offLineStopIds(route, [])).toEqual([]);
+    expect(offLineStopIds(lineRoute(), [stop('a', 'A', [13.405, 52.6])])).toEqual([]);
+  });
+
+  it('finds no U-Bahn stop off its line, and the branch and depot stops of tram M1', async () => {
+    for (const name of ['U1', 'U2', 'U3', 'U4', 'U5', 'U6', 'U7', 'U8']) {
+      // oxlint-disable-next-line no-await-in-loop -- one line after the other is fine here
+      const { route: r, geometry, stops } = await sampleRoute(BVG_SAMPLE, name);
+      expect(offLineStopIds(toPosterRoute(r, geometry, '#000000'), stops)).toEqual([]);
+    }
+    const m1 = await sampleRoute(BVG_SAMPLE, 'M1');
+    const posterStops = toPosterStops(m1.stops, m1.route.id);
+    const off = offLineStopIds(toPosterRoute(m1.route, m1.geometry, '#000000'), m1.stops);
+    // Poster stop ids, in route order.
+    expect(posterStops.map((s) => s.id).filter((id) => off.includes(id))).toEqual(off);
+    const offLabels = posterStops.filter((s) => off.includes(s.id)).map((s) => s.label.text);
+    const onLabels = posterStops.filter((s) => !off.includes(s.id)).map((s) => s.label.text);
+    // M1 forks in the north (Schillerstr. is the end of the branch not drawn); its depot runs
+    // reach Weißensee.
+    expect(offLabels).toEqual(expect.arrayContaining(['Schillerstr.', 'Betriebshof Weißensee']));
+    expect(onLabels).toEqual(expect.arrayContaining(['Am Kupfergraben', 'U Eberswalder Str.']));
   });
 });
 

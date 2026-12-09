@@ -10,7 +10,7 @@ import type { PosterRoute, PosterStop } from '@/domain/poster';
 import { createAppProvider, type AppNetworkProvider } from './app-provider';
 import { createLiveProvider } from './live-provider';
 import { createSampleProvider } from './sample-provider';
-import { toPosterRoute, toPosterStops } from './to-poster';
+import { offLineStopIds, toPosterRoute, toPosterStops } from './to-poster';
 
 export type { AppNetworkProvider, LiveStatus, NetworkSearchResult } from './app-provider';
 export { LIVE_OFF_NOTICE } from './app-provider';
@@ -28,6 +28,12 @@ export interface LoadedRoute {
   route: PosterRoute;
   /** Its stops in order along it, platforms merged; add them with mergePosterStops. */
   stops: PosterStop[];
+  /**
+   * Ids (of `stops`) of the stops off the line the poster draws for this route: on a branch or
+   * variant (offLineStopIds in to-poster.ts). The editor adds those stops hidden and tells the
+   * user, who can show them. Empty when every stop is on the line.
+   */
+  offLineStopIds: string[];
 }
 
 /**
@@ -45,5 +51,10 @@ export async function loadPosterRoute(
     provider.getRouteGeometry(route.id, call),
     provider.listStops(route.id, call),
   ]);
-  return { route: toPosterRoute(route, geometry, color), stops: toPosterStops(stops, route.id) };
+  const posterRoute = toPosterRoute(route, geometry, color);
+  return {
+    route: posterRoute,
+    stops: toPosterStops(stops, route.id),
+    offLineStopIds: offLineStopIds(posterRoute, stops),
+  };
 }

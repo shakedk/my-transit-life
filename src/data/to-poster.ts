@@ -5,6 +5,7 @@
 //   - toPosterRoute: one route with ONE line, its longest (what transit-braid draws);
 //   - toPosterStops: a route's stops, a station's platforms merged into one stop, with labels
 //     that drop a suffix every stop repeats ("(Berlin)", "Underground Station");
+//   - offLineStopIds: the stops that are not on the line the poster draws (branches, variants);
 //   - mergePosterStops / removeRouteStops: keep the poster's stops in step as routes come and go.
 //
 // One station (sameStation): stops with the same base name within PLATFORM_MERGE_METERS, or
@@ -20,7 +21,7 @@ import {
   type PosterRoute,
   type PosterStop,
 } from '@/domain/poster';
-import { distanceMeters, longestLine } from './geometry';
+import { distanceMeters, distanceToLineMeters, longestLine } from './geometry';
 
 /**
  * How far apart two stops with the same name can be and still be one station on the poster
@@ -37,6 +38,13 @@ export const PREFIX_MERGE_METERS = 150;
 
 /** The shortest base name the prefix rule uses: shorter ones start too many other names. */
 const MIN_PREFIX_LENGTH = 4;
+
+/**
+ * How far a stop can be from its route's drawn line (the longest one, see toPosterRoute) and
+ * still be on it. Platforms sit a few metres off the line's centre; farther stops are on a
+ * branch or a variant the poster does not draw.
+ */
+export const OFF_LINE_METERS = 60;
 
 /**
  * Where a new label sits: `[0, 0]` means "place it for me" (the renderer picks a free spot beside
@@ -225,6 +233,23 @@ export function toPosterStops(stops: readonly StopSummary[], routeId: string): P
       anchor: 'start',
     },
   }));
+}
+
+/**
+ * Which of the poster stops toPosterStops(stops, …) makes are off `route`'s drawn line (its
+ * longest, see toPosterRoute): none of their platforms is within OFF_LINE_METERS of it. They
+ * sit on a branch or a variant the poster does not draw, so the editor adds them hidden and says
+ * so (LoadedRoute.offLineStopIds in provider.ts). Takes the route's own stops, as given to
+ * toPosterStops, and returns poster stop ids, in route order. None for a route without a line.
+ */
+export function offLineStopIds(route: PosterRoute, stops: readonly StopSummary[]): string[] {
+  const line = longestLine(route.geometry.coordinates);
+  if (!line || line.length === 0) return [];
+  return stationGroups(stops)
+    .filter((group) =>
+      group.points.every((point) => distanceToLineMeters(point, line) > OFF_LINE_METERS),
+    )
+    .map((group) => group.first.id);
 }
 
 /**
