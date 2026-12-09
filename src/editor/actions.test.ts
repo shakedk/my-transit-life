@@ -277,6 +277,15 @@ describe('stops', () => {
     expect(shown.stops.every(isStopShown)).toBe(true);
     expect(offLineHiddenStops(shown)).toEqual([]);
     expect(showOffLineStops(shown)).toBe(shown);
+    // The data layer's way: the ids of the stops off the line, beside the stops.
+    const byIds = addRoute(
+      setNetwork(testPoster(), SAMPLE_NETWORK),
+      fixturePosterRoute(0),
+      fixturePosterStops(0),
+      [stops[2]?.id ?? ''],
+    );
+    expect(offLineHiddenStops(byIds).map((s) => s.id)).toEqual([stops[2]?.id]);
+    expectValid(byIds);
     // A stop the user hid is not "off the line": Show leaves it hidden.
     const userHidden = setStopShown(poster, stops[0]?.id ?? '', false);
     expect(showOffLineStops(userHidden).stops.filter((s) => !isStopShown(s))).toHaveLength(1);

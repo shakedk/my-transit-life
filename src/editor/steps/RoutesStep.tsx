@@ -12,6 +12,7 @@ import { POSTER_LIMITS } from '@/domain/poster';
 import { addRoute, addRouteProblem, removeRoute } from '../actions';
 import { useNetworkProvider } from '../data/network-data';
 import { MODE_LABELS, MODE_ORDER } from '../modes';
+import { offLineStopIdsOf, routeCity, routeMatches, routeTitle, titleIsMode } from '../route-text';
 import { autoRouteColor, listBadgeColors } from '../route-colors';
 import { useEditorStore } from '../store';
 import { toast, useUiStore } from '../ui-store';
@@ -21,15 +22,6 @@ import { RoutePill } from './RoutePill';
 import styles from './steps.module.css';
 
 const PAGE = 150;
-
-function matches(route: RouteSummary, query: string): boolean {
-  if (!query) return true;
-  const q = query.toLocaleLowerCase();
-  return (
-    route.shortName.toLocaleLowerCase().includes(q) ||
-    route.longName.toLocaleLowerCase().includes(q)
-  );
-}
 
 function OnPoster() {
   const routes = useEditorStore((s) => s.poster.routes);
@@ -91,6 +83,36 @@ function OnPoster() {
   );
 }
 
+/**
+ * A network route's name and detail line: "Mode · city". Text from the feed may be Hebrew or
+ * Arabic: each piece takes its own direction (dir="auto") and is cut with an ellipsis at the end
+ * of its own reading direction.
+ */
+export function RouteText({ route }: { route: RouteSummary }) {
+  const city = routeCity(route);
+  const showMode = !titleIsMode(route);
+  return (
+    <span className={styles.rowText}>
+      <span className={styles.rowTitle} dir="auto">
+        {routeTitle(route)}
+      </span>
+      {showMode || city ? (
+        <span className={cx(styles.rowDetail, styles.rowDetailLine)}>
+          {showMode ? (
+            <span className={styles.rowDetailMode}>{MODE_LABELS[route.mode]}</span>
+          ) : null}
+          {showMode && city ? <span aria-hidden="true">·</span> : null}
+          {city ? (
+            <span className={styles.truncate} dir="auto" data-testid="route-city">
+              {city}
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export function RoutesStep() {
   const network = useEditorStore((s) => s.poster.network);
   const routes = useEditorStore((s) => s.poster.routes);
@@ -115,7 +137,8 @@ export function RoutesStep() {
     }));
   }, [all]);
   const visible = useMemo(
-    () => all.filter((r) => (modes.size === 0 || modes.has(r.mode)) && matches(r, query.trim())),
+    () =>
+      all.filter((r) => (modes.size === 0 || modes.has(r.mode)) && routeMatches(r, query.trim())),
     [all, modes, query],
   );
 
@@ -172,7 +195,8 @@ export function RoutesStep() {
       const colored = { ...loaded.route, color };
       const problem = addRouteProblem(current, colored, loaded.stops);
       if (problem) toast(problem, 'error');
-      else update((p) => addRoute(p, colored, loaded.stops));
+      // Stops off the drawn line (a branch the poster leaves out) start hidden, with a note.
+      else update((p) => addRoute(p, colored, loaded.stops, offLineStopIdsOf(loaded)));
     } catch (error) {
       if (controller.signal.aborted) return;
       toast(
@@ -287,14 +311,7 @@ export function RoutesStep() {
                         color={badge?.background ?? null}
                         text={badge?.text}
                       />
-                      <span className={styles.rowText}>
-                        <span className={styles.rowTitle}>
-                          {route.longName || `${MODE_LABELS[route.mode]} ${route.shortName}`}
-                        </span>
-                        {route.longName ? (
-                          <span className={styles.rowDetail}>{MODE_LABELS[route.mode]}</span>
-                        ) : null}
-                      </span>
+                      <RouteText route={route} />
                       {busy ? <Spinner label={`Adding ${route.shortName}`} /> : null}
                     </label>
                   </li>

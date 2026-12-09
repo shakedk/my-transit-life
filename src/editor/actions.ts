@@ -176,14 +176,23 @@ export function addRouteProblem(
 /**
  * Adds a route and its stops (from the data layer's loadPosterRoute). A stop that is already on
  * the poster (same key, or the same station close by: an interchange) is shared: it gains this
- * route instead of a copy (mergePosterStops). New stops off the route's drawn line (`offLine`: a
- * branch the poster does not draw) start hidden; the Stops step offers to show them
- * (offLineHiddenStops). The first route also fits the map to it.
+ * route instead of a copy (mergePosterStops). New stops off the route's drawn line (a branch the
+ * poster does not draw: the data layer's `offLineStopIds`, or stops already marked `offLine`)
+ * start hidden and marked, and the Stops step offers to show them (offLineHiddenStops). The
+ * first route also fits the map to it.
  */
-export function addRoute(poster: Poster, route: PosterRoute, stops: readonly PosterStop[]): Poster {
+export function addRoute(
+  poster: Poster,
+  route: PosterRoute,
+  stops: readonly PosterStop[],
+  offLineStopIds: readonly string[] = [],
+): Poster {
   if (addRouteProblem(poster, route, stops) !== null) return poster;
+  const offLine = new Set(offLineStopIds);
   const incoming = stops.map((stop) =>
-    stop.offLine === true ? { ...stop, visible: false } : stop,
+    stop.offLine === true || offLine.has(stop.id)
+      ? { ...stop, offLine: true, visible: false }
+      : stop,
   );
   const next = {
     ...poster,

@@ -126,8 +126,9 @@ export const posterStopSchema = z.object({
    */
   visible: z.boolean().optional(),
   /**
-   * Set by the data layer when the stop is not on its route's drawn line (a branch: the poster
-   * draws each route's longest part). The editor hides such stops when it adds them.
+   * The stop is not on its route's drawn line (a branch: the poster draws each route's longest
+   * part; the data layer's `offLineStopIds`). The editor hides such stops when it adds them and
+   * offers to show them again.
    */
   offLine: z.boolean().optional(),
 });
