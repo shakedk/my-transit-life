@@ -168,6 +168,12 @@ const ICONS = {
   ),
   portrait: <rect x="6.5" y="3.5" width="11" height="17" rx="1.5" />,
   landscape: <rect x="3.5" y="6.5" width="17" height="11" rx="1.5" />,
+  panel: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M14.5 4.5v15" />
+    </>
+  ),
   fit: (
     <>
       <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" />

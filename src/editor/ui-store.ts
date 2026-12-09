@@ -1,6 +1,7 @@
 'use client';
-// Editor UI state that is neither the document nor the selection: which step is open, and the
-// toast messages. Kept apart from the document store so it never enters undo or autosave.
+// Editor UI state that is neither the document nor the selection: which step is open, the toast
+// messages, whether the properties panel is open on a tablet, and the preview's zoom. Kept apart
+// from the document store so it never enters undo or autosave.
 
 import { create } from 'zustand';
 import type { LabelSpot } from './actions';
@@ -16,9 +17,21 @@ export interface Toast {
   message: string;
 }
 
+/** Preview zoom steps: 1 fits the poster in the canvas; more enlarges it (the canvas scrolls). */
+export const ZOOM_STEPS = [1, 1.5, 2, 3, 4] as const;
+
 interface UiState {
   step: StepId;
   setStep: (step: StepId) => void;
+  /**
+   * On narrow screens the properties panel is a drawer: open while something is selected, or
+   * while this is on (the top bar's Properties button). Wide screens always show it.
+   */
+  inspectorOpen: boolean;
+  setInspectorOpen: (open: boolean) => void;
+  /** The preview's zoom (one of ZOOM_STEPS). */
+  zoom: number;
+  setZoom: (zoom: number) => void;
   toasts: Toast[];
   toast: (message: string, tone?: ToastTone) => void;
   dismiss: (id: number) => void;
@@ -30,6 +43,10 @@ const TOAST_MS = 5000;
 export const useUiStore = create<UiState>()((set, get) => ({
   step: 'network',
   setStep: (step) => set({ step }),
+  inspectorOpen: false,
+  setInspectorOpen: (inspectorOpen) => set({ inspectorOpen }),
+  zoom: 1,
+  setZoom: (zoom) => set({ zoom }),
   toasts: [],
   toast: (message, tone = 'info') => {
     const id = nextToast++;

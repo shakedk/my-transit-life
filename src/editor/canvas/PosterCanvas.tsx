@@ -5,8 +5,21 @@
 // one undo step; quick repeats of the same one merge), and selection. Clicking the empty canvas
 // clears the selection. The map follows the routes until the user pans (store.ts autoFit); the
 // "Fit" button brings it back.
+//
+// The toolbar under the poster zooms the preview (the canvas then scrolls), so a small screen can
+// still show and drag every label; when the preview is too small for the labels to be drawn at
+// all, it says so and offers to zoom in.
 
-import { useCallback, useMemo, useState, type CSSProperties } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from 'react';
 import type { LonLat } from '@/domain/geo';
 import { paperMm, posterUnits } from '@/domain/paper';
 import type { PosterView as MapView, Sticker, StopLabel } from '@/domain/poster';
@@ -17,12 +30,30 @@ import {
   type MapStatus,
   type PosterSelection,
 } from '@/poster/PosterView';
-import { moveStop, setLabel, setView, updateSticker } from '../actions';
+import { isStopShown, moveStop, setLabel, setView, updateSticker } from '../actions';
 import { useEditorStore } from '../store';
-import { labelSpots } from '../ui-store';
+import { labelSpots, useUiStore, ZOOM_STEPS } from '../ui-store';
+import { Group } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import styles from './PosterCanvas.module.css';
 import { useStickerImages } from './useStickerImages';
+
+/**
+ * Stop labels smaller than this many CSS pixels are not drawn on screen (the map's MIN_LABEL_PX,
+ * src/map/PosterBraidLayer.ts; the editor does not import the map's layers).
+ */
+export const MIN_LABEL_PX = 4.5;
+
+/** The poster's label size in CSS pixels at a preview `width` px wide. */
+export function labelPixels(labelSize: number, width: number): number {
+  return (labelSize * width) / 1000;
+}
+
+/** The smallest zoom step that draws labels of `labelSize` at a fitted preview `width` px wide. */
+export function zoomForLabels(labelSize: number, width: number): number {
+  const wanted = ZOOM_STEPS.find((z) => labelPixels(labelSize, width * z) >= MIN_LABEL_PX + 0.5);
+  return wanted ?? ZOOM_STEPS.at(-1) ?? 1;
+}
 
 /** The map's status for the caption: quiet unless something needs the user's attention. */
 function statusNote(status: MapStatus | null): string | null {
@@ -84,71 +115,174 @@ export function PosterCanvas() {
     labelSpots.current = placed;
   }, []);
   const [status, setStatus] = useMapStatus();
+  const zoom = useUiStore((s) => s.zoom);
+  const setZoom = useUiStore((s) => s.setZoom);
+  const scroller = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const width = useWidth(frame);
+  const keepCenter = useRef<{ x: number; y: number; zoom: number } | null>(null);
+
+  // Zooming keeps the middle of what is shown in the middle.
+  const zoomTo = (next: number) => {
+    const el = scroller.current;
+    if (el) {
+      keepCenter.current = {
+        x: (el.scrollLeft + el.clientWidth / 2) / Math.max(1, el.scrollWidth),
+        y: (el.scrollTop + el.clientHeight / 2) / Math.max(1, el.scrollHeight),
+        zoom: next,
+      };
+    }
+    setZoom(next);
+  };
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const center = keepCenter.current;
+    if (!el || !center || center.zoom !== zoom) return;
+    keepCenter.current = null;
+    el.scrollLeft = center.x * el.scrollWidth - el.clientWidth / 2;
+    el.scrollTop = center.y * el.scrollHeight - el.clientHeight / 2;
+  }, [zoom]);
 
   const units = posterUnits(poster.layout.paper, poster.layout.orientation);
   const mm = paperMm(poster.layout.paper, poster.layout.orientation);
-  const frameStyle: CSSProperties & Record<'--ratio', string> = {
+  const frameStyle: CSSProperties & Record<'--ratio' | '--zoom', string> = {
     '--ratio': String(units.width / units.height),
+    '--zoom': String(zoom),
   };
   const selectedRoute =
     selection?.kind === 'route' ? poster.routes.find((r) => r.id === selection.id) : undefined;
   const note = statusNote(status);
+  const hasLabels = poster.stops.some((s) => s.label.visible && isStopShown(s));
+  const labelsTooSmall =
+    hasLabels && width > 0 && labelPixels(poster.style.labelSize, width) < MIN_LABEL_PX;
+  const index = ZOOM_STEPS.findIndex((z) => z >= zoom);
+  const zoomIn = ZOOM_STEPS[index + 1];
+  const zoomOut = index > 0 ? ZOOM_STEPS[index - 1] : undefined;
 
   return (
-    <div
-      className={styles.canvas}
-      onPointerDown={(event) => {
-        if (event.target === event.currentTarget) select(null);
-      }}
-    >
-      <div className={styles.stage} style={frameStyle}>
-        <div className={styles.frame} data-selected={selection ? selection.kind : undefined}>
-          <PosterView
-            poster={poster}
-            mapboxToken={token}
-            interactive
-            selection={selection}
-            stickerImages={stickerImages}
-            onViewChange={onViewChange}
-            onSelect={onSelect}
-            onStopMove={onStopMove}
-            onLabelMove={onLabelMove}
-            onStickerChange={onStickerChange}
-            onLabelsPlaced={onLabelsPlaced}
-            onMapStatus={setStatus}
-            className={styles.poster}
-          />
+    <div className={styles.wrap}>
+      <div
+        ref={scroller}
+        className={styles.canvas}
+        data-zoom={zoom}
+        data-testid="poster-canvas"
+        onPointerDown={(event) => {
+          if (event.target === event.currentTarget) select(null);
+        }}
+      >
+        <div className={styles.stage} style={frameStyle}>
+          <div
+            ref={frame}
+            className={styles.frame}
+            data-selected={selection ? selection.kind : undefined}
+          >
+            <PosterView
+              poster={poster}
+              mapboxToken={token}
+              interactive
+              selection={selection}
+              stickerImages={stickerImages}
+              onViewChange={onViewChange}
+              onSelect={onSelect}
+              onStopMove={onStopMove}
+              onLabelMove={onLabelMove}
+              onStickerChange={onStickerChange}
+              onLabelsPlaced={onLabelsPlaced}
+              onMapStatus={setStatus}
+              className={styles.poster}
+            />
+          </div>
         </div>
-        <div className={styles.caption}>
-          <p className={styles.paper}>
-            {poster.layout.paper} ·{' '}
-            {poster.layout.orientation === 'portrait' ? 'Portrait' : 'Landscape'} · {mm.width} ×{' '}
-            {mm.height} mm
-          </p>
-          {note ? (
-            <output
-              className={styles.note}
-              data-testid="map-note"
-              title="Select a stop to show its label and drag it into place, or hide some stops."
-            >
-              {note}
-            </output>
-          ) : null}
-          {poster.routes.length > 0 ? (
+      </div>
+      <div className={styles.caption}>
+        <p className={styles.paper}>
+          {poster.layout.paper} ·{' '}
+          {poster.layout.orientation === 'portrait' ? 'Portrait' : 'Landscape'} · {mm.width} ×{' '}
+          {mm.height} mm
+        </p>
+        {labelsTooSmall ? (
+          <output className={styles.note} data-testid="labels-too-small">
+            Labels are too small to show at this size
             <button
               type="button"
-              className={styles.fit}
-              onClick={() => fit(selectedRoute ? [selectedRoute.id] : undefined)}
-              title="Center and zoom the map on the routes"
+              className={styles.noteAction}
+              onClick={() =>
+                zoomTo(Math.max(zoom, zoomForLabels(poster.style.labelSize, width / zoom)))
+              }
             >
-              <Icon name="fit" size={14} />
-              {selectedRoute ? `Fit to ${selectedRoute.shortName || 'route'}` : 'Fit to routes'}
+              Zoom in
             </button>
-          ) : null}
-        </div>
+          </output>
+        ) : note ? (
+          <output
+            className={styles.note}
+            data-testid="map-note"
+            title="Select a stop to show its label and drag it into place, or hide some stops."
+          >
+            {note}
+          </output>
+        ) : null}
+        {poster.routes.length > 0 ? (
+          <button
+            type="button"
+            className={styles.pill}
+            onClick={() => fit(selectedRoute ? [selectedRoute.id] : undefined)}
+            title="Center and zoom the map on the routes"
+          >
+            <Icon name="fit" size={14} />
+            {selectedRoute ? `Fit to ${selectedRoute.shortName || 'route'}` : 'Fit to routes'}
+          </button>
+        ) : null}
+        <Group label="Preview zoom" className={styles.zoom}>
+          <button
+            type="button"
+            className={styles.zoomButton}
+            aria-label="Zoom out the preview"
+            title="Zoom out"
+            disabled={zoomOut === undefined}
+            onClick={() => zoomOut !== undefined && zoomTo(zoomOut)}
+          >
+            <Icon name="minus" size={14} />
+          </button>
+          <button
+            type="button"
+            className={styles.zoomValue}
+            title="Fit the poster in the window"
+            aria-label={`Preview at ${Math.round(zoom * 100)}%: fit to window`}
+            disabled={zoom === 1}
+            onClick={() => zoomTo(1)}
+          >
+            {zoom === 1 ? 'Fit' : `${Math.round(zoom * 100)}%`}
+          </button>
+          <button
+            type="button"
+            className={styles.zoomButton}
+            aria-label="Zoom in the preview"
+            title="Zoom in"
+            disabled={zoomIn === undefined}
+            onClick={() => zoomIn !== undefined && zoomTo(zoomIn)}
+          >
+            <Icon name="plus" size={14} />
+          </button>
+        </Group>
       </div>
     </div>
   );
+}
+
+/** An element's width in CSS pixels, kept up to date. */
+function useWidth(ref: RefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const update = () => setWidth(Math.round(el.getBoundingClientRect().width));
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
 }
 
 /** The map's last status, kept only when a field the caption shows changed. */

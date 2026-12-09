@@ -1,15 +1,17 @@
 'use client';
 // The editor's top bar: home, the poster's name (click to rename), its network, undo/redo, the
-// save status, poster-file import/export, and Export (print export arrives in phase 3).
+// save status, poster-file import/export, and Export (the print export dialog, PrintExport). On
+// narrow screens it condenses: Import and Save file show only their icons, and a Properties
+// button opens the properties drawer.
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { setName } from './actions';
-import { ExportDialog } from './ExportDialog';
 import { exportPosterJson, importPosterJson } from './io/file-actions';
 import { MAX_IMPORT_BYTES } from './io/poster-file';
+import { PrintExport } from './PrintExport';
 import { useEditorStore, type SaveStatus } from './store';
-import { toast } from './ui-store';
+import { toast, useUiStore } from './ui-store';
 import { Badge, Button, Group, IconButton, cx } from './ui/controls';
 import { Icon, type IconName } from './ui/Icon';
 import { Logo } from './ui/Logo';
@@ -95,6 +97,30 @@ function SaveIndicator() {
   );
 }
 
+/** Opens and closes the properties drawer (shown only on narrow screens). */
+function PropertiesToggle() {
+  const selected = useEditorStore((s) => s.selection !== null);
+  const select = useEditorStore((s) => s.select);
+  const open = useUiStore((s) => s.inspectorOpen);
+  const setOpen = useUiStore((s) => s.setInspectorOpen);
+  const shown = open || selected;
+  return (
+    <IconButton
+      icon="panel"
+      label={shown ? 'Hide properties' : 'Show properties'}
+      pressed={shown}
+      aria-controls="inspector"
+      className={styles.drawerOnly}
+      onClick={() => {
+        if (shown) {
+          select(null);
+          setOpen(false);
+        } else setOpen(true);
+      }}
+    />
+  );
+}
+
 export function TopBar() {
   const network = useEditorStore((s) => s.poster.network);
   const canUndo = useEditorStore((s) => s.canUndo);
@@ -172,22 +198,30 @@ export function TopBar() {
           busy={importing}
           onClick={() => fileInput.current?.click()}
           title="Open a poster file (.json)"
+          className={styles.fileButton}
         >
-          Import
+          <span className={styles.buttonText}>Import</span>
         </Button>
         <Button
           variant="ghost"
           icon="download"
           onClick={() => void exportPosterJson(useEditorStore.getState().poster)}
           title="Download this poster as a file (.json)"
+          className={styles.fileButton}
         >
-          Save file
+          <span className={styles.buttonText}>Save file</span>
         </Button>
-        <Button variant="primary" icon="export" onClick={() => setExportOpen(true)}>
+        <PropertiesToggle />
+        <Button
+          variant="primary"
+          icon="export"
+          aria-haspopup="dialog"
+          onClick={() => setExportOpen(true)}
+        >
           Export
         </Button>
       </div>
-      <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
+      {exportOpen ? <PrintExport onClose={() => setExportOpen(false)} /> : null}
     </header>
   );
 }

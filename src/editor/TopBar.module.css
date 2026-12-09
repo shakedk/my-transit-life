@@ -115,7 +115,7 @@
 }
 
 .network {
-  flex: 0 100 auto;
+  flex: 0 1 auto;
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -123,7 +123,12 @@
   padding-left: 0.25rem;
 }
 
+.network > :last-child {
+  flex: none;
+}
+
 .networkName {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -159,12 +164,31 @@
   white-space: nowrap;
 }
 
+/* Shown only where the properties panel is a drawer. */
+.bar .drawerOnly {
+  display: none;
+}
+
+@media (max-width: 1180px) {
+  .bar .drawerOnly {
+    display: inline-grid;
+  }
+}
+
+/* Narrower: the network's name, the save text and the file buttons' words go (their names stay
+   for screen readers and in tooltips). */
 @media (max-width: 1100px) {
+  .bar {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0.75rem;
+  }
+
   .networkName {
     display: none;
   }
 
-  .save span {
+  .save span,
+  .buttonText {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -175,5 +199,16 @@
 
   .save {
     min-width: 0;
+  }
+
+  .bar .fileButton {
+    padding-inline: 0.5rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .divider,
+  .network {
+    display: none;
   }
 }

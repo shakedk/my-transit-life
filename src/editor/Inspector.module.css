@@ -1,5 +1,6 @@
 .inspector {
   grid-area: inspector;
+  position: relative;
   min-height: 0;
   overflow-y: auto;
   background: var(--surface);
@@ -199,26 +200,47 @@
   color: var(--text-3);
 }
 
+/* Shown only where the panel is a drawer (narrow screens). */
+.header .drawerOnly {
+  display: none;
+}
+
+/* Narrow screens: a drawer column beside the poster (1024 px) or a sheet under it (768 px). It
+   takes its own space, so the poster shrinks instead of being covered. Closed, it takes none. */
 @media (max-width: 1180px) {
   .inspector {
-    position: absolute;
-    top: 3.5rem;
-    right: 0;
-    bottom: 0;
-    z-index: 4;
-    width: min(20rem, 60vw);
-    border-left: 1px solid var(--border);
-    box-shadow: var(--shadow-3);
-    transform: translateX(100%);
-    visibility: hidden;
-    transition:
-      transform var(--med) var(--ease),
-      visibility 0s linear var(--med);
+    display: none;
+    width: 18rem;
   }
 
   .open {
-    transform: none;
-    visibility: visible;
-    transition: transform var(--med) var(--ease);
+    display: block;
+    animation: drawer-in var(--med) var(--ease);
+  }
+
+  .header .drawerOnly {
+    display: inline-grid;
+  }
+}
+
+@media (max-width: 900px) {
+  .inspector {
+    width: auto;
+    max-height: min(46dvh, 30rem);
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -6px 18px rgb(24 22 16 / 7%);
+  }
+}
+
+@media (max-width: 640px) {
+  .inspector {
+    max-height: none;
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    opacity: 0;
   }
 }

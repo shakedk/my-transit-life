@@ -58,14 +58,29 @@ const ANCHOR_LABELS: Record<(typeof TEXT_ANCHORS)[number], string> = {
   end: 'Right',
 };
 
+/** Closes the panel: clears the selection, and closes the drawer on narrow screens. */
+function useClosePanel(): () => void {
+  const select = useEditorStore((s) => s.select);
+  const setInspectorOpen = useUiStore((s) => s.setInspectorOpen);
+  return () => {
+    select(null);
+    setInspectorOpen(false);
+  };
+}
+
 function Header({
   kind,
   title,
   onClose,
+  closeLabel = 'Clear selection (Esc)',
+  drawerOnly = false,
 }: {
   kind: string;
   title: ReactNode;
   onClose?: () => void;
+  closeLabel?: string;
+  /** The close button shows only where the panel is a drawer. */
+  drawerOnly?: boolean;
 }) {
   return (
     <div className={styles.header}>
@@ -73,7 +88,14 @@ function Header({
         <span className={styles.kind}>{kind}</span>
         <h2 className={styles.title}>{title}</h2>
       </div>
-      {onClose ? <IconButton icon="close" label="Clear selection (Esc)" onClick={onClose} /> : null}
+      {onClose ? (
+        <IconButton
+          icon="close"
+          label={closeLabel}
+          onClick={onClose}
+          className={drawerOnly ? styles.drawerOnly : undefined}
+        />
+      ) : null}
     </div>
   );
 }
@@ -82,11 +104,18 @@ function PosterPanel({ poster }: { poster: Poster }) {
   const update = useEditorStore((s) => s.update);
   const fit = useEditorStore((s) => s.fit);
   const setStep = useUiStore((s) => s.setStep);
+  const close = useClosePanel();
   const mm = paperMm(poster.layout.paper, poster.layout.orientation);
   const shown = poster.stops.filter(isStopShown).length;
   return (
     <>
-      <Header kind="Poster" title={poster.name || 'Untitled poster'} />
+      <Header
+        kind="Poster"
+        title={poster.name || 'Untitled poster'}
+        onClose={close}
+        closeLabel="Close properties"
+        drawerOnly
+      />
       <Section title="Details">
         <TextField
           label="Name in My posters"
@@ -179,7 +208,7 @@ function PosterPanel({ poster }: { poster: Poster }) {
 function RoutePanel({ poster, routeId }: { poster: Poster; routeId: string }) {
   const update = useEditorStore((s) => s.update);
   const fit = useEditorStore((s) => s.fit);
-  const select = useEditorStore((s) => s.select);
+  const close = useClosePanel();
   const setStep = useUiStore((s) => s.setStep);
   const route = poster.routes.find((r) => r.id === routeId);
   if (!route) return null;
@@ -196,7 +225,7 @@ function RoutePanel({ poster, routeId }: { poster: Poster; routeId: string }) {
             <span>{route.name || `${MODE_LABELS[route.mode]} ${route.shortName}`}</span>
           </span>
         }
-        onClose={() => select(null)}
+        onClose={close}
       />
       <Section title="Color">
         <Group label="Quick colors" className={styles.swatches}>
@@ -279,6 +308,7 @@ function StopPanel({
 }) {
   const update = useEditorStore((s) => s.update);
   const select = useEditorStore((s) => s.select);
+  const close = useClosePanel();
   const stop = poster.stops.find((s) => s.id === stopId);
   if (!stop) return null;
   const shown = isStopShown(stop);
@@ -289,7 +319,7 @@ function StopPanel({
   const key = `stop.${stop.id}`;
   return (
     <>
-      <Header kind="Stop" title={stop.name} onClose={() => select(null)} />
+      <Header kind="Stop" title={stop.name} onClose={close} />
       <Section title="Stop">
         <Switch
           label="Show this stop"
@@ -461,7 +491,7 @@ function StopPanel({
 
 function StickerPanel({ poster, stickerId }: { poster: Poster; stickerId: string }) {
   const update = useEditorStore((s) => s.update);
-  const select = useEditorStore((s) => s.select);
+  const close = useClosePanel();
   const checkpoint = useEditorStore((s) => s.checkpoint);
   const [flipping, setFlipping] = useState(false);
   const index = poster.stickers.findIndex((s) => s.id === stickerId);
@@ -487,7 +517,7 @@ function StickerPanel({ poster, stickerId }: { poster: Poster; stickerId: string
 
   return (
     <>
-      <Header kind="Sticker" title={stickerName(sticker.source)} onClose={() => select(null)} />
+      <Header kind="Sticker" title={stickerName(sticker.source)} onClose={close} />
       <Section title="Sticker">
         <div className={styles.stickerPreview}>
           <StickerThumb source={sticker.source} className={styles.stickerPreviewThumb} />
@@ -582,6 +612,7 @@ function StickerPanel({ poster, stickerId }: { poster: Poster; stickerId: string
 export function Inspector() {
   const poster = useEditorStore((s) => s.poster);
   const selection = useEditorStore((s) => s.selection);
+  const drawerOpen = useUiStore((s) => s.inspectorOpen);
   let body: ReactNode;
   switch (selection?.kind) {
     case 'route':
@@ -599,7 +630,8 @@ export function Inspector() {
   }
   return (
     <aside
-      className={cx(styles.inspector, selection && styles.open)}
+      id="inspector"
+      className={cx(styles.inspector, (selection || drawerOpen) && styles.open)}
       aria-label="Properties"
       data-testid="inspector"
     >
