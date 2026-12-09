@@ -3,7 +3,8 @@
 //   - networks: sample ids end in `~sample` (SAMPLE_ID_SUFFIX), anything else is live;
 //   - routes: live keys are Transitland's numeric ids, sample keys are Onestop ids (`r-…`).
 // Searching lists live matches first, then sample ones. When live data is off or fails, a
-// search still answers with the samples and says why in `notice`.
+// search still answers with the samples and says why in `notice`. Nothing here turns live data
+// off for the rest of the page: only the server saying it has no key does (see liveStatus).
 
 import {
   NetworkError,
@@ -11,16 +12,21 @@ import {
   type NetworkProvider,
   type NetworkSummary,
 } from '@/domain/network';
-import { LIVE_ROUTE_ID, MIN_SEARCH_LENGTH, type LiveProvider } from './live-provider';
+import {
+  MIN_SEARCH_LENGTH,
+  LIVE_ROUTE_ID,
+  type LiveProvider,
+  type LiveStatus,
+} from './live-provider';
 import { isSampleNetworkId, type SampleProvider } from './sample-provider';
+
+export type { LiveStatus } from './live-provider';
 
 /** Networks for a search, and a sentence for the user when live data could not be used. */
 export interface NetworkSearchResult {
   networks: NetworkSummary[];
   notice: string | null;
 }
-
-export type LiveStatus = 'available' | 'unavailable';
 
 /** The app's provider: the NetworkProvider contract plus what the pickers need. */
 export interface AppNetworkProvider extends NetworkProvider {
@@ -31,30 +37,33 @@ export interface AppNetworkProvider extends NetworkProvider {
    * result) for the poster's network: live search results carry a generic credit.
    */
   getNetwork(networkId: string, options?: CallOptions): Promise<NetworkSummary>;
-  /** Whether live Transitland data can be used. Checked once per page. */
+  /** Whether live Transitland data can be used (see LiveProvider.liveStatus). */
   liveStatus(options?: CallOptions): Promise<LiveStatus>;
 }
 
 export const LIVE_OFF_NOTICE =
   'Live transit data is not available on this server, so only the sample networks are listed.';
 
+export const UNREACHABLE_NOTICE =
+  'Could not reach the server for live data, so only the sample networks are listed. Try again in a moment.';
+
 function isAbort(error: unknown, signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true || (error instanceof DOMException && error.name === 'AbortError');
 }
 
+/** The notice for a live search that failed: the server's reason, then what we show instead. */
+function failureNotice(error: unknown): string {
+  const reason = error instanceof NetworkError ? error.message : 'Live search failed.';
+  return /sample networks/iu.test(reason) ? reason : `${reason} Showing the sample networks only.`;
+}
+
 export function createAppProvider(live: LiveProvider, sample: SampleProvider): AppNetworkProvider {
-  // Set when a live call says the server has no key: no point asking again on this page.
-  let liveOff = false;
+  // The last status the server gave, for `source` only.
+  let lastStatus: LiveStatus | undefined;
 
   async function liveStatus(options?: CallOptions): Promise<LiveStatus> {
-    if (liveOff) return 'unavailable';
-    return (await live.isAvailable(options)) ? 'available' : 'unavailable';
-  }
-
-  /** Remembers a live 'unavailable' answer and passes every error on. */
-  function noteLiveError(error: unknown): never {
-    if (error instanceof NetworkError && error.code === 'unavailable') liveOff = true;
-    throw error;
+    lastStatus = await live.liveStatus(options);
+    return lastStatus;
   }
 
   const forNetwork = (networkId: string): NetworkProvider & Pick<LiveProvider, 'getNetwork'> =>
@@ -69,24 +78,21 @@ export function createAppProvider(live: LiveProvider, sample: SampleProvider): A
     const samples = await sample.listNetworks(search, options);
     const status = await liveStatus(options);
     if (status === 'unavailable') return { networks: samples, notice: LIVE_OFF_NOTICE };
+    if (status === 'unreachable') return { networks: samples, notice: UNREACHABLE_NOTICE };
     if (search.trim().length < MIN_SEARCH_LENGTH) return { networks: samples, notice: null };
     try {
-      const found = await live.listNetworks(search, options).catch(noteLiveError);
+      const found = await live.listNetworks(search, options);
       return { networks: [...found, ...samples], notice: null };
     } catch (error) {
       if (isAbort(error, options?.signal)) throw error;
-      const reason = error instanceof NetworkError ? error.message : 'Live search failed.';
-      return {
-        networks: samples,
-        notice: liveOff ? LIVE_OFF_NOTICE : `${reason} Showing the sample networks only.`,
-      };
+      return { networks: samples, notice: failureNotice(error) };
     }
   }
 
   return {
-    /** Live data until a live call says it is off; the samples answer whatever is theirs. */
+    /** Live data unless the server said it has none; the samples answer whatever is theirs. */
     get source() {
-      return liveOff ? 'sample' : 'transitland';
+      return lastStatus === 'unavailable' ? 'sample' : 'transitland';
     },
     searchNetworks,
     liveStatus,
@@ -96,19 +102,19 @@ export function createAppProvider(live: LiveProvider, sample: SampleProvider): A
     },
 
     getNetwork(networkId, options) {
-      return forNetwork(networkId).getNetwork(networkId, options).catch(noteLiveError);
+      return forNetwork(networkId).getNetwork(networkId, options);
     },
 
     listRoutes(networkId, options) {
-      return forNetwork(networkId).listRoutes(networkId, options).catch(noteLiveError);
+      return forNetwork(networkId).listRoutes(networkId, options);
     },
 
     getRouteGeometry(routeId, options) {
-      return forRoute(routeId).getRouteGeometry(routeId, options).catch(noteLiveError);
+      return forRoute(routeId).getRouteGeometry(routeId, options);
     },
 
     listStops(routeId, options) {
-      return forRoute(routeId).listStops(routeId, options).catch(noteLiveError);
+      return forRoute(routeId).listStops(routeId, options);
     },
   };
 }

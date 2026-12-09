@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { NetworkSummary, RouteSummary } from '@/domain/network';
-import { createAppProvider, LIVE_OFF_NOTICE } from './app-provider';
+import { createAppProvider, LIVE_OFF_NOTICE, UNREACHABLE_NOTICE } from './app-provider';
 import { createLiveProvider } from './live-provider';
 import { BVG_SAMPLE, diskSampleProvider, LONDON_SAMPLE, requestUrl } from './test-samples';
 
@@ -33,7 +33,7 @@ function setup(api: Api) {
     return Promise.resolve(api(url.pathname, url));
   });
   const provider = createAppProvider(
-    createLiveProvider({ fetch: fetchMock }),
+    createLiveProvider({ fetch: fetchMock, sleep: () => Promise.resolve() }),
     diskSampleProvider(),
   );
   return { provider, fetchMock };
@@ -92,15 +92,48 @@ describe('app provider: search', () => {
     expect(result.notice).toBe('Too slow. Showing the sample networks only.');
   });
 
-  it('remembers when a live call says the key is gone', async () => {
-    const { provider } = setup((path) =>
-      path === '/api/status'
-        ? Response.json({ live: true })
-        : Response.json({ error: { code: 'unavailable', message: 'No key.' } }, { status: 503 }),
-    );
+  it("shows the server's own reason when a live call is unavailable, and keeps trying live", async () => {
+    let spent = true;
+    const daily = "Live data has reached today's limit. The sample networks still work.";
+    const { provider } = setup((path) => {
+      if (path === '/api/status') return Response.json({ live: true });
+      if (spent) {
+        return Response.json({ error: { code: 'unavailable', message: daily } }, { status: 503 });
+      }
+      return Response.json({ networks: [liveBvg] });
+    });
+    expect(await provider.searchNetworks('bvg')).toMatchObject({ notice: daily });
+    expect(await provider.liveStatus()).toBe('available');
     expect(provider.source).toBe('transitland');
-    expect((await provider.searchNetworks('bvg')).notice).toBe(LIVE_OFF_NOTICE);
-    expect(await provider.liveStatus()).toBe('unavailable');
+    spent = false;
+    const result = await provider.searchNetworks('bvg');
+    expect(result.notice).toBeNull();
+    expect(result.networks[0]?.id).toBe(BVG);
+  });
+
+  it('one failed status check does not turn live data off for the page', async () => {
+    let up = false;
+    const { provider } = setup((path) => {
+      if (path === '/api/status') {
+        return up
+          ? Response.json({ live: true })
+          : new Response('<html>oops</html>', { status: 500 });
+      }
+      return Response.json({ networks: [liveBvg] });
+    });
+    const first = await provider.searchNetworks('bvg');
+    expect(first.notice).toBe(UNREACHABLE_NOTICE);
+    expect(first.networks.map((n) => n.id)).toEqual([BVG_SAMPLE]);
+    up = true;
+    const second = await provider.searchNetworks('bvg');
+    expect(second.notice).toBeNull();
+    expect(second.networks.map((n) => n.id)).toEqual([BVG, BVG_SAMPLE]);
+  });
+
+  it('reports the samples as the source once the server says it has no key', async () => {
+    const { provider } = setup(noKey);
+    expect(provider.source).toBe('transitland');
+    await provider.searchNetworks('bvg');
     expect(provider.source).toBe('sample');
   });
 
