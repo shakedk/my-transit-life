@@ -33,20 +33,35 @@ function plan(overrides: Partial<Parameters<typeof planExport>[0]> = {}): Export
 }
 
 /** Counts how many copy rects cover each pixel of `area` (sampled on a grid of every pixel). */
-function coverage(p: ExportPlan): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const band of p.bands) {
-    for (const tile of band.tiles) {
-      const r = tile.copy;
-      for (let y = r.y; y < r.y + r.height; y += 1) {
-        for (let x = r.x; x < r.x + r.width; x += 1) {
-          const key = `${x},${y}`;
-          counts.set(key, (counts.get(key) ?? 0) + 1);
-        }
+/**
+ * How tiles copy pixels: `size` is the number of pixels covered at least once, and `most` the
+ * highest number of tiles copying one pixel (1 = no pixel is drawn twice). Counted in a typed
+ * array over the tiles' bounding box and checked once, because a string-keyed map and one
+ * `expect` per pixel (millions at A4) took over 10 s on CI.
+ */
+function coverage(p: ExportPlan): { size: number; most: number } {
+  const rects = p.bands.flatMap((band) => band.tiles.map((tile) => tile.copy));
+  if (rects.length === 0) return { size: 0, most: 0 };
+  const x0 = Math.min(...rects.map((r) => r.x));
+  const y0 = Math.min(...rects.map((r) => r.y));
+  const width = Math.max(...rects.map((r) => r.x + r.width)) - x0;
+  const height = Math.max(...rects.map((r) => r.y + r.height)) - y0;
+  const counts = new Uint8Array(width * height);
+  for (const r of rects) {
+    for (let y = r.y - y0; y < r.y - y0 + r.height; y += 1) {
+      for (let x = r.x - x0; x < r.x - x0 + r.width; x += 1) {
+        const i = y * width + x;
+        counts[i] = (counts[i] ?? 0) + 1;
       }
     }
   }
-  return counts;
+  let size = 0;
+  let most = 0;
+  for (const n of counts) {
+    if (n > 0) size += 1;
+    if (n > most) most = n;
+  }
+  return { size, most };
 }
 
 const contains = (outer: PixelRect, inner: PixelRect): boolean =>
@@ -188,7 +203,7 @@ describe('the tile plan', () => {
     expect(p.tileCount).toBeGreaterThan(4);
     const counts = coverage(p);
     expect(counts.size).toBe(p.map.width * p.map.height);
-    for (const n of counts.values()) expect(n).toBe(1);
+    expect(counts.most).toBe(1);
     for (const band of p.bands) {
       for (const tile of band.tiles) {
         expect(contains(p.map, tile.copy)).toBe(true);
@@ -310,7 +325,7 @@ describe('print shop: bleed and crop marks', () => {
     // Tiles cover the whole bleed box exactly once.
     const counts = coverage(shop);
     expect(counts.size).toBe(shop.map.width * shop.map.height);
-    for (const n of counts.values()) expect(n).toBe(1);
+    expect(counts.most).toBe(1);
     // ...each placed relative to the poster's map box (the view's center), not the bleed's.
     for (const tile of shop.bands.flatMap((b) => b.tiles)) {
       const cx = tile.render.x + tile.render.width / 2;
