@@ -100,16 +100,22 @@ function ellipsize(line: string, maxWidth: number, font: FontSpec, measure: Meas
   return chars.join('').trimEnd() + ELLIPSIS;
 }
 
+/** The size search's steps (enough for a hundredth of a unit). */
+const SIZE_STEPS = 14;
+
 /**
  * The largest size (from style.size down to style.minSize) at which `text` wraps into at most
  * maxLines lines inside `box`. When even the minimum does not fit, the text is cut with an
- * ellipsis at maxLines.
+ * ellipsis at maxLines, unless `options.whole`: then it keeps every word, in as many lines as the
+ * box holds, shrinking below the minimum if it must (the data and map credits: a license can
+ * require every word, and an incomplete credit's last words are the warning).
  */
 export function fitText(
   text: string,
   style: TextStyle,
   box: { width: number; height: number },
   measure: Measure,
+  options: { whole?: boolean } = {},
 ): FittedText {
   const value = displayText(text, style);
   const at = (size: number): string[] => wrapText(value, box.width, fontOf(style, size), measure);
@@ -121,7 +127,7 @@ export function fitText(
   let lo = min;
   let hi = max;
   let best: FittedText | null = null;
-  for (let i = 0; i < 14; i += 1) {
+  for (let i = 0; i < SIZE_STEPS; i += 1) {
     const mid = (lo + hi) / 2;
     lines = at(mid);
     if (fits(lines, mid, style, box.height)) {
@@ -132,6 +138,7 @@ export function fitText(
     }
   }
   if (best) return { size: Math.floor(best.size * 100) / 100, lines: best.lines };
+  if (options.whole) return fitWhole(value, style, box, measure);
   // Even the smallest size overflows: keep maxLines lines (or what the height holds), cut the last.
   lines = at(min);
   const room = Math.max(
@@ -145,6 +152,38 @@ export function fitText(
     lines = kept;
   }
   return { size: min, lines };
+}
+
+/**
+ * Every word of `value`, in any number of lines, at the largest size up to style.minSize whose
+ * lines fit the box's height. Should not even a hundredth of the minimum fit (an empty box), the
+ * lines overflow the box rather than lose words.
+ */
+function fitWhole(
+  value: string,
+  style: TextStyle,
+  box: { width: number; height: number },
+  measure: Measure,
+): FittedText {
+  const at = (size: number): string[] => wrapText(value, box.width, fontOf(style, size), measure);
+  const fitsHeight = (lines: string[], size: number): boolean =>
+    lines.length * size * style.lineHeight <= box.height * 1.001;
+  const min = Math.min(style.minSize, style.size);
+  let lo = min / 100;
+  let hi = min;
+  let best: FittedText | null = null;
+  for (let i = 0; i < SIZE_STEPS; i += 1) {
+    const mid = (lo + hi) / 2;
+    const lines = at(mid);
+    if (fitsHeight(lines, mid)) {
+      best = { size: mid, lines };
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  if (best) return { size: Math.floor(best.size * 1000) / 1000, lines: best.lines };
+  return { size: lo, lines: at(lo) };
 }
 
 // --- Legend -----------------------------------------------------------------------------------
@@ -334,7 +373,9 @@ export function badgeTextBox(rect: Rect): { width: number; height: number } {
 function fitItem(item: FrameItem, measure: Measure): FittedItem {
   if (item.kind === 'rect') return item;
   if (item.kind === 'text') {
-    return { ...item, fitted: fitText(item.text, item.style, item.rect, measure) };
+    // The credits are never cut: a license may need every word (see fitText).
+    const whole = item.id === 'attribution';
+    return { ...item, fitted: fitText(item.text, item.style, item.rect, measure, { whole }) };
   }
   if (item.kind === 'badge') {
     return { ...item, fitted: fitText(item.text, item.style, badgeTextBox(item.rect), measure) };

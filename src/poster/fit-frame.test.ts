@@ -11,6 +11,7 @@ import {
   type Measure,
 } from './fit-frame';
 import type { LegendEntry, TextStyle } from './layout-spec';
+import { LAYOUT_IDS } from '@/domain/poster';
 import { tinyPoster } from './test-poster';
 
 /** A monospace font: every character is half the size wide. */
@@ -89,6 +90,53 @@ describe('fitText', () => {
     expect(fitted.size).toBe(10);
     expect(fitted.lines).toHaveLength(1);
     expect(fitted.lines[0]?.endsWith('…')).toBe(true);
+  });
+
+  it('never cuts whole text: more lines, then smaller than the minimum', () => {
+    const credit = 'Data: one two three four five six seven eight. Check the data license.';
+    const box = { width: 40, height: 10 };
+    const fitted = fitText(credit, style({ maxLines: 1, minSize: 10 }), box, mono, {
+      whole: true,
+    });
+    expect(fitted.lines.join(' ')).toBe(credit);
+    expect(fitted.lines.some((line) => line.includes('…'))).toBe(false);
+    expect(fitted.size).toBeLessThan(10);
+    expect(fitted.lines.length * fitted.size).toBeLessThanOrEqual(box.height * 1.001);
+    for (const line of fitted.lines) {
+      expect(
+        mono(line, { family: '', weight: 400, size: fitted.size, tracking: 0 }),
+      ).toBeLessThanOrEqual(box.width);
+    }
+    // Text that fits keeps the usual sizes.
+    expect(fitText('Hi', style(), { width: 200, height: 40 }, mono, { whole: true })).toEqual({
+      size: 20,
+      lines: ['Hi'],
+    });
+  });
+
+  it('prints a 500-character credit whole in every layout and paper', () => {
+    const credit = `${'Data: Operator, CC BY 4.0. '.repeat(16)}Check the data license before printing: https://www.transit.land/operators/o-abc-operator`;
+    for (const layout of LAYOUT_IDS) {
+      for (const orientation of ['portrait', 'landscape'] as const) {
+        const poster = tinyPoster();
+        const doc = {
+          ...poster,
+          layout: { ...poster.layout, id: layout, orientation },
+          network: poster.network ? { ...poster.network, attribution: credit } : poster.network,
+        };
+        const fitted = fitFrame(
+          computeFrame(doc, { mapBackground: '#ffffff', mapAttribution: null }),
+          mono,
+        );
+        const item = [...fitted.under, ...fitted.over].find((i) => i.id === 'attribution');
+        if (!item || item.kind !== 'text') throw new Error(`no credit in ${layout}`);
+        const printed = item.fitted.lines.join(' ');
+        expect(`${layout}: ${printed}`).toContain(
+          'https://www.transit.land/operators/o-abc-operator',
+        );
+        expect(`${layout}: ${printed}`).not.toContain('…');
+      }
+    }
   });
 
   it('uppercases when the style says so', () => {
