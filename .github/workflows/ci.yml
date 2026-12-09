@@ -22,6 +22,8 @@ jobs:
       contents: read
     env:
       NEXT_TELEMETRY_DISABLED: '1'
+      # The dev pages e2e drives (/dev/poster, /dev/export) are off in production builds.
+      TRANSIT_LIFE_DEV_PAGES: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

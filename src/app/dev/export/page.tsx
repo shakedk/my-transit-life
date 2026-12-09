@@ -1,10 +1,11 @@
 // /dev/export: the print export's preview page (phase 3, export). A sample poster, the real
 // ExportDialog, and a test handle for e2e/export.spec.ts. Sample data only: no API, no key.
-// Like /dev/poster it is on in every build (e2e runs the production build); set
-// TRANSIT_LIFE_HIDE_DEV_PAGES=1 at run time to turn it off. Search engines are told to skip it.
+// Like /dev/poster: off in production unless TRANSIT_LIFE_DEV_PAGES=1 (the e2e server sets it),
+// on in dev (../dev-pages.ts). Search engines are told to skip it.
 
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { devPagesEnabled } from '../dev-pages';
 import { ExportPreview } from '@/export/dev/ExportPreview';
 import { parsePreviewParams } from '@/poster/dev/params';
 
@@ -20,7 +21,7 @@ export default async function DevExportPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if (process.env['TRANSIT_LIFE_HIDE_DEV_PAGES'] === '1') notFound();
+  if (!devPagesEnabled(process.env)) notFound();
   const params = parsePreviewParams(await searchParams);
   return <ExportPreview params={params} />;
 }

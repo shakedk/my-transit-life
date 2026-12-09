@@ -3,7 +3,9 @@ import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/te
 // End-to-end tests: start the production build (`pnpm build` first; `pnpm check` does) and
 // check it in a real Chromium. They use the bundled sample data and the plain background, so
 // they need no network and no keys.
-// E2E_PORT lets several checkouts run e2e at the same time without sharing a server.
+// E2E_PORT lets several checkouts run e2e at the same time without sharing a server. A server
+// already on the port is reused outside CI: start it with TRANSIT_LIFE_DEV_PAGES=1, or the dev
+// pages the map and export specs use answer 404.
 const port = Number(process.env['E2E_PORT'] ?? 3100);
 const url = `http://localhost:${port}`;
 
@@ -30,6 +32,8 @@ const config: PlaywrightTestConfig = defineConfig({
   ],
   webServer: {
     command: `pnpm exec next start --port ${port}`,
+    // The dev pages (/dev/poster, /dev/export) are off in production builds; e2e drives them.
+    env: { TRANSIT_LIFE_DEV_PAGES: '1' },
     url,
     reuseExistingServer: !process.env['CI'],
     timeout: 60_000,
