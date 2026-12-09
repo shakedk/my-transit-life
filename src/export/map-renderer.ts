@@ -191,6 +191,8 @@ export class MapRenderer {
       onLabelsHidden: null,
       // Labels are sized for print; the screen's thumbnail cut-off does not apply.
       minLabelPx: 0,
+      // deck.gl blurs circle edges over 1 CSS px: at 3+ device px per CSS px, draw them hard.
+      sharpEdges: plan.ratio >= 3,
     });
   }
 
