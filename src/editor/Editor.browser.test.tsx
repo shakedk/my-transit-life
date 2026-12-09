@@ -5,13 +5,14 @@
 // keyboard, style, stickers with flip, and autosave to IndexedDB.
 import { clear } from 'idb-keyval';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { createPoster, PLAIN_BASEMAP } from '@/domain/poster';
 import { isStopShown } from './actions';
 import { NetworkDataProvider } from './data/network-data';
 import { assetsStore, postersStore, prefsStore } from './persistence/db';
 import { loadPoster } from './persistence/posters';
+import { BUILTIN_STICKERS } from './stickers/builtin';
 import { useEditorStore } from './store';
 import {
   fixtureProvider,
@@ -28,6 +29,8 @@ if (!('process' in globalThis)) Object.assign(globalThis, { process: { env: {} }
 const { Editor } = await import('./Editor');
 
 beforeEach(async () => {
+  // A computer's screen: below 640 px the editor opens view-only (usePhoneScreen).
+  await page.viewport(1280, 800);
   await Promise.all([clear(postersStore()), clear(assetsStore()), clear(prefsStore())]);
   window.sessionStorage.clear();
 });
@@ -120,6 +123,14 @@ describe('the editor', () => {
     const x = poster().stickers[0]?.x ?? 0;
     await userEvent.keyboard('{ArrowRight}');
     expect(poster().stickers[0]?.x).toBeGreaterThan(x);
+    // The newer stickers are in the panel too.
+    await expect
+      .element(screen.getByRole('list', { name: 'Built-in stickers' }).getByRole('listitem'))
+      .toHaveLength(BUILTIN_STICKERS.length);
+    await screen.getByRole('button', { name: 'Add We met here sticker' }).click();
+    expect(poster().stickers[1]?.source).toEqual({ kind: 'builtin', id: 'heart-pin' });
+    await userEvent.keyboard('{Delete}');
+    expect(poster().stickers).toHaveLength(1);
 
     // Autosave.
     await expect.element(screen.getByTestId('save-status')).toHaveAttribute('data-status', 'saved');
