@@ -41,3 +41,8 @@ Each question has the assumption we took meanwhile, so nothing is blocked.
 - **Should a layout bring its own fonts?** Swiss looks best with a grotesk (Archivo, Inter); picking a layout keeps the poster's fonts (Bebas Neue by default). _Assumption meanwhile:_ layouts never change fonts.
 - **Swiss badge on multi-line posters** shows the lines' shared letter ("U") or their count ("8" for London). _Assumption meanwhile:_ keep B's rule; a custom badge text would need a schema field.
 
+
+## Phase 4 · S security and data fixes
+
+- **BODS registration.** SI 2020/749 reg. 16(2) asks anyone using Bus Open Data in an app to register with DfT first. Register, or drop the London sample? _Assumption meanwhile:_ keep it; its credit meets the other reg. 16(3) conditions.
+- **Several server instances.** The daily budget and the rate limits are per process. For a public deployment, add the platform's WAF rate limit or a shared store (Vercel KV / Upstash)? _Assumption meanwhile:_ in memory; keep `TRANSITLAND_DAILY_BUDGET` low.

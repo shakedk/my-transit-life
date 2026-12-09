@@ -132,3 +132,14 @@ One line each, newest last: the decision, then why.
 - Tests start on the plain background: `Editor` takes an optional `newPoster` factory (browser tests) and `/editor?new=1&background=plain` starts a plain poster (e2e). Why: tests never fetch tiles.
 - Vitest browser `optimizeDeps.include` lists the map's dependencies (deck.gl, MapLibre, Mapbox, transit-braid). Why: after the map merge Vite re-bundled them mid-run and loaded a second React, failing the Editor browser tests.
 
+
+## Phase 4 · S security and data fixes
+
+- Upstream calls (not requests) are charged to the client (30 burst, 1 per 30 s, a fifth of the day), to everyone (60 burst, 1/s) and to a daily budget (`TRANSITLAND_DAILY_BUDGET`, default 300); a spent day answers 503 with a notice until midnight UTC. Why: one `/api/routes` miss is up to 25 calls, and the free plan allows 10,000 a month.
+- Rate-limit keys come only from headers our proxy wrote (`TRUST_PROXY`: `vercel` by default on Vercel, a hop count, or `none` = one shared bucket); IPv6 by /64. Why: a client-sent X-Forwarded-For first hop is attacker-chosen.
+- Server caches and limiter maps are LRU by bytes; a cached answer is validated and serialized once. Why: one route can be 1,000× another; zod on every hit cost CPU.
+- Nonce CSP via `src/proxy.ts`, all pages rendered per request (`await connection()` in the root layout), no `'unsafe-inline'` for scripts; static files get a no-inline policy. Why: the pages are small client shells, so per-request rendering is cheap; hashes would need a fragile post-build step.
+- `z.config({ jitless: true })` in `src/instrumentation-client.ts`. Why: zod's `new Function` probe was reported as a CSP violation on every page; eval was never allowed anyway.
+- A credit we could not complete ends with "Check the data license before printing: <transit.land link>", is kept 5 minutes on the server and sent `private, no-store`. Why: a degraded credit was cached for a day and printed on posters.
+- Live status is retried with a backoff; only a definite answer is kept; one caller's abort affects only that caller. Why: one failed check turned live data off for the session (UX M8, M9).
+- The Berlin sample files are offered under ODbL 1.0 (their contents from DELFI and VBB stay CC BY 4.0); the London credit carries the OGL v3.0 statement and the BODS reg. 16 statements. Why: ODbL share-alike and the BODS conditions (details in `public/samples/ATTRIBUTION.md`, `docs/v2/notes/fix-security.md`).
