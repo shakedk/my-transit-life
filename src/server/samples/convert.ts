@@ -151,12 +151,28 @@ const VBB_COLORS =
   'U-Bahn line colors: Verkehrsverbund Berlin-Brandenburg (VBB), unternehmen.vbb.de, CC BY 4.0.';
 
 /**
+ * What BODS data asks of anyone who shows it (public/samples/ATTRIBUTION.md): the Open Government
+ * Licence statement, and what The Public Service Vehicles (Open Data) (England) Regulations
+ * 2020, reg. 16(3), ask of apps: no accuracy guarantee, and the data file's date.
+ */
+function bodsTerms(extract: SampleExtract | undefined): string {
+  const fetched = extract?.source['feed_version_fetched_at'];
+  const date = typeof fetched === 'string' ? fetched.slice(0, 10) : '';
+  return [
+    'Contains public sector information licensed under the Open Government Licence v3.0.',
+    'The Secretary of State cannot guarantee the accuracy or quality of this information.',
+    ...(date ? [`Data as published on ${date}.`] : []),
+  ].join(' ');
+}
+
+/**
  * The bundled networks. Sample network ids end in `~sample`, so they never clash with the same
  * operator's live id when both are listed (the client routes calls by id).
  */
 export function samplePlans(extracts: ReadonlyMap<string, SampleExtract>): SampleNetworkPlan[] {
   const delfi = extracts.get('berlin-ubahn.json')?.license.attribution_text ?? '';
-  const bods = extracts.get('london-underground.json')?.license.attribution_text ?? '';
+  const london = extracts.get('london-underground.json');
+  const bods = london?.license.attribution_text ?? '';
   return [
     {
       network: {
@@ -174,7 +190,7 @@ export function samplePlans(extracts: ReadonlyMap<string, SampleExtract>): Sampl
         name: 'London Underground (TfL)',
         shortName: 'TfL',
         place: 'London, United Kingdom',
-        attribution: bods,
+        attribution: `${bods} ${bodsTerms(london)}`,
       },
       files: ['london-underground.json'],
     },
