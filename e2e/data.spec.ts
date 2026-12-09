@@ -22,10 +22,7 @@ test('the sample networks are served with their credits', async ({ request }) =>
   const index = await request.get('/samples/index.json');
   expect(index.status()).toBe(200);
   const body = indexSchema.parse(await index.json());
-  expect(body.networks.map((n) => n.network.id)).toEqual([
-    `${BVG}~sample`,
-    'o-gcpv-londonundergroundtfl~sample',
-  ]);
+  expect(body.networks.map((n) => n.network.id)).toEqual([`${BVG}~sample`]);
   expect(body.networks[0]?.network.attribution).toContain('DELFI');
   const files = body.networks.flatMap((n) => n.files);
   const statuses = await Promise.all(

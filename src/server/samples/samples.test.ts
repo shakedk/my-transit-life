@@ -1,7 +1,7 @@
 // Checks the bundled sample networks in public/samples/ (made by convert.ts) on every run: they
 // must match the contract, credit their sources, and keep the normalisation's promises.
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { multiLineStringSchema } from '@/domain/geo';
@@ -36,11 +36,18 @@ const fileSchema = z.object({
 const index = indexSchema.parse(read('index.json'));
 
 describe('public/samples', () => {
-  it('lists the BVG and London sample networks, with ids that never clash with live ones', () => {
+  it('lists the BVG sample network, with an id that never clashes with the live one', () => {
     expect(index.networks.map(({ network }) => [network.id, network.source])).toEqual([
       ['o-u33d-berlinerverkehrsbetriebe~sample', 'sample'],
-      ['o-gcpv-londonundergroundtfl~sample', 'sample'],
     ]);
+  });
+
+  it('ships only the files the index lists (and their credits)', () => {
+    const listed = index.networks.flatMap((n) => n.files);
+    const shipped = readdirSync(dir).filter(
+      (name) => name.endsWith('.json') && name !== 'index.json',
+    );
+    expect(shipped.toSorted()).toEqual(listed.toSorted());
   });
 
   it('mentions every file in ATTRIBUTION.md', () => {
@@ -183,7 +190,7 @@ describe('convertExtract', () => {
   it('builds the index from the plans', () => {
     const plans = samplePlans(new Map());
     const built = sampleIndex(plans);
-    expect(built.networks.map((n) => n.network.source)).toEqual(['sample', 'sample']);
+    expect(built.networks.map((n) => n.network.source)).toEqual(['sample']);
     expect(built.networks.map((n) => n.network.id)).toEqual(
       index.networks.map((n) => n.network.id),
     );

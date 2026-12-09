@@ -7,11 +7,9 @@ import { NetworkError } from '@/domain/network';
 /** The fixtures in fixtures/, by name. */
 export const FIXTURES = {
   operatorsBvg: 'operators_search_bvg.json',
-  operatorsLondon: 'operators_by_onestop_id_london_underground.json',
   routesPage1: 'routes_list_page1_with_meta_after.json',
   routesLastPage: 'routes_list_last_page_no_meta.json',
   ubahnTwoFeeds: 'routes_geometry_berlin_ubahn_two_feeds.json',
-  londonDuplicates: 'routes_geometry_london_underground_duplicate_records.json',
   bus100Detail: 'route_detail_with_route_stops_bus100.json',
   feedDelfi: 'feeds_delfi_license.json',
   // feed_versions trimmed to two entries; the rest is as recorded.

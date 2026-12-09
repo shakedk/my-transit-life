@@ -99,7 +99,7 @@ const STYLES: Readonly<
     },
   },
   framed: {
-    sample: 'london-underground',
+    sample: 'berlin-bus',
     style: {
       basemap: { kind: 'plain', color: '#efe9dc' },
       palette: {
@@ -111,8 +111,8 @@ const STYLES: Readonly<
       },
       fonts: { title: 'ibm-plex-sans', body: 'ibm-plex-sans' },
       text: {
-        title: 'London Underground',
-        subtitle: 'Eight lines of the Tube, where they run together',
+        title: 'Berlin by Bus',
+        subtitle: 'Eight bus lines across the city, where they run together',
       },
       style: {
         lineWidth: 5,

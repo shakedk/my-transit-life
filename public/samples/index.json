@@ -12,17 +12,6 @@
         "source": "sample"
       },
       "files": ["berlin-ubahn.json", "berlin-tram.json", "berlin-bus.json"]
-    },
-    {
-      "network": {
-        "id": "o-gcpv-londonundergroundtfl~sample",
-        "name": "London Underground (TfL)",
-        "shortName": "TfL",
-        "place": "London, United Kingdom",
-        "attribution": "Contains data from the UK Department for Transport Bus Open Data Service (BODS), https://data.bus-data.dft.gov.uk/ , as published on Transitland (transit.land). Contains public sector information licensed under the Open Government Licence v3.0. The Secretary of State cannot guarantee the accuracy or quality of this information. Data as published on 2026-11-27.",
-        "source": "sample"
-      },
-      "files": ["london-underground.json"]
     }
   ]
 }

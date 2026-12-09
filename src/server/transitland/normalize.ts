@@ -3,7 +3,7 @@
 // What the raw data looks like (fixtures/ beside this file, recorded 2026-12-08):
 //   - one operator can publish through several feeds: BVG's routes come from both the DELFI
 //     feed and the VBB feed, with the same route Onestop ids but different shapes and colors;
-//   - one feed can hold the same line several times (London: four "Circle" records, one per
+//   - one feed can hold the same line several times (the UK's BODS feed has one record per
 //     timetable, plus a short variant with another Onestop id);
 //   - route Onestop ids are not unique (BVG's r-u33d-m8 is a bus and a tram), so routes are keyed
 //     by Transitland's numeric id;

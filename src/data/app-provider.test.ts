@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { NetworkSummary, RouteSummary } from '@/domain/network';
 import { createAppProvider, LIVE_OFF_NOTICE, UNREACHABLE_NOTICE } from './app-provider';
 import { createLiveProvider } from './live-provider';
-import { BVG_SAMPLE, diskSampleProvider, LONDON_SAMPLE, requestUrl } from './test-samples';
+import { BVG_SAMPLE, diskSampleProvider, requestUrl } from './test-samples';
 
 const BVG = 'o-u33d-berlinerverkehrsbetriebe';
 const liveBvg: NetworkSummary = {
@@ -76,7 +76,7 @@ describe('app provider: search', () => {
   it('lists the samples as featured networks for a short search', async () => {
     const { provider, fetchMock } = setup(withKey);
     const result = await provider.searchNetworks('');
-    expect(result.networks.map((n) => n.id)).toEqual([BVG_SAMPLE, LONDON_SAMPLE]);
+    expect(result.networks.map((n) => n.id)).toEqual([BVG_SAMPLE]);
     expect(result.notice).toBeNull();
     expect(fetchMock.mock.calls.map(([input]) => requestUrl(input))).toEqual(['/api/status']);
   });
@@ -87,8 +87,8 @@ describe('app provider: search', () => {
         ? Response.json({ live: true })
         : Response.json({ error: { code: 'timeout', message: 'Too slow.' } }, { status: 504 }),
     );
-    const result = await provider.searchNetworks('london');
-    expect(result.networks.map((n) => n.id)).toEqual([LONDON_SAMPLE]);
+    const result = await provider.searchNetworks('berlin');
+    expect(result.networks.map((n) => n.id)).toEqual([BVG_SAMPLE]);
     expect(result.notice).toBe('Too slow. Showing the sample networks only.');
   });
 
@@ -154,9 +154,9 @@ describe('app provider: routing by id', () => {
   it('sends sample networks and routes to the samples, others to the API', async () => {
     const { provider, fetchMock } = setup(withKey);
     expect(await provider.listRoutes(BVG_SAMPLE)).toHaveLength(24);
-    expect((await provider.getNetwork(LONDON_SAMPLE)).source).toBe('sample');
+    expect((await provider.getNetwork(BVG_SAMPLE)).source).toBe('sample');
     expect((await provider.listStops('r-u33d-u1')).length).toBeGreaterThan(0);
-    expect((await provider.getRouteGeometry('r-gcpv-circle')).routeId).toBe('r-gcpv-circle');
+    expect((await provider.getRouteGeometry('r-u33d-m10')).routeId).toBe('r-u33d-m10');
     expect(fetchMock).not.toHaveBeenCalled();
     expect(await provider.listRoutes(BVG)).toEqual([liveRoute]);
     expect(fetchMock).toHaveBeenCalledTimes(1);

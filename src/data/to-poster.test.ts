@@ -12,7 +12,7 @@ import {
 } from '@/domain/poster';
 import { lineLengthMeters } from './geometry';
 import { pickRouteColor } from './palette';
-import { BVG_SAMPLE, diskSampleProvider, LONDON_SAMPLE } from './test-samples';
+import { BVG_SAMPLE, diskSampleProvider } from './test-samples';
 import {
   baseName,
   mergePosterStops,
@@ -67,7 +67,7 @@ describe('toPosterRoute', () => {
   });
 
   it('uses the given color when the feed has none', async () => {
-    const { route, geometry } = await sampleRoute(LONDON_SAMPLE, 'Circle');
+    const { route, geometry } = await sampleRoute(BVG_SAMPLE, 'M10');
     expect(route.color).toBeNull();
     const color = pickRouteColor(route, []);
     expect(toPosterRoute(route, geometry, color).color).toBe(color);
@@ -153,14 +153,22 @@ describe('toPosterStops', () => {
     expect(poster[0]!.position[0]).toBeCloseTo((a![0] + b![0]) / 2, 9);
   });
 
-  it("merges London's 'X Station' and 'X Underground Station' with the shorter label", async () => {
-    const { route, stops } = await sampleRoute(LONDON_SAMPLE, 'Bakerloo');
-    const poster = toPosterStops(stops, route.id);
-    expect(poster.length).toBeLessThan(stops.length);
-    const kenton = poster.filter((s) => baseName(s.name) === 'south kenton');
-    expect(kenton).toHaveLength(1);
-    expect(kenton[0]!.label.text).toBe('South Kenton');
-    expect(new Set(poster.map((s) => s.id)).size).toBe(poster.length);
+  it("merges 'X Station' and 'X Underground Station' with the shorter label", () => {
+    // Live UK feeds name one station both ways, a few metres apart.
+    const poster = toPosterStops(
+      [
+        stop('1', 'Kenton Underground Station', [-0.3171, 51.5817]),
+        stop('2', 'South Kenton Underground Station', [-0.3085, 51.5701]),
+        stop('3', 'South Kenton Station', [-0.3086, 51.5702]),
+        stop('4', 'North Wembley Underground Station', [-0.3039, 51.5625]),
+      ],
+      'r',
+    );
+    expect(poster.map((s) => [s.id, s.label.text])).toEqual([
+      ['1', 'Kenton'],
+      ['2', 'South Kenton'],
+      ['4', 'North Wembley'],
+    ]);
   });
 
   it('keeps same-name stops far apart separate, and handles no stops', () => {

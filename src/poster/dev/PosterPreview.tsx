@@ -4,7 +4,7 @@
 //   (none)                      a grid of all layouts
 //   ?layout=classic             one poster with a toolbar; it is interactive and applies its own
 //                               callbacks like the editor would (drag labels, stops, stickers)
-//   &sample=london-underground  another network        &basemap=plain|positron|liberty|bright|dark|fiord
+//   &sample=berlin-bus          another network        &basemap=plain|positron|liberty|bright|dark|fiord
 //   &paper=A2 &orientation=landscape                   &shot=1  just the poster, for screenshots
 //   &interactive=0              a still picture        &labels=all  every stop labelled
 //   &sticker=1                  the dev upload sticker &zoom=1      zoomed in from the fit

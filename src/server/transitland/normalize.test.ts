@@ -41,15 +41,13 @@ import {
 import { fixture } from './test-fixtures';
 
 const BVG = 'o-u33d-berlinerverkehrsbetriebe';
-const LONDON = 'o-gcpv-londonundergroundtfl';
 const DELFI = 'f-delfi~de';
 const VBB = 'f-u3-günterangergüterverkehrsgmbh~coomnibusvermietungkg~fritzbeh';
 
-const operators = (name: 'operatorsBvg' | 'operatorsLondon') =>
+const operators = (name: 'operatorsBvg') =>
   parseEach(operatorsEnvelope.parse(fixture(name)).operators, rawOperatorSchema);
-const routes = (
-  name: 'routesPage1' | 'routesLastPage' | 'ubahnTwoFeeds' | 'londonDuplicates' | 'bus100Detail',
-) => parseEach(routesEnvelope.parse(fixture(name)).routes, rawRouteSchema);
+const routes = (name: 'routesPage1' | 'routesLastPage' | 'ubahnTwoFeeds' | 'bus100Detail') =>
+  parseEach(routesEnvelope.parse(fixture(name)).routes, rawRouteSchema);
 const feeds = (name: 'feedDelfi' | 'feedVbb') =>
   parseEach(feedsEnvelope.parse(fixture(name)).feeds, rawFeedSchema);
 
@@ -64,6 +62,11 @@ function rawRoute(over: Partial<RawRoute> & { id: number }): RawRoute {
     feed_version: { feed: { id: 1, onestop_id: 'f-a' } },
     ...over,
   };
+}
+
+/** Another record of `route` (one more timetable), without colors. */
+function copy(route: RawRoute, id: number, onestopId = route.onestop_id): RawRoute {
+  return { ...route, id, onestop_id: onestopId, route_color: null, route_text_color: null };
 }
 
 /** A route_stops entry. */
@@ -126,13 +129,15 @@ describe('networks', () => {
     expect(networkSummarySchema.parse(summary)).toEqual(summary);
   });
 
-  it('maps London (no short name)', () => {
-    const [london] = operators('operatorsLondon');
-    expect(toNetworkSummary(london!)).toMatchObject({
-      id: LONDON,
-      shortName: null,
-      place: 'London, United Kingdom',
-    });
+  it('maps an operator with no short name', () => {
+    const [bvg] = operators('operatorsBvg');
+    for (const shortName of [null, undefined, ' ']) {
+      expect(toNetworkSummary({ ...bvg!, short_name: shortName })).toMatchObject({
+        id: BVG,
+        shortName: null,
+        place: 'Berlin, Germany',
+      });
+    }
   });
 
   it('lists only valid operators, each once, capped', () => {
@@ -271,31 +276,26 @@ describe('normalizeRoutes', () => {
     expect(u1).toMatchObject({ id: '174089339', color: '#7DAD4C', textColor: '#FFFFFF' });
   });
 
-  it('merges London lines repeated per timetable and their short variants', () => {
-    const records = routes('londonDuplicates');
-    expect(records).toHaveLength(27);
-    const lines = normalizeRoutes(records, LONDON);
-    expect(lines.map((r) => r.shortName)).toEqual([
-      'Bakerloo',
-      'Central',
-      'Circle',
-      'District',
-      'Hammersmith & City',
-      'Jubilee',
-      'Metropolitan',
-      'Northern',
-      'Piccadilly',
-      'Victoria',
-      'Waterloo & City',
+  it('merges lines repeated per timetable and their short variants', () => {
+    // Some feeds (the UK's BODS) hold one record per timetable, plus a short variant with
+    // another Onestop id. Here: BVG's U1 and U2 from the recording, copied that way.
+    const delfi = routes('ubahnTwoFeeds').filter((r) => r.feed_version?.feed?.onestop_id === DELFI);
+    const u1 = delfi.find((r) => r.route_short_name === 'U1');
+    const u2 = delfi.find((r) => r.route_short_name === 'U2');
+    const records = [
+      // The short variant has the lowest id, but the most common Onestop id wins first.
+      copy(u1!, 5, 'r-u33dc-u1'),
+      copy(u1!, 9),
+      copy(u1!, 7),
+      copy(u1!, 8),
+      copy(u2!, 12),
+      copy(u2!, 6),
+    ];
+    const lines = normalizeRoutes(records, BVG);
+    expect(lines.map((r) => [r.shortName, r.id, r.onestopId])).toEqual([
+      ['U1', '7', u1!.onestop_id],
+      ['U2', '6', u2!.onestop_id],
     ]);
-    // The most common Onestop id wins over the short variant, then the lowest id.
-    expect(lines.find((r) => r.shortName === 'Bakerloo')).toMatchObject({
-      id: '171698108',
-      onestopId: 'r-gcpv-bakerloo',
-    });
-    expect(lines.find((r) => r.shortName === 'Metropolitan')?.onestopId).toBe(
-      'r-gcpv-metropolitan',
-    );
     expect(lines.every((r) => r.color === null && r.mode === 'subway')).toBe(true);
   });
 
