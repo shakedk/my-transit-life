@@ -78,9 +78,14 @@ for (const size of SIZES) {
       const inspector = page.getByTestId('inspector');
       await expect(inspector).toContainText('Stop');
       await expect(inspector).toBeVisible();
+      // The drawer slides in and the poster shrinks to make room: judge the settled layout.
+      await expect
+        .poll(async () =>
+          overlaps(await box(page.getByTestId('poster-view')), await box(inspector)),
+        )
+        .toBe(false);
       const poster = await box(page.getByTestId('poster-view'));
       expect(poster.width).toBeGreaterThan(200);
-      expect(overlaps(poster, await box(inspector))).toBe(false);
 
       // Top bar: name, badge, history, save status, file buttons and Export side by side.
       const bar = page.getByRole('banner');
@@ -106,12 +111,16 @@ for (const size of SIZES) {
       await page.keyboard.press('Escape');
       if (size.width <= 1180) {
         await expect(inspector).toBeHidden();
-        expect((await box(page.getByTestId('poster-view'))).width).toBeGreaterThan(poster.width);
+        await expect
+          .poll(async () => (await box(page.getByTestId('poster-view'))).width)
+          .toBeGreaterThan(poster.width);
         await page.getByRole('button', { name: 'Show properties' }).click();
         await expect(inspector).toContainText('Poster');
-        expect(overlaps(await box(page.getByTestId('poster-view')), await box(inspector))).toBe(
-          false,
-        );
+        await expect
+          .poll(async () =>
+            overlaps(await box(page.getByTestId('poster-view')), await box(inspector)),
+          )
+          .toBe(false);
         await page.getByRole('button', { name: 'Hide properties' }).click();
         await expect(inspector).toBeHidden();
       } else {
