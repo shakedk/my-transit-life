@@ -14,6 +14,7 @@ import { offLineStopIds, toPosterRoute, toPosterStops } from './to-poster';
 
 export type { AppNetworkProvider, LiveStatus, NetworkSearchResult } from './app-provider';
 export { LIVE_OFF_NOTICE } from './app-provider';
+export type { ListedRoute } from './route-city';
 
 let shared: AppNetworkProvider | undefined;
 

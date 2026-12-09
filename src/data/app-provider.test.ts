@@ -168,3 +168,31 @@ describe('app provider: routing by id', () => {
     await expect(provider.listStops('174089541')).rejects.toMatchObject({ code: 'unavailable' });
   });
 });
+
+describe('app provider: route cities', () => {
+  it("adds a live Israeli route's city and end stops, and none to the samples", async () => {
+    const dan = 'o-sv8y-דן';
+    const danRoute: RouteSummary = {
+      ...liveRoute,
+      id: '123',
+      networkId: dan,
+      shortName: '1',
+      longName: 'מסוף משה ארנס/רציפים-פתח תקוה<->ת.רק"ל הקוממיות/דרך בגין-בת ים-10',
+    };
+    const { provider } = setup((path) =>
+      path === '/api/routes'
+        ? Response.json({ routes: [danRoute] })
+        : new Response('', { status: 404 }),
+    );
+    expect(await provider.listRoutes(dan)).toEqual([
+      {
+        ...danRoute,
+        city: 'פתח תקוה → בת ים',
+        endpoints: 'מסוף משה ארנס/רציפים ↔ ת.רק"ל הקוממיות/דרך בגין',
+      },
+    ]);
+    const samples = await provider.listRoutes(BVG_SAMPLE);
+    expect(samples).toHaveLength(24);
+    expect(samples.some((r) => 'city' in r || 'endpoints' in r)).toBe(false);
+  });
+});

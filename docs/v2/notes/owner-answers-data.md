@@ -154,3 +154,23 @@ The owner hit "You have loaded a lot of live data…" after browsing BVG and the
   suite, which runs `next start`, asserts it is true. Unit tests cover both modes:
   `context.test.ts` (which mode is picked), `handlers.test.ts` (a client is never refused on the
   dev server, but the daily budget still stops it) and `upstream-budget.test.ts`.
+
+## Follow-up: each route's city in the route list
+
+- Transitland has no city per route, but Israeli feeds (all from the Ministry of Transport's
+  GTFS, such as Dan, `o-sv8y-דן`) write both ends with their cities into `route_long_name`:
+  `<origin stop>-<origin city><-><destination stop>-<destination city>-<direction code>`.
+- `routeEnds(longName)` in `src/data/route-city.ts` (pure) reads it strictly: exactly one `<->`;
+  the destination side must end in `-<digits>`, dropped first; each side's city is after its
+  last hyphen, so stop names may hold hyphens. Anything else gives null.
+- **Fields** (type `ListedRoute` in `src/data/route-city.ts`, exported from `@/data/provider`):
+  `ListedRoute extends RouteSummary` with optional `city?: string` ("בני ברק", or "פתח תקוה →
+  בת ים" when the ends differ) and `endpoints?: string` ("origin stop ↔ destination stop").
+  Both are missing when the name does not match (every BVG route, the samples).
+- `AppNetworkProvider.listRoutes` returns `ListedRoute[]` for live routes and samples alike, so
+  `useRoutes()` is `AsyncState<ListedRoute[]>`. It is computed in the browser from `longName`:
+  `RouteSummary` is in `src/domain` (not ours), and the client's zod parse of `/api/routes`
+  would drop extra fields sent by the server.
+- **Tech debt:** Generic route city for non-Israeli feeds: nearest populated place (e.g. GeoNames
+  cities15000, CC BY) for the route's first/last stop, server-side. (There is no
+  `docs/v2/TECH-DEBT.md` on this branch's base, so it is logged here.)

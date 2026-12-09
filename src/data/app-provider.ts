@@ -18,6 +18,7 @@ import {
   type LiveProvider,
   type LiveStatus,
 } from './live-provider';
+import { withRouteEnds, type ListedRoute } from './route-city';
 import { isSampleNetworkId, type SampleProvider } from './sample-provider';
 
 export type { LiveStatus } from './live-provider';
@@ -30,6 +31,11 @@ export interface NetworkSearchResult {
 
 /** The app's provider: the NetworkProvider contract plus what the pickers need. */
 export interface AppNetworkProvider extends NetworkProvider {
+  /**
+   * A network's routes in display order, each with its city and end stops when its name has
+   * them (route-city.ts; Israeli feeds). Live and sample routes alike.
+   */
+  listRoutes(networkId: string, options?: CallOptions): Promise<ListedRoute[]>;
   /** Live and sample networks for `search`, with a notice when live data was not used. */
   searchNetworks(search: string, options?: CallOptions): Promise<NetworkSearchResult>;
   /**
@@ -105,8 +111,8 @@ export function createAppProvider(live: LiveProvider, sample: SampleProvider): A
       return forNetwork(networkId).getNetwork(networkId, options);
     },
 
-    listRoutes(networkId, options) {
-      return forNetwork(networkId).listRoutes(networkId, options);
+    async listRoutes(networkId, options) {
+      return (await forNetwork(networkId).listRoutes(networkId, options)).map(withRouteEnds);
     },
 
     getRouteGeometry(routeId, options) {
