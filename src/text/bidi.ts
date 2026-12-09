@@ -27,7 +27,13 @@ const BIDI_CONTROLS = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 /** Reordered strings kept, oldest dropped first: a poster has at most 1,000 stop labels. */
 const MAX_CACHE = 2000;
 
-const cache = new Map<string, string>();
+/** A string in visual order, and whether it reads right to left (its first strong letter). */
+interface Ordered {
+  visual: string;
+  rtl: boolean;
+}
+
+const cache = new Map<string, Ordered>();
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 let bidi: Bidi | null = null;
 
@@ -37,8 +43,9 @@ export function hasRtl(text: string): boolean {
 }
 
 /** One line in visual order. The base direction is the first strong character's (UAX #9 P2). */
-function reorderLine(line: string, b: Bidi): string {
+function reorderLine(line: string, b: Bidi): Ordered {
   const levels = b.getEmbeddingLevels(line);
+  const rtl = (levels.paragraphs[0]?.level ?? 0) % 2 === 1;
   const order = b.getReorderedIndices(line, levels);
   const mirrored = b.getMirroredCharactersMap(line, levels.levels);
   // Reversed runs keep each grapheme whole: a letter with its marks (niqqud) and surrogate
@@ -58,7 +65,30 @@ function reorderLine(line: string, b: Bidi): string {
     const cluster = clusterAt.get(start) ?? '';
     out += cluster.length === 1 ? (mirrored.get(start) ?? cluster) : cluster;
   }
-  return out.replaceAll(BIDI_CONTROLS, '');
+  return { visual: out.replaceAll(BIDI_CONTROLS, ''), rtl };
+}
+
+/** Text with right-to-left characters, reordered line by line (memoized); null for the rest. */
+function ordered(text: string): Ordered | null {
+  if (!RTL.test(text)) return null;
+  const hit = cache.get(text);
+  if (hit !== undefined) return hit;
+  // Built on first use: the tables cost a few milliseconds, and most posters never need them.
+  bidi ??= bidiFactory();
+  const b = bidi;
+  const lines = text
+    .split('\n')
+    .map((line) => (RTL.test(line) ? reorderLine(line, b) : { visual: line, rtl: false }));
+  const result: Ordered = {
+    visual: lines.map((l) => l.visual).join('\n'),
+    rtl: lines[0]?.rtl ?? false,
+  };
+  if (cache.size >= MAX_CACHE) {
+    const oldest = cache.keys().next();
+    if (!oldest.done) cache.delete(oldest.value);
+  }
+  cache.set(text, result);
+  return result;
 }
 
 /**
@@ -67,22 +97,15 @@ function reorderLine(line: string, b: Bidi): string {
  * (`\n`) are reordered one by one. Memoized.
  */
 export function toVisualOrder(text: string): string {
-  if (!RTL.test(text)) return text;
-  const hit = cache.get(text);
-  if (hit !== undefined) return hit;
-  // Built on first use: the tables cost a few milliseconds, and most posters never need them.
-  bidi ??= bidiFactory();
-  const b = bidi;
-  const visual = text
-    .split('\n')
-    .map((line) => (RTL.test(line) ? reorderLine(line, b) : line))
-    .join('\n');
-  if (cache.size >= MAX_CACHE) {
-    const oldest = cache.keys().next();
-    if (!oldest.done) cache.delete(oldest.value);
-  }
-  cache.set(text, visual);
-  return visual;
+  return ordered(text)?.visual ?? text;
+}
+
+/**
+ * True when `text` reads right to left: its first strong letter (in its first line) is Hebrew,
+ * Arabic or another RTL script, as with `dir="auto"`. `10-בת ים` is RTL, `Tel Aviv תל אביב` not.
+ */
+export function isRtlText(text: string): boolean {
+  return ordered(text)?.rtl ?? false;
 }
 
 /** How many reordered strings are cached (tests). */

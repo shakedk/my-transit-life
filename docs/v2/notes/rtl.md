@@ -38,8 +38,14 @@ canvas text are laid out by the browser, and they were already right.
   beside the dot (in Hebrew, that is where reading starts). Both keep the usual gap.
   - The screenshots show `תחנה מרכזית (קומה 6)` (left, `end`) and `ת.רק"ל הקוממיות/דרך בגין`
     (right, `start`) clear of their dots.
-  - Not changed: automatic labels still try the right-hand side first. Trying the left first for
-    RTL labels, so reading starts at the line, is a design call for the owner (see Questions).
+- **RTL labels try the left first (the owner's answer).** A label whose first strong letter is
+  RTL (`isRtlText`, like `dir="auto"`) tries left, right, above, below, then the left corners
+  first. So Hebrew reads away from the line, as Latin does on the right. LTR labels are
+  unchanged. `10-בת ים` and `עזריאלי Azrieli` are RTL; `Tel Aviv תל אביב` is LTR.
+  - The order lives in `candidateSpots` (`src/map/labels.ts`), which `placeLabels` calls for the
+    screen and for the export alike.
+  - A near-level line still starts with above and below, then the two sides in reading order.
+  - Hand-placed labels keep their own anchor.
 - **Font: `@fontsource-variable/noto-sans-hebrew` 5.3.0.** It is OFL, variable (100 to 900 in one
   file) and maintained by Fontsource.
   - Version 5.3.1 is under 5 days old, so the policy rules it out.
@@ -73,12 +79,18 @@ canvas text are laid out by the browser, and they were already right.
 
 ## Questions for the owner
 
-- Should automatic RTL labels try the left of the line first, so reading starts at the line? The
-  assumption meanwhile: same order as Latin (right first). Both sides read correctly and keep
-  clear of the dot.
+- Answered: automatic RTL labels try the left of the line first (see Decisions).
 
 ## Tests
 
+- `src/map/labels-rtl.test.ts` (Node) covers each order:
+  - LTR: right, left, above, below;
+  - RTL: left, right, above, below;
+  - level lines;
+  - direction from the first strong letter;
+  - Hebrew and English on one line;
+  - Hebrew falling back to the right at the map's edge;
+  - hand-placed anchors.
 - `src/text/bidi.test.ts` (Node) covers:
   - pure Hebrew;
   - Hebrew with numbers (`10-בת ים`);
@@ -103,7 +115,8 @@ canvas text are laid out by the browser, and they were already right.
 
 - `src/text/fonts.test.ts` checks the stack order and that the fixture parses.
 - Before and after screenshots of the screen and of an A4 150 dpi export are in the orchestrator's
-  scratchpad, `screens/rtl/` (`before-*.png`, `after-*.png`).
+  scratchpad, `screens/rtl/` (`before-*.png`, `after-*.png`, and `after-left-first-*.png` with
+  the left-first order).
 
 ## For the merge
 
@@ -112,6 +125,7 @@ canvas text are laid out by the browser, and they were already right.
   ARCHITECTURE.md §2 and §3.
 - One-line call-site changes:
   - `src/map/stop-layers.ts`: getText and measure;
+  - `src/map/labels.ts`: `candidateSpots(…, rtl)` and its two callers;
   - `src/map/layers.ts`: label family;
   - `src/poster/compute-frame.ts`: frame family;
   - `src/poster/use-fonts.ts` and `src/export/assets.ts`: load the fallback;

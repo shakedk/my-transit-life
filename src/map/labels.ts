@@ -10,9 +10,11 @@
 // shown, so it can be grabbed. A label dragged far from its stop gets a thin leader line back to
 // the marker. Pure: the layer passes projection and text measurement in, so this runs the same
 // in tests, on screen and in the export. Spatial grids keep it fast for hundreds of stops.
+// Right-to-left labels (Hebrew, Arabic) try the left side before the right (candidateSpots).
 
 import type { LonLat } from '@/domain/geo';
 import type { PosterStop, StopLabel } from '@/domain/poster';
+import { isRtlText } from '@/text/bidi';
 import {
   BoxGrid,
   hitsObstacle,
@@ -127,9 +129,11 @@ const DIAGONAL = Math.SQRT1_2;
 /**
  * Where an automatic label may go, best first: beside the line on the side facing right (text
  * reading away from the line), the other side, above, below (a level line starts with above),
- * then the four corners, for crowded stretches where the straight spots are taken.
+ * then the four corners, for crowded stretches where the straight spots are taken. A
+ * right-to-left label (`rtl`: Hebrew, Arabic) starts on the left instead, so it too reads away
+ * from the line: left, right, above, below, and the left corners first.
  */
-export function candidateSpots(snapped: SnappedStop, ctx: LabelContext): Spot[] {
+export function candidateSpots(snapped: SnappedStop, ctx: LabelContext, rtl = false): Spot[] {
   const gap = ctx.labelSize * 0.45;
   const t = snapped.tangent
     ? groundToScreen(snapped.tangent[0], snapped.tangent[1], ctx.bearing)
@@ -160,14 +164,15 @@ export function candidateSpots(snapped: SnappedStop, ctx: LabelContext): Spot[] 
   };
   const right = beside(side, 'start');
   const left = beside([-side[0], -side[1]], 'end');
+  const besides = rtl ? [left, right] : [right, left];
   // Corners on the preferred side first.
-  const corners =
-    side[0] >= 0
-      ? [corner(1, -1), corner(1, 1), corner(-1, -1), corner(-1, 1)]
-      : [corner(-1, -1), corner(-1, 1), corner(1, -1), corner(1, 1)];
+  const facingRight = side[0] >= 0;
+  const corners = (rtl ? !facingRight : facingRight)
+    ? [corner(1, -1), corner(1, 1), corner(-1, -1), corner(-1, 1)]
+    : [corner(-1, -1), corner(-1, 1), corner(1, -1), corner(1, 1)];
   return Math.abs(side[0]) < 0.38
-    ? [above, below, right, left, ...corners]
-    : [right, left, above, below, ...corners];
+    ? [above, below, ...besides, ...corners]
+    : [...besides, above, below, ...corners];
 }
 
 /** Places one stop's label at its first spot (no collision handling), or null when hidden. */
@@ -180,7 +185,7 @@ export function placeLabel(
   const text = label.text.trim();
   if (!label.visible || text.length === 0) return null;
   if (isAutoOffset(label.offset)) {
-    const [spot] = candidateSpots(snapped, ctx);
+    const [spot] = candidateSpots(snapped, ctx, isRtlText(text));
     if (!spot) return null;
     return { stopId: stop.id, text, position: snapped.center, ...spot, auto: true, leader: null };
   }
@@ -322,7 +327,7 @@ export function placeLabels(
     const width = ctx.measure(text);
     const auto = isAutoOffset(stop.label.offset);
     const spots: Spot[] = auto
-      ? candidateSpots(snapped, ctx)
+      ? candidateSpots(snapped, ctx, isRtlText(text))
       : [
           {
             pixelOffset: [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasRtl, toVisualOrder, visualOrderCacheSize } from './bidi';
+import { hasRtl, isRtlText, toVisualOrder, visualOrderCacheSize } from './bidi';
 
 describe('toVisualOrder', () => {
   it('leaves empty and left-to-right text as it is', () => {
@@ -72,5 +72,18 @@ describe('toVisualOrder', () => {
     for (let i = 0; i < 2500; i += 1) toVisualOrder(`תחנה ${i}`);
     expect(visualOrderCacheSize()).toBeLessThanOrEqual(2000);
     expect(toVisualOrder(text)).toBe(first);
+  });
+});
+
+describe('isRtlText', () => {
+  it('follows the first strong letter, like dir="auto"', () => {
+    expect(isRtlText('שלום')).toBe(true);
+    expect(isRtlText('10-בת ים')).toBe(true);
+    expect(isRtlText('עזריאלי Azrieli')).toBe(true);
+    expect(isRtlText('محطة 5')).toBe(true);
+    expect(isRtlText('Tel Aviv תל אביב')).toBe(false);
+    expect(isRtlText('S+U Alexanderplatz')).toBe(false);
+    expect(isRtlText('10')).toBe(false);
+    expect(isRtlText('')).toBe(false);
   });
 });
