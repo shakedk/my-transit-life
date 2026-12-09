@@ -2,7 +2,7 @@
 // Query parameters, all required, nothing else accepted:
 //   GET /api/status                    → { live: boolean }  (is a Transitland key configured)
 //   GET /api/networks?search=<text>    → networkListSchema  (2 to 64 characters)
-//   GET /api/network?id=<o-…>          → { network }        (with the license attribution)
+//   GET /api/network?id=<o-…>          → { network, attributionComplete } (the license credit)
 //   GET /api/routes?network=<o-…>      → routeListSchema
 //   GET /api/route-geometry?route=<n>  → routeGeometrySchema (n: Transitland's numeric id)
 //   GET /api/stops?route=<n>           → stopListSchema      (in order along the route)
@@ -17,6 +17,7 @@ import {
   stopListSchema,
 } from '@/domain/network';
 import { runApiRoute, type ApiContext } from './api';
+import type { NetworkDetail } from './transitland/service';
 
 /** Live route keys are Transitland's numeric ids. */
 export const liveRouteIdSchema = z
@@ -32,7 +33,16 @@ export const searchSchema = z
   .regex(/^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]+$/u, 'Search contains characters we do not accept');
 
 export const statusSchema = z.object({ live: z.boolean() });
-export const networkResponseSchema = z.object({ network: networkSummarySchema });
+
+/**
+ * One network. `attributionComplete: false` means its credit may lack what a license asks for
+ * (a license could not be read): the credit then says to check the license, and nobody may keep
+ * the answer (no-store), so the next ask can fix it.
+ */
+export const networkResponseSchema = z.object({
+  network: networkSummarySchema,
+  attributionComplete: z.boolean(),
+});
 
 /** Seconds a shared cache may keep each kind of answer. */
 export const CACHE_SECONDS = {
@@ -54,7 +64,8 @@ export function handleNetworks(request: Request, context: ApiContext): Promise<R
     query: z.strictObject({ search: searchSchema }),
     body: networkListSchema,
     cacheSeconds: CACHE_SECONDS.search,
-    run: async (service, { search }) => ({ networks: await service.searchNetworks(search) }),
+    load: (service, { search }, call) => service.searchNetworks(search, call),
+    toBody: (networks) => ({ networks }),
   });
 }
 
@@ -62,8 +73,10 @@ export function handleNetwork(request: Request, context: ApiContext): Promise<Re
   return runApiRoute(request, context, {
     query: z.strictObject({ id: networkIdSchema }),
     body: networkResponseSchema,
-    cacheSeconds: CACHE_SECONDS.network,
-    run: async (service, { id }) => ({ network: await service.getNetwork(id) }),
+    cacheSeconds: (detail: NetworkDetail) =>
+      detail.attributionComplete ? CACHE_SECONDS.network : 0,
+    load: (service, { id }, call) => service.getNetwork(id, call),
+    toBody: (detail) => detail,
   });
 }
 
@@ -72,7 +85,8 @@ export function handleRoutes(request: Request, context: ApiContext): Promise<Res
     query: z.strictObject({ network: networkIdSchema }),
     body: routeListSchema,
     cacheSeconds: CACHE_SECONDS.routes,
-    run: async (service, { network }) => ({ routes: await service.listRoutes(network) }),
+    load: (service, { network }, call) => service.listRoutes(network, call),
+    toBody: (routes) => ({ routes }),
   });
 }
 
@@ -81,7 +95,8 @@ export function handleRouteGeometry(request: Request, context: ApiContext): Prom
     query: z.strictObject({ route: liveRouteIdSchema }),
     body: routeGeometrySchema,
     cacheSeconds: CACHE_SECONDS.route,
-    run: (service, { route }) => service.getRouteGeometry(route),
+    load: (service, { route }, call) => service.getRouteGeometry(route, call),
+    toBody: (geometry) => geometry,
   });
 }
 
@@ -90,6 +105,7 @@ export function handleStops(request: Request, context: ApiContext): Promise<Resp
     query: z.strictObject({ route: liveRouteIdSchema }),
     body: stopListSchema,
     cacheSeconds: CACHE_SECONDS.route,
-    run: async (service, { route }) => ({ stops: await service.listStops(route) }),
+    load: (service, { route }, call) => service.listStops(route, call),
+    toBody: (stops) => ({ stops }),
   });
 }

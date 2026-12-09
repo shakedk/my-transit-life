@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { RateLimiter } from '../rate-limit';
+import { UpstreamBudget } from '../upstream-budget';
 import { createTransitlandClient } from './client';
-import { GENERIC_ATTRIBUTION, TRANSITLAND_CREDIT } from './normalize';
-import { routesEnvelope } from './schemas';
-import { createTransitlandService } from './service';
+import { LICENSE_CHECK_NOTE, TRANSITLAND_CREDIT } from './normalize';
+import { operatorsEnvelope, rawOperatorSchema, routesEnvelope } from './schemas';
+import { createTransitlandService, MAX_LICENSE_FEEDS, SERVER_TTL_MS } from './service';
 import { fixture, networkFailure, urlOf } from './test-fixtures';
 
 const BVG = 'o-u33d-berlinerverkehrsbetriebe';
@@ -14,7 +14,10 @@ const VBB = 'f-u3-günterangergüterverkehrsgmbh~coomnibusvermietungkg~fritzbeh'
  * A service over a fake Transitland. `answer` returns a Response, a JSON body, or undefined
  * for a 404.
  */
-function setup(answer: (url: URL) => unknown, options: { maxPages?: number } = {}) {
+function setup(
+  answer: (url: URL) => unknown,
+  options: { maxPages?: number; budget?: UpstreamBudget; now?: () => number } = {},
+) {
   const logs: string[] = [];
   const fetchMock = vi.fn<typeof fetch>((input) => {
     const result = answer(urlOf(input));
@@ -75,22 +78,77 @@ describe('searchNetworks', () => {
 describe('getNetwork', () => {
   it("credits the network's GTFS feeds from their licenses", async () => {
     const { service, fetchMock } = setup(bvgAnswers);
-    const network = await service.getNetwork(BVG);
+    const { network, attributionComplete } = await service.getNetwork(BVG);
     expect(network.id).toBe(BVG);
     expect(network.attribution).toContain('Data source: DELFI e.V.');
     expect(network.attribution).toContain('unternehmen.vbb.de, CC-BY-4.0');
     expect(network.attribution?.endsWith(TRANSITLAND_CREDIT)).toBe(true);
+    expect(attributionComplete).toBe(true);
     // The operator, then two feeds (the realtime feed is skipped).
     expect(fetchMock).toHaveBeenCalledTimes(3);
     await service.getNetwork(BVG);
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it('still answers when a license cannot be read', async () => {
-    const { service } = setup((url) =>
-      path(url) === 'operators' ? fixture('operatorsBvg') : new Response('x', { status: 500 }),
+  it('still answers when a license cannot be read, but says to check it, and asks again soon', async () => {
+    let t = 0;
+    let broken = true;
+    const { service, fetchMock } = setup(
+      (url) =>
+        path(url) === 'operators' || !broken ? bvgAnswers(url) : new Response('x', { status: 500 }),
+      { now: () => t },
     );
-    expect((await service.getNetwork(BVG)).attribution).toBe(GENERIC_ATTRIBUTION);
+    const degraded = await service.getNetwork(BVG);
+    expect(degraded.attributionComplete).toBe(false);
+    expect(degraded.network.attribution).toContain(LICENSE_CHECK_NOTE);
+    expect(degraded.network.attribution).toContain(
+      'https://www.transit.land/operators/o-u33d-berlinerverkehrsbetriebe',
+    );
+    expect(degraded.network.attribution?.length).toBeLessThanOrEqual(500);
+    broken = false;
+    t += SERVER_TTL_MS.networkIncomplete - 1;
+    expect((await service.getNetwork(BVG)).attributionComplete).toBe(false);
+    t += 1;
+    const fixed = await service.getNetwork(BVG);
+    expect(fixed.attributionComplete).toBe(true);
+    expect(fixed.network.attribution).toContain('DELFI');
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(3);
+  });
+
+  it('treats a budget refusal while reading licenses as an incomplete credit', async () => {
+    const { service } = setup(bvgAnswers, { budget: budget(2) });
+    const detail = await service.getNetwork(BVG, { client: 'a' });
+    expect(detail.attributionComplete).toBe(false);
+    expect(detail.network.attribution).toContain(LICENSE_CHECK_NOTE);
+  });
+
+  it('says to check the license when the operator has more feeds than we read', async () => {
+    const bvg = rawOperatorSchema.parse(
+      operatorsEnvelope.parse(fixture('operatorsBvg')).operators[0],
+    );
+    const feeds = Array.from({ length: MAX_LICENSE_FEEDS + 1 }, (_, i) => ({
+      onestop_id: `f-extra~${i}`,
+      spec: 'GTFS',
+    }));
+    const operators = { operators: [{ ...bvg, feeds }] };
+    const { service, logs } = setup((url) =>
+      path(url) === 'operators'
+        ? operators
+        : {
+            feeds: [
+              {
+                onestop_id: url.searchParams.get('onestop_id'),
+                name: 'Extra',
+                license: { spdx_identifier: 'CC-BY-4.0', url: 'https://example.org/l' },
+              },
+            ],
+          },
+    );
+    const detail = await service.getNetwork(BVG);
+    expect(detail.attributionComplete).toBe(false);
+    expect(logs).toContain(
+      `network: read ${MAX_LICENSE_FEEDS} of ${MAX_LICENSE_FEEDS + 1} feed licenses`,
+    );
   });
 
   it('answers not-found for an unknown network, and remembers it', async () => {
@@ -160,17 +218,43 @@ describe('getRouteGeometry and listStops', () => {
   });
 });
 
+/** A budget whose clients get `capacity` calls and next to no refill. */
+function budget(capacity: number) {
+  return new UpstreamBudget({
+    client: { capacity, refillPerSecond: 0.001 },
+    global: { capacity: 100, refillPerSecond: 1 },
+    daily: 100,
+    clientDaily: 100,
+  });
+}
+
 describe('the upstream budget', () => {
-  it('refuses calls beyond the shared budget without calling out', async () => {
-    const fetchMock = vi.fn<typeof fetch>(() =>
-      Promise.resolve(Response.json(fixture('operatorsBvg'))),
+  it('refuses calls beyond the budget without calling out', async () => {
+    const { service, fetchMock } = setup(() => fixture('operatorsBvg'), { budget: budget(1) });
+    await service.searchNetworks('bvg', { client: 'a' });
+    expect((await networkFailure(service.searchNetworks('vbb', { client: 'a' }))).code).toBe(
+      'rate-limited',
     );
-    const service = createTransitlandService({
-      client: createTransitlandClient({ apiKey: 'k', fetch: fetchMock }),
-      upstreamLimiter: new RateLimiter({ capacity: 1, refillPerSecond: 0.001 }),
-    });
-    await service.searchNetworks('bvg');
-    expect((await networkFailure(service.searchNetworks('vbb'))).code).toBe('rate-limited');
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    // Another client has its own share.
+    await service.searchNetworks('vbb', { client: 'b' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('charges every page of a route list, and resumes a cut-short list where it stopped', async () => {
+    const { service, fetchMock } = setup(
+      (url) => (url.searchParams.has('after') ? fixture('routesLastPage') : fixture('routesPage1')),
+      { budget: budget(1) },
+    );
+    // One token: page 1 is read (and kept), page 2 is refused.
+    expect((await networkFailure(service.listRoutes(BVG, { client: 'a' }))).code).toBe(
+      'rate-limited',
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // Another client finishes it: only page 2 is new.
+    const routes = await service.listRoutes(BVG, { client: 'b' });
+    expect(routes.length).toBeGreaterThan(100);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(calledUrl(fetchMock, 1).searchParams.has('after')).toBe(true);
   });
 });

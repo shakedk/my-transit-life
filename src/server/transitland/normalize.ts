@@ -42,9 +42,11 @@ export const MAX_SEARCH_RESULTS = 50;
 /** The credit for Transitland itself, added to every live network's attribution. */
 export const TRANSITLAND_CREDIT = 'Via Transitland (transit.land).';
 
+/** Added to a credit we could not complete, so the poster itself tells its reader to check. */
+export const LICENSE_CHECK_NOTE = 'Check the data license before printing:';
+
 /** Until the feeds' licenses are read (getNetwork), search results carry this credit. */
-export const GENERIC_ATTRIBUTION =
-  "Transit data from the operator's open data feeds, via Transitland (transit.land).";
+export const GENERIC_ATTRIBUTION = `Transit data from the operator's open data feeds, via Transitland (transit.land). ${LICENSE_CHECK_NOTE} https://www.transit.land`;
 
 // --- Small helpers -----------------------------------------------------------------------------
 
@@ -139,20 +141,50 @@ function hostOf(url: string | null | undefined): string | null {
 }
 
 /** Cuts text to `max` characters at a sentence end when it can, else with an ellipsis. */
-function capAttribution(text: string, max = MAX_ATTRIBUTION): string {
+function capAttribution(text: string, max: number): string {
   if (text.length <= max) return text;
   const cut = text.slice(0, max - 1);
   const end = cut.lastIndexOf('. ');
   return end > max / 2 ? cut.slice(0, end + 1) : `${cut.trimEnd()}…`;
 }
 
+export interface CreditInput {
+  /** The operator's name: credited when none of its feeds asks for a text of its own. */
+  operatorName: string;
+  /** The operator's Onestop id, for the "check the data license" link. */
+  operatorId: string;
+  /** The license records we could read, one per feed. */
+  feeds: readonly RawFeed[];
+  /** True when some of the operator's feeds were not read (a failed lookup, or too many). */
+  missing: boolean;
+}
+
+export interface Credit {
+  /** The credit text, at most MAX_ATTRIBUTION characters. */
+  text: string;
+  /**
+   * False when the text may lack a credit some license asks for (a license we could not read,
+   * one with no terms recorded, or text cut to fit). The text then ends with LICENSE_CHECK_NOTE
+   * and a link, and the answer must not be cached for long.
+   */
+  complete: boolean;
+}
+
+/** Where a reader can check an operator's feeds and their licenses. */
+export function licensePage(operatorId: string): string {
+  return `https://www.transit.land/operators/${encodeURIComponent(operatorId)}`;
+}
+
 /**
  * The credit a poster must show for an operator's data, from its feeds' licenses: each feed's
  * own attribution text when it has one; else, when the license needs attribution, the feed's
- * name (or its license page's host) and license id. Always ends with the Transitland credit.
+ * name (or its license page's host) and license id; with nothing asked, the operator's name.
+ * Always ends with the Transitland credit, and with a "check the data license" note when the
+ * credit may be incomplete.
  */
-export function licenseAttribution(feeds: readonly RawFeed[]): string {
+export function networkCredit({ operatorName, operatorId, feeds, missing }: CreditInput): Credit {
   const parts: string[] = [];
+  let unknownTerms = false;
   for (const feed of feeds) {
     const license = feed.license;
     const own = cleanText(license?.attribution_text, MAX_ATTRIBUTION);
@@ -160,13 +192,25 @@ export function licenseAttribution(feeds: readonly RawFeed[]): string {
       parts.push(/[.!?]$/u.test(own) ? own : `${own}.`);
       continue;
     }
-    if (license?.use_without_attribution === 'yes') continue;
-    const label = cleanText(feed.name) || hostOf(license?.url) || feed.onestop_id;
+    const without = cleanText(license?.use_without_attribution).toLowerCase();
+    if (without === 'yes') continue;
     const spdx = cleanText(license?.spdx_identifier);
+    // No license id, no terms page and no answer on attribution: we can't know what it asks.
+    if (!spdx && !cleanText(license?.url) && without !== 'no') unknownTerms = true;
+    const label = cleanText(feed.name) || hostOf(license?.url) || feed.onestop_id;
     parts.push(`Data: ${label}${spdx ? `, ${spdx}` : ''}.`);
   }
-  const unique = [...new Set(parts)];
-  return capAttribution([...unique, TRANSITLAND_CREDIT].join(' '));
+  if (parts.length === 0) {
+    const name = cleanText(operatorName);
+    if (name) parts.push(`Data: ${/[.!?]$/u.test(name) ? name : `${name}.`}`);
+  }
+  const credit = [...new Set(parts), TRANSITLAND_CREDIT].join(' ');
+  const note = `${LICENSE_CHECK_NOTE} ${licensePage(operatorId)}`;
+  const fits = credit.length <= MAX_ATTRIBUTION;
+  if (!missing && !unknownTerms && fits) return { text: credit, complete: true };
+  const room = Math.max(0, MAX_ATTRIBUTION - note.length - 1);
+  const text = `${capAttribution(credit, room)} ${note}`.trim();
+  return { text: capAttribution(text, MAX_ATTRIBUTION), complete: false };
 }
 
 // --- Routes ------------------------------------------------------------------------------------
