@@ -6,6 +6,11 @@
 //   - toPosterStops: a route's stops, a station's platforms merged into one stop, with labels
 //     that drop a suffix every stop repeats ("(Berlin)", "Underground Station");
 //   - mergePosterStops / removeRouteStops: keep the poster's stops in step as routes come and go.
+//
+// One station (sameStation): stops with the same base name within PLATFORM_MERGE_METERS, or
+// stops whose base names start one with the other within PREFIX_MERGE_METERS (an interchange
+// whose stops name their street: "S+U Alexanderplatz Bhf/Memhardstr." and "S+U Alexanderplatz
+// Bhf").
 
 import type { HexColor, LonLat } from '@/domain/geo';
 import type { NetworkSummary, RouteGeometry, RouteSummary, StopSummary } from '@/domain/network';
@@ -22,6 +27,16 @@ import { distanceMeters, longestLine } from './geometry';
  * (a station's platforms, one per direction, are usually 10 to 100 m apart).
  */
 export const PLATFORM_MERGE_METERS = 250;
+
+/**
+ * How far apart two stops can be when one's base name starts with the other's ("S+U
+ * Alexanderplatz Bhf/Memhardstr." and "S+U Alexanderplatz Bhf") and still be one station. Less
+ * than PLATFORM_MERGE_METERS: such names also fit other stops down the same street.
+ */
+export const PREFIX_MERGE_METERS = 150;
+
+/** The shortest base name the prefix rule uses: shorter ones start too many other names. */
+const MIN_PREFIX_LENGTH = 4;
 
 /**
  * Where a new label sits: `[0, 0]` means "place it for me" (the renderer picks a free spot beside
@@ -107,18 +122,21 @@ function average(points: readonly LonLat[]): LonLat {
   return [lon / points.length, lat / points.length];
 }
 
-// Endings that name the kind of stop or its town, not the stop itself.
+// Endings that name the kind of stop, its town or its platform, not the stop itself: "(Berlin)",
+// "[Tram]", "[Pos 7 Endstelle]", "Underground Station", "Bhf".
 const QUALIFIER =
-  /\s*(?:\([^()]*\)|\b(?:(?:underground|tube|rail|railway|train|bus|tram|metro|subway|u-bahn|s-bahn)\s+)?station|\bbhf\.?|\bbahnhof)$/iu;
+  /\s*(?:\([^()]*\)|\[[^[\]]*\]|\b(?:(?:underground|tube|rail|railway|train|bus|tram|metro|subway|u-bahn|s-bahn)\s+)?station|\bbhf\.?|\bbahnhof)$/iu;
 
 /**
  * A stop name without its qualifiers, folded for comparing: "S+U Zoologischer Garten Bhf
- * (Berlin)" → "s+u zoologischer garten", "South Kenton Underground Station" and "South Kenton
- * Station" → "south kenton". Two stops are the same station when these match and they are close.
+ * (Berlin)" → "s+u zoologischer garten", "U Mehringdamm (Berlin) [Pos 7 Endstelle]" → "u
+ * mehringdamm", "South Kenton Underground Station" and "South Kenton Station" → "south kenton".
+ * Two stops are the same station when these match, or one starts the other, and they are close
+ * (sameStation).
  */
 export function baseName(name: string): string {
   let base = name.trim();
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     const stripped = base.replace(QUALIFIER, '').trim();
     if (stripped === base || stripped === '') break;
     base = stripped;
@@ -126,23 +144,55 @@ export function baseName(name: string): string {
   return base.replaceAll(/\s+/gu, ' ').toLowerCase();
 }
 
-function sameStation(a: { name: string; position: LonLat }, b: { name: string; position: LonLat }) {
-  return (
-    baseName(a.name) === baseName(b.name) &&
-    distanceMeters(a.position, b.position) <= PLATFORM_MERGE_METERS
+/**
+ * True when base name `long` starts with base name `short` and goes on as a new word or after a
+ * separator: "s+u alexanderplatz bhf/memhardstr." starts with "s+u alexanderplatz", but
+ * "u kurfürstendamm" does not start with "u kurfürsten".
+ */
+export function startsWithName(long: string, short: string): boolean {
+  if (short.length < MIN_PREFIX_LENGTH || long.length <= short.length) return false;
+  if (!long.startsWith(short)) return false;
+  const word = /[\p{L}\p{N}]/u;
+  return !(
+    word.test(short.at(-1)!) && word.test(String.fromCodePoint(long.codePointAt(short.length)!))
   );
 }
 
+interface Placed {
+  name: string;
+  position: LonLat;
+}
+
 /**
- * Poster stops for a route's stops (in route order), each served by `routeId`. Stops of the same
- * station (same baseName, within PLATFORM_MERGE_METERS) become one stop at their middle, keyed by
- * the first one's id, with the shortest of their labels. Labels are visible and placed
- * automatically.
+ * True when two stops are one station on the poster: the same base name within
+ * PLATFORM_MERGE_METERS (a station's platforms), or one base name starting the other within
+ * PREFIX_MERGE_METERS (an interchange's stops named after their street).
  */
-export function toPosterStops(stops: readonly StopSummary[], routeId: string): PosterStop[] {
+export function sameStation(a: Placed, b: Placed): boolean {
+  const meters = distanceMeters(a.position, b.position);
+  if (meters > Math.max(PLATFORM_MERGE_METERS, PREFIX_MERGE_METERS)) return false;
+  const nameA = baseName(a.name);
+  const nameB = baseName(b.name);
+  if (nameA === nameB) return meters <= PLATFORM_MERGE_METERS;
+  return (
+    meters <= PREFIX_MERGE_METERS && (startsWithName(nameA, nameB) || startsWithName(nameB, nameA))
+  );
+}
+
+interface StationGroup {
+  /** The station's first stop along the route: its id and name become the poster stop's. */
+  first: Placed & { id: string };
+  /** The shortest label among its stops. */
+  label: string;
+  /** Where each of its stops (platforms) is. */
+  points: LonLat[];
+}
+
+/** A route's stops (in route order) grouped into stations (sameStation), up to the stop cap. */
+function stationGroups(stops: readonly StopSummary[]): StationGroup[] {
   const named = stops.map((stop) => ({ ...stop, name: stop.station ?? stop.name }));
   const labels = stopLabels(named.map((stop) => stop.name));
-  const groups: { first: (typeof named)[number]; label: string; points: LonLat[] }[] = [];
+  const groups: StationGroup[] = [];
   named.forEach((stop, i) => {
     const label = labels[i]!;
     const group = groups.find((g) => sameStation(g.first, stop));
@@ -153,7 +203,16 @@ export function toPosterStops(stops: readonly StopSummary[], routeId: string): P
     group.points.push(stop.position);
     if (label.length < group.label.length) group.label = label;
   });
-  return groups.slice(0, POSTER_LIMITS.stops).map((group) => ({
+  return groups.slice(0, POSTER_LIMITS.stops);
+}
+
+/**
+ * Poster stops for a route's stops (in route order), each served by `routeId`. Stops of the same
+ * station (sameStation) become one stop at their middle, keyed by the first one's id, with the
+ * shortest of their labels. Labels are visible and placed automatically.
+ */
+export function toPosterStops(stops: readonly StopSummary[], routeId: string): PosterStop[] {
+  return stationGroups(stops).map((group) => ({
     id: group.first.id,
     name: group.first.name.slice(0, POSTER_LIMITS.name),
     position: average(group.points),

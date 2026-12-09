@@ -16,8 +16,12 @@ import { BVG_SAMPLE, diskSampleProvider } from './test-samples';
 import {
   baseName,
   mergePosterStops,
+  PLATFORM_MERGE_METERS,
+  PREFIX_MERGE_METERS,
   removeRouteStops,
+  sameStation,
   sharedSuffix,
+  startsWithName,
   stopLabels,
   toPosterNetwork,
   toPosterRoute,
@@ -40,6 +44,11 @@ async function sampleRoute(networkId: string, shortName: string) {
 function stop(id: string, name: string, position: LonLat, station: string | null = null) {
   const summary: StopSummary = { id, onestopId: null, name, station, position };
   return summary;
+}
+
+/** `position` moved `meters` north (south when negative). */
+function north([lon, lat]: LonLat, meters: number): LonLat {
+  return [lon, lat + meters / 111_195];
 }
 
 describe('toPosterNetwork', () => {
@@ -117,6 +126,52 @@ describe('labels', () => {
     expect(baseName('Edgware Road (Bakerloo) Underground Station')).toBe('edgware road');
     expect(baseName('Station')).toBe('station');
     expect(baseName('  ')).toBe('');
+    // DELFI marks platforms and modes in brackets.
+    expect(baseName('U Mehringdamm (Berlin) [Pos 7 Endstelle]')).toBe('u mehringdamm');
+    expect(baseName('U Alexanderplatz (Berlin) [Tram]')).toBe('u alexanderplatz');
+    expect(baseName('S+U Alexanderplatz Bhf/Memhardstr. (Berlin)')).toBe(
+      's+u alexanderplatz bhf/memhardstr.',
+    );
+  });
+});
+
+describe('one station (sameStation)', () => {
+  const alex: LonLat = [13.4127, 52.521];
+  const bhf = { name: 'S+U Alexanderplatz Bhf (Berlin)', position: alex };
+  /** A stop named `name`, `meters` north of `alex`. */
+  const at = (name: string, meters: number) => ({ name, position: north(alex, meters) });
+
+  it('starts a name only with a whole word or more, at least four characters long', () => {
+    expect(startsWithName('s+u alexanderplatz bhf/memhardstr.', 's+u alexanderplatz')).toBe(true);
+    expect(startsWithName('u hermannplatz/urbanstr.', 'u hermannplatz')).toBe(true);
+    expect(startsWithName('philharmonie süd', 'philharmonie')).toBe(true);
+    expect(startsWithName('u kurfürstendamm', 'u kurfürsten')).toBe(false);
+    expect(startsWithName('s+u alexanderplatz', 's+u alexanderplatz')).toBe(false);
+    expect(startsWithName('s+u alexanderplatz', 's+u alexanderplatz bhf/memhardstr.')).toBe(false);
+    expect(startsWithName('zoo garten', 'zoo')).toBe(false);
+    expect(startsWithName('a', '')).toBe(false);
+  });
+
+  it("merges an interchange's stops named after their street, within PREFIX_MERGE_METERS", () => {
+    const street = 'S+U Alexanderplatz Bhf/Memhardstr. (Berlin)';
+    expect(sameStation(bhf, at(street, PREFIX_MERGE_METERS - 10))).toBe(true);
+    expect(sameStation(at(street, -(PREFIX_MERGE_METERS - 10)), bhf)).toBe(true);
+    expect(sameStation(bhf, at(street, PREFIX_MERGE_METERS + 10))).toBe(false);
+  });
+
+  it('still merges the same name within PLATFORM_MERGE_METERS', () => {
+    const same = 'S+U Alexanderplatz Bhf';
+    expect(sameStation(bhf, at(same, PLATFORM_MERGE_METERS - 10))).toBe(true);
+    expect(sameStation(bhf, at(same, PLATFORM_MERGE_METERS + 10))).toBe(false);
+  });
+
+  it('keeps different names apart, however close', () => {
+    expect(sameStation(bhf, at('Alexanderstr. (Berlin)', 20))).toBe(false);
+    expect(sameStation(bhf, at('S+U Alexanderpl. (Berlin)', 20))).toBe(false);
+    const damm = at('U Kurfürstendamm (Berlin)', 0);
+    // "U Kurfürstendamm" starts with "U Kurfürsten", but not at the end of a word.
+    expect(sameStation(damm, at('U Kurfürsten (Berlin)', 20))).toBe(false);
+    expect(sameStation(damm, at('U Kurfürstenstr. (Berlin)', 20))).toBe(false);
   });
 });
 
@@ -180,6 +235,22 @@ describe('toPosterStops', () => {
     expect(toPosterStops([], 'r')).toEqual([]);
   });
 
+  it("merges a route's stops at one interchange, with the shortest label", () => {
+    const eberswalder: LonLat = [13.4118, 52.5413];
+    const poster = toPosterStops(
+      [
+        stop('1', 'U Eberswalder Str. (Berlin)', eberswalder),
+        stop('2', 'U Eberswalder Str./Pappelallee (Berlin)', north(eberswalder, 137)),
+        stop('3', 'Kastanienallee/Oderberger Str. (Berlin)', north(eberswalder, -40)),
+      ],
+      'r',
+    );
+    expect(poster.map((s) => [s.id, s.label.text])).toEqual([
+      ['1', 'U Eberswalder Str.'],
+      ['3', 'Kastanienallee/Oderberger Str.'],
+    ]);
+  });
+
   it('caps long names and labels', () => {
     const [s] = toPosterStops([stop('1', 'x'.repeat(200), [13, 52])], 'r');
     expect(s!.label.text).toHaveLength(POSTER_LIMITS.label);
@@ -202,6 +273,22 @@ describe('mergePosterStops and removeRouteStops', () => {
     const back = removeRouteStops(merged, u2.route.id);
     expect(back).toEqual(first);
     expect(removeRouteStops(back, u1.route.id)).toEqual([]);
+  });
+
+  it("share U8's Alexanderplatz with tram M2's stop named after its street, if it is close", async () => {
+    const u8 = await sampleRoute(BVG_SAMPLE, 'U8');
+    const m2 = await sampleRoute(BVG_SAMPLE, 'M2');
+    const merged = mergePosterStops(
+      toPosterStops(u8.stops, u8.route.id),
+      toPosterStops(m2.stops, m2.route.id),
+    );
+    const alexanderplatz = merged.filter((s) => s.name.startsWith('S+U Alexanderplatz'));
+    expect(alexanderplatz.map((s) => [s.name, s.routeIds])).toEqual([
+      // M2's "S+U Alexanderplatz Bhf/Dircksenstr.", about 70 m away, joined it.
+      ['S+U Alexanderplatz Bhf (Berlin)', [u8.route.id, m2.route.id]],
+      // About 290 m away: farther than PREFIX_MERGE_METERS, so a stop of its own.
+      ['S+U Alexanderplatz Bhf/Memhardstr. (Berlin)', [m2.route.id]],
+    ]);
   });
 
   it('merges the same id, adds nothing twice, and stops at the cap', () => {
