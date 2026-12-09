@@ -7,6 +7,7 @@ import {
   sameView,
   toDeckViewState,
   unproject,
+  unwrapLongitudes,
 } from './view';
 
 describe('poster view <-> deck view', () => {
@@ -98,5 +99,99 @@ describe('fitView', () => {
     const view = fitView([[13.4, 52.5]], { width: 800, height: 800 }, { bearing: 30, maxZoom: 15 });
     expect(view?.bearing).toBe(30);
     expect(view?.zoom).toBe(15);
+  });
+
+  it('shows at least minSpanMeters across the shorter side', () => {
+    const view = fitView([[13.4, 52.5]], { width: 800, height: 600 }, { minSpanMeters: 1000 });
+    if (!view) throw new Error('no view');
+    // Meters across the 600 - 80 units left inside the padding, at that zoom.
+    const metersPerUnit =
+      (40075016.686 * Math.cos((52.5 * Math.PI) / 180)) / (512 * 2 ** view.zoom);
+    expect(520 * metersPerUnit).toBeCloseTo(1000, -1);
+  });
+
+  it('keeps decorations inside, each where it sticks out least', () => {
+    const box = { width: 800, height: 800 };
+    const pts: [number, number][] = [
+      [13.3, 52.5],
+      [13.5, 52.5],
+    ];
+    const plain = fitView(pts, box, { padding: 20 });
+    // A label right of the east end can also go left of it: it goes inside, nothing changes.
+    const flips = fitView(pts, box, {
+      padding: 20,
+      decorations: [
+        {
+          at: [13.5, 52.5],
+          boxes: [
+            { x0: 10, y0: -10, x1: 200, y1: 10 },
+            { x0: -200, y0: -10, x1: -10, y1: 10 },
+          ],
+        },
+      ],
+    });
+    expect(flips?.zoom).toBeCloseTo(plain?.zoom ?? 0, 3);
+    // One that can only go right makes the map zoom out and shift west.
+    const right = fitView(pts, box, {
+      padding: 20,
+      decorations: [{ at: [13.5, 52.5], boxes: [{ x0: 10, y0: -10, x1: 200, y1: 10 }] }],
+    });
+    expect(right?.zoom).toBeLessThan(plain?.zoom ?? 0);
+    expect(right?.center[0]).toBeGreaterThan(plain?.center[0] ?? 0);
+  });
+
+  it('fits across the antimeridian the short way round', () => {
+    const view = fitView(
+      [
+        [179.6, -17],
+        [-179.6, -16],
+      ],
+      { width: 800, height: 800 },
+    );
+    expect(view?.zoom).toBeGreaterThan(7);
+    expect(Math.abs(view?.center[0] ?? 0)).toBeGreaterThan(179.9);
+  });
+});
+
+describe('unwrapLongitudes', () => {
+  it('leaves ordinary points alone', () => {
+    const pts: [number, number][] = [
+      [13.3, 52.5],
+      [13.5, 52.6],
+    ];
+    expect(unwrapLongitudes(pts)).toEqual(pts);
+    expect(unwrapLongitudes([])).toEqual([]);
+  });
+
+  it('moves points west of the seam one turn east', () => {
+    expect(
+      unwrapLongitudes([
+        [179.5, 0],
+        [-179.5, 1],
+      ]),
+    ).toEqual([
+      [179.5, 0],
+      [180.5, 1],
+    ]);
+  });
+
+  it('puts the seam in the widest empty arc', () => {
+    const world: [number, number][] = [
+      [-170, 0],
+      [-60, 0],
+      [50, 0],
+      [160, 0],
+    ];
+    // Empty arcs: 110°, 110°, 110° and 30° across the antimeridian: cut at the first 110° one.
+    const lons = unwrapLongitudes(world).map((p) => p[0]);
+    expect(Math.max(...lons) - Math.min(...lons)).toBe(250);
+    // Evenly spread round the globe: nothing shorter exists, nothing moves.
+    const even: [number, number][] = [
+      [-135, 0],
+      [-45, 0],
+      [45, 0],
+      [135, 0],
+    ];
+    expect(unwrapLongitudes(even)).toEqual(even);
   });
 });

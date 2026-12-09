@@ -183,3 +183,19 @@ One line each, newest last: the decision, then why.
 - A credit we could not complete ends with "Check the data license before printing: <transit.land link>", is kept 5 minutes on the server and sent `private, no-store`. Why: a degraded credit was cached for a day and printed on posters.
 - Live status is retried with a backoff; only a definite answer is kept; one caller's abort affects only that caller. Why: one failed check turned live data off for the session (UX M8, M9).
 - The Berlin sample files are offered under ODbL 1.0 (their contents from DELFI and VBB stay CC BY 4.0); the London credit carries the OGL v3.0 statement and the BODS reg. 16 statements. Why: ODbL share-alike and the BODS conditions (details in `public/samples/ATTRIBUTION.md`, `docs/v2/notes/fix-security.md`).
+
+## Fix · M map and poster
+
+- `fitPosterView` keeps every visible label inside the map box, each in the spot that sticks out least; margin 3.5 % of the box's shorter side; label widths estimated per character. Why: the fit is deterministic before and after fonts load, and `isFittedView` stays stable.
+- The map box already had the layout's aspect; an empty band on portrait paper is the network's own shape (Berlin U-Bahn ≈ 1.6:1), so `suggestOrientation()` offers the other orientation instead. Why: stretching the box would break the layouts.
+- `suggestOrientation` compares printed size (not zoom), weighs the layout, and suggests only at ≥ 1.25×. Why: portrait and landscape have different millimetres per poster unit; classic landscape keeps a short map strip.
+- One stop shows 1.2 km across the map's shorter side; across the antimeridian longitudes are unwrapped at the widest empty arc before fitting. Why: a single stop had no extent; Pacific routes fitted the long way round.
+- Label obstacles are stickers (turned rectangles, separating-axis test) and every filled box or text the layout paints over the map, built by `labelObstacles(frame, stickers, pxPerUnit)` for both screen and export. Why: labels sat under stickers and cards.
+- Labels keep clear of half the drawn line width and try the four corner spots before touching a line; a label that fits only on a line is still drawn there. Why: labels sat on the U2 line; hiding stations on one-line posters is worse.
+- Below 4.5 CSS px the editor still draws labels (down to 2 px) and `MapStatus.labelsTooSmall` is true; thumbnails leave them out, the export prints them full size. Why: tiny labels can still be seen and grabbed.
+- Stops off the map are not placed and not counted in `labelsHidden`. Why: they are not hidden, just outside.
+- The braid fallback (`PosterLinesLayer`) draws stops, labels, picking and drags; only an error from the `routes` layer means braid failed. Why: the plain-line fallback lost labels and drags (UX M11).
+- Mapbox tokens are checked once per token and page (`GET styles/v1/mapbox/light-v11`): 401/403 rejected for the session, network errors and 5xx asked again, `sk.` rejected without a request; Mapbox styles are offered only for an accepted token, and a Mapbox poster with a bad token draws its fallback color with no Mapbox credit. Why: the old token is revoked and drew a broken map.
+- The map and the legend both draw `route.color` from the document; the color mismatch was the editor's routes list. Why: one source of truth for colors.
+- The swiss badge shortens long names to initials (`H&C`) or three letters; a poster of several lines uses the accent color. Why: names were cut at six characters; the first line's color misrepresented the rest.
+- Smaller fixes: interchange capsules square to the line; leaders follow zoom; a drag re-snaps only the dragged stop; a cancelled touch drag is forgotten; a dropped stop is stored on its line; tile errors clear on the next idle; a paper-color change rebuilds only a faded street map. Why: review items (UX M12, Low 2–5, 16, 17).

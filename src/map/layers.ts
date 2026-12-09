@@ -1,10 +1,10 @@
 // The deck.gl layers for a poster's map: routes side by side (PosterBraidLayer), with snapped stop
-// markers and labels, or plain lines when braid cannot draw them. Used by the screen (PosterMap)
-// and, in phase 3, by the export's offscreen Deck, so both draw exactly the same layers. The
-// helpers take parts of the document (not the whole poster) so callers can memoize precisely.
+// markers and labels, or plain lines with the same stops and labels when braid cannot draw them
+// (PosterLinesLayer). Used by the screen (PosterMap) and by the export's offscreen Deck, so both
+// draw exactly the same layers. The helpers take parts of the document (not the whole poster) so
+// callers can memoize precisely.
 
 import type { Color, Layer } from '@deck.gl/core';
-import { PathLayer, ScatterplotLayer } from '@deck.gl/layers';
 import type { RoutesInput } from 'transit-braid';
 import type { BraidRoute } from 'transit-braid-deck';
 import { FONTS } from '@/domain/fonts';
@@ -18,6 +18,7 @@ import type {
 } from '@/domain/poster';
 import { canvasMeasure } from '@/poster/measure';
 import { hexToDeck, parseColor, readableOn, type DeckColor } from './color';
+import type { LabelObstacle } from './box-grid';
 import type { PlacedLabel } from './labels';
 import type { ResolvedDot } from './markers';
 import {
@@ -27,9 +28,14 @@ import {
   type LabelStyle,
   type LayerStop,
 } from './PosterBraidLayer';
+import { PosterLinesLayer } from './PosterLinesLayer';
 
 /** The routes layer's id. Keep it stable: a new id is a new braid session (lanes may reorder). */
 export const ROUTES_LAYER_ID = 'routes';
+/** The plain-lines fallback's id. */
+export const PLAIN_ROUTES_LAYER_ID = 'routes-plain';
+
+const NO_OBSTACLES: readonly LabelObstacle[] = [];
 
 /** Sizes in pixels for a poster drawn `pxPerUnit` pixels per poster unit. */
 export interface PixelStyle {
@@ -135,6 +141,11 @@ export interface PosterLayersInput {
   labelStyle: LabelStyle | null;
   /** The document's view at the map's size: labels are placed in it (PosterBraidLayer). */
   labelFrame: LabelFrame | null;
+  /**
+   * Stickers and cards over the map, in CSS pixels of the label frame: automatic labels avoid
+   * them. Use labelObstacles() (src/poster/label-obstacles.ts); screen and export must agree.
+   */
+  labelObstacles?: readonly LabelObstacle[] | undefined;
   casing: { color: DeckColor; width: number } | null;
   /** Why braid cannot draw these routes (draw plain lines instead), or null. */
   braidProblem: string | null;
@@ -154,33 +165,29 @@ export interface PosterLayersInput {
 /** The map's deck.gl layers (see the top of the file). */
 export function createPosterLayers(input: PosterLayersInput): Layer[] {
   if (input.routes.features.length === 0) return [];
+  const shared = {
+    stops: input.stops,
+    pxPerUnit: input.pxPerUnit,
+    labelStyle: input.labelStyle,
+    labelFrame: input.labelFrame,
+    labelObstacles: input.labelObstacles ?? NO_OBSTACLES,
+    casing: input.casing,
+    selectedStopId: input.selectedStopId,
+    onLabelsHidden: input.onLabelsHidden,
+    onLabelsPlaced: input.onLabelsPlaced ?? null,
+    ...(input.minLabelPx === undefined ? {} : { minLabelPx: input.minLabelPx }),
+    ...(input.sharpEdges === undefined ? {} : { sharpEdges: input.sharpEdges }),
+    pickable: input.interactive,
+  };
   if (input.braidProblem) {
-    // Plain lines, unbundled, and dots where the stops are: better than an empty map.
-    const features = input.routes.features;
+    // Plain lines, unbundled, with the same stops and labels: better than an empty map.
     return [
-      new PathLayer({
-        id: `${ROUTES_LAYER_ID}-plain`,
-        data: features,
-        getPath: (f: (typeof features)[number]) =>
-          f.geometry.coordinates.map((p): [number, number] => [p[0] ?? 0, p[1] ?? 0]),
-        getColor: (f: (typeof features)[number]) => input.colorOf(f),
-        getWidth: input.px.lineWidth,
-        widthUnits: 'pixels',
-        capRounded: true,
-        jointRounded: true,
-      }),
-      new ScatterplotLayer({
-        id: `${ROUTES_LAYER_ID}-plain-stops`,
-        data: input.stops.filter((s) => s.dot && s.dot.shape !== 'none'),
-        getPosition: (s: LayerStop) => s.position,
-        getRadius: (s: LayerStop) => (s.dot?.size ?? 0) / 2,
-        getFillColor: (s: LayerStop) => hexToDeck(s.dot?.fill ?? '#ffffff'),
-        getLineColor: (s: LayerStop) => hexToDeck(s.dot?.stroke ?? '#000000'),
-        getLineWidth: 1.5,
-        radiusUnits: 'pixels',
-        lineWidthUnits: 'pixels',
-        stroked: true,
-        antialiasing: !input.sharpEdges,
+      new PosterLinesLayer({
+        id: PLAIN_ROUTES_LAYER_ID,
+        data: input.routes,
+        getColor: input.colorOf,
+        lineWidth: input.px.lineWidth,
+        ...shared,
       }),
     ];
   }
@@ -191,18 +198,13 @@ export function createPosterLayers(input: PosterLayersInput): Layer[] {
       getColor: input.colorOf,
       lineWidth: input.px.lineWidth,
       spacing: input.px.spacing,
-      stops: input.stops,
-      pxPerUnit: input.pxPerUnit,
-      labelStyle: input.labelStyle,
-      labelFrame: input.labelFrame,
-      casing: input.casing,
-      selectedStopId: input.selectedStopId,
       onBraidResult: input.onBraidResult,
-      onLabelsHidden: input.onLabelsHidden,
-      onLabelsPlaced: input.onLabelsPlaced ?? null,
-      ...(input.minLabelPx === undefined ? {} : { minLabelPx: input.minLabelPx }),
-      ...(input.sharpEdges === undefined ? {} : { sharpEdges: input.sharpEdges }),
-      pickable: input.interactive,
+      ...shared,
     }),
   ];
+}
+
+/** True when a deck.gl error came from braid itself (not one of our sublayers, not the fallback). */
+export function isBraidError(layer: { id: string } | null | undefined): boolean {
+  return layer?.id === ROUTES_LAYER_ID;
 }

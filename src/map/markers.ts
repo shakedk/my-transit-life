@@ -211,14 +211,36 @@ function addMarker(
   // A shrunk dot keeps its outline's weight (so the map's line weights stay even), up to a
   // third of its size.
   const sw = Math.min(strokeWidthFor(dot.shape, fullSize), dot.size * 0.3);
-  const first = lanes[0] ?? stop.center;
-  const last = lanes.at(-1) ?? first;
+  let first = lanes[0] ?? stop.center;
+  let last = lanes.at(-1) ?? first;
   const multi = lanes.length > 1;
   // Direction across the bundle: from the first lane to the last, else the line's normal.
   const span = toLocal(first, last);
   const spanLength = Math.hypot(span[0], span[1]);
-  const across: Local =
+  let across: Local =
     multi && spanLength > 0 ? [span[0] / spanLength, span[1] / spanLength] : normalOf(stop.tangent);
+  if (multi && stop.tangent) {
+    // Square across the line: the lanes' nearest points can sit a little apart along the
+    // street, which would tilt the capsule. Measure them across the line's normal instead, at
+    // their mean position along it.
+    const t = stop.tangent;
+    const n = normalOf(t);
+    let lo = Infinity;
+    let hi = -Infinity;
+    let along = 0;
+    for (const lane of lanes) {
+      const p = toLocal(first, lane);
+      const d = p[0] * n[0] + p[1] * n[1];
+      lo = Math.min(lo, d);
+      hi = Math.max(hi, d);
+      along += p[0] * t[0] + p[1] * t[1];
+    }
+    along /= lanes.length;
+    const origin = first;
+    first = fromLocal(origin, [t[0] * along + n[0] * lo, t[1] * along + n[1] * lo]);
+    last = fromLocal(origin, [t[0] * along + n[0] * hi, t[1] * along + n[1] * hi]);
+    across = n;
+  }
   const id = stop.stopId;
 
   if (dot.shape === 'circle' || dot.shape === 'ring') {

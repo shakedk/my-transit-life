@@ -2,10 +2,32 @@
 // credits. Pure, from the poster document alone.
 
 import type { Poster } from '@/domain/poster';
+import { graphemes } from './fit-frame';
+
+/** Badge names longer than this many characters are shortened. */
+const BADGE_CHARS = 7;
+
+/**
+ * A route's name short enough for the badge: as it is up to 7 characters, else the initials of
+ * its words ("Hammersmith & City" → "H&C"), else its first three letters ("Bakerloo" → "BAK",
+ * as TfL abbreviates its lines).
+ */
+export function badgeName(name: string): string {
+  const chars = graphemes(name);
+  if (chars.length <= BADGE_CHARS) return name;
+  const words = name.split(/\s+/).filter((w) => w.length > 0 && !/^(line|linie)$/i.test(w));
+  if (words.length > 1) {
+    return words
+      .map((w) => (graphemes(w)[0] ?? '').toUpperCase())
+      .join('')
+      .slice(0, 4);
+  }
+  return chars.slice(0, 3).join('').toUpperCase();
+}
 
 /** Text of the big line badge: the route's name, the lines' shared letter, or their count. */
 export function lineBadgeText(poster: Poster): string {
-  const names = poster.routes.map((r) => (r.shortName.trim() || r.name.trim()).slice(0, 6));
+  const names = poster.routes.map((r) => badgeName(r.shortName.trim() || r.name.trim()));
   if (names.length === 0) return '';
   if (names.length === 1) return names[0] ?? '';
   // U1 … U8 share "U"; M1 … M13 share "M". Only a letter prefix followed by digits counts.

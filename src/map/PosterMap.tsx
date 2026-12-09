@@ -21,20 +21,22 @@ import type { Basemap, Poster, PosterView, StopLabel } from '@/domain/poster';
 import type { LabelPlacement, MapStatus, PosterCallbacks, PosterSelection } from '@/poster/types';
 import type { BasemapLabels, BasemapTone } from './basemap-style';
 import { basemapLabels, basemapTone, type OpenFreeMapStyle } from './basemaps';
-import { braidProblem, braidRoutesFor } from './braid-input';
+import type { LabelObstacle } from './box-grid';
+import { braidProblem, braidRoutesFor, routeLine } from './braid-input';
+import { nearestOnLine } from './geo-math';
 import { dragDelta, stopEvent } from './gestures';
 import { KeyedCache } from './keyed-cache';
 import { centeredOffset, isAutoOffset, type PlacedLabel } from './labels';
 import {
   casingFor,
   createPosterLayers,
+  isBraidError,
   labelStyleFor,
   layerStops,
   pixelStyle,
   routeColorLookup,
-  ROUTES_LAYER_ID,
 } from './layers';
-import { pickedKind, placedLabelOf } from './PosterBraidLayer';
+import { MIN_EDITOR_LABEL_PX, MIN_LABEL_PX, pickedKind, placedLabelOf } from './PosterBraidLayer';
 import { createTiledBasemap, type BasemapHandle } from './tiled-basemap';
 import { fromDeckViewState, sameView, toDeckViewState, type DeckViewState } from './view';
 
@@ -47,11 +49,18 @@ export interface PosterMapProps extends PosterCallbacks {
   posterWidth: number;
   /** The color behind the routes (basemaps.ts basemapBackground). */
   mapBackground: string;
+  /** A token Mapbox accepted (mapbox-token.ts), or null. */
   mapboxToken: string | null;
+  /** The token is still being checked: wait before drawing a Mapbox map. */
+  mapboxPending?: boolean | undefined;
+  /** Why a Mapbox map cannot draw (reported as the basemap error), when it cannot. */
+  mapboxProblem?: string | null | undefined;
   interactive: boolean;
   selection: PosterSelection | null;
   /** False until the poster's fonts have loaded: labels wait for them. */
   fontsReady: boolean;
+  /** Stickers and cards over the map (src/poster/label-obstacles.ts): labels avoid them. */
+  labelObstacles?: readonly LabelObstacle[] | undefined;
   onStatus?: ((status: MapStatus) => void) | undefined;
 }
 
@@ -70,6 +79,28 @@ type Drag =
 const VIEW_SETTLE_MS = 250;
 /** A drag shorter than this (CSS px) is a click. */
 const CLICK_SLOP_PX = 3;
+/** A dropped stop slides onto its line if the line is this close (meters); else it stays. */
+const STOP_SNAP_M = 3000;
+
+/**
+ * Where a dropped stop is stored: the nearest point of its own routes' drawn lines (where its
+ * dot is drawn anyway, as dots sit on their lines), or where it was dropped when none is near.
+ */
+export function dropPosition(
+  position: LonLat,
+  routeIds: readonly string[],
+  routes: Poster['routes'],
+): LonLat {
+  let best: { point: LonLat; distance: number } | null = null;
+  for (const route of routes) {
+    if (!routeIds.includes(route.id)) continue;
+    const line = routeLine(route);
+    const near = line ? nearestOnLine(line, position) : null;
+    if (near && near.distance <= STOP_SNAP_M && (!best || near.distance < best.distance))
+      best = { point: near.point, distance: near.distance };
+  }
+  return best ? best.point : position;
+}
 
 const MAP_VIEW = new MapView({ id: 'map', repeat: false });
 const colorLookups = new KeyedCache<ReturnType<typeof routeColorLookup>>(16);
@@ -106,13 +137,25 @@ function useTiledBasemap(
   deckView: DeckViewState,
   width: number,
   height: number,
+  mapboxPending: boolean,
+  mapboxProblem: string | null,
 ): BasemapState {
   const { ofm, mapbox, tone, labels } = tiledParts(basemap);
+  // Only the faded tone washes toward the paper: other tones keep their map when it changes.
+  const paperKey = tone === 'faded' ? paper : '';
   const key = ofm
-    ? `ofm:${ofm}:${tone}:${labels}:${paper}`
-    : mapbox
+    ? `ofm:${ofm}:${tone}:${labels}:${paperKey}`
+    : mapbox && !mapboxPending
       ? `mapbox:${mapbox}:${labels}:${token ? 'token' : 'none'}`
       : null;
+  const problemRef = useRef(mapboxProblem);
+  useLayoutEffect(() => {
+    problemRef.current = mapboxProblem;
+  }, [mapboxProblem]);
+  const paperRef = useRef(paper);
+  useLayoutEffect(() => {
+    paperRef.current = paper;
+  }, [paper]);
   const [state, setState] = useState<BasemapState>({ key: null, ready: false, error: null });
   const handle = useRef<BasemapHandle | null>(null);
   const viewRef = useRef(deckView);
@@ -134,18 +177,20 @@ function useTiledBasemap(
     let cancelled = false;
     let created: BasemapHandle | null = null;
     const report = (patch: Partial<BasemapState>) => {
-      if (!cancelled)
-        setState((s) => ({
-          ...(s.key === key ? s : { key, ready: false, error: null }),
-          ...patch,
-        }));
+      if (cancelled) return;
+      setState((s) => {
+        const base = s.key === key ? s : { key, ready: false, error: null };
+        const next = { ...base, ...patch };
+        // Idle fires after every move: keep the same state object when nothing changed.
+        return next.key === s.key && next.ready === s.ready && next.error === s.error ? s : next;
+      });
     };
     createTiledBasemap(el, tiled, {
       token,
-      paper,
+      paper: paperRef.current,
       view: viewRef.current,
       onError: (message) => report({ error: message }),
-      onReady: () => report({ ready: true }),
+      onReady: () => report({ ready: true, error: null }),
     })
       .then((map) => {
         if (cancelled) {
@@ -155,7 +200,8 @@ function useTiledBasemap(
         created = map;
         handle.current = map;
         map?.jumpTo(viewRef.current);
-        if (!map) report({ error: 'No Mapbox token: showing the fallback color' });
+        if (!map)
+          report({ error: problemRef.current ?? 'No Mapbox token: showing the fallback color' });
       })
       .catch((error: unknown) =>
         report({ error: error instanceof Error ? error.message : String(error) }),
@@ -165,7 +211,7 @@ function useTiledBasemap(
       created?.remove();
       handle.current = null;
     };
-  }, [box, key, ofm, mapbox, tone, labels, paper, token]);
+  }, [box, key, ofm, mapbox, tone, labels, token]);
   return state.key === key ? state : { key, ready: false, error: null };
 }
 
@@ -180,6 +226,7 @@ export default function PosterMap(props: PosterMapProps) {
     interactive,
     selection,
     fontsReady,
+    labelObstacles,
   } = props;
   const pxPerUnit = Math.max(1e-3, posterWidth / POSTER_WIDTH_UNITS);
 
@@ -276,6 +323,8 @@ export default function PosterMap(props: PosterMapProps) {
     deckView,
     width,
     height,
+    props.mapboxPending ?? false,
+    props.mapboxProblem ?? null,
   );
   const tiled = poster.basemap.kind !== 'plain';
 
@@ -339,6 +388,9 @@ export default function PosterMap(props: PosterMapProps) {
   const unit = useCallback((): number => latest.current.posterWidth / POSTER_WIDTH_UNITS, []);
   const onDragStart = useCallback(
     (info: PickingInfo, event: unknown) => {
+      // A drag whose end never came (a touch pan cancelled by a second finger): forget it, so
+      // this gesture does not move the old label or stop.
+      if (dragRef.current) updateDrag(null);
       const picked = pickedKind(info);
       const cb = latest.current;
       if (picked?.kind === 'label' && cb.onLabelMove) {
@@ -407,11 +459,12 @@ export default function PosterMap(props: PosterMapProps) {
         }
       } else {
         cb.onSelect?.({ kind: 'stop', id: current.stopId });
-        if (moved)
-          cb.onStopMove?.(current.stopId, [
-            round6(current.position[0]),
-            round6(current.position[1]),
-          ]);
+        const stop = cb.poster.stops.find((s) => s.id === current.stopId);
+        if (moved && stop) {
+          // Stops slide along their line: store the spot the dot is drawn at.
+          const [lon, lat] = dropPosition(current.position, stop.routeIds, cb.poster.routes);
+          cb.onStopMove?.(current.stopId, [round6(lon), round6(lat)]);
+        }
       }
       updateDrag(null);
       stopEvent(event);
@@ -457,6 +510,7 @@ export default function PosterMap(props: PosterMapProps) {
         pxPerUnit,
         labelStyle,
         labelFrame,
+        labelObstacles,
         casing,
         braidProblem: braidIssue,
         selectedStopId,
@@ -464,6 +518,9 @@ export default function PosterMap(props: PosterMapProps) {
         onBraidResult,
         onLabelsHidden: setLabelsHidden,
         onLabelsPlaced: setPlacedLabels,
+        // In the editor, labels too small to read are still drawn (faintly legible, and they
+        // can be grabbed); the status says they are too small. Thumbnails leave them out.
+        minLabelPx: interactive ? MIN_EDITOR_LABEL_PX : MIN_LABEL_PX,
       }),
     [
       routes,
@@ -473,6 +530,7 @@ export default function PosterMap(props: PosterMapProps) {
       pxPerUnit,
       labelStyle,
       labelFrame,
+      labelObstacles,
       casing,
       braidIssue,
       selectedStopId,
@@ -483,8 +541,8 @@ export default function PosterMap(props: PosterMapProps) {
 
   const onError = useCallback(
     (error: Error, layer?: { id: string } | null) => {
-      if (layer && layer.id.startsWith(ROUTES_LAYER_ID))
-        setBraidError({ routes, message: error.message });
+      // Only braid's own failure means "draw plain lines": not a label or marker sublayer.
+      if (isBraidError(layer)) setBraidError({ routes, message: error.message });
     },
     [routes],
   );
@@ -493,15 +551,31 @@ export default function PosterMap(props: PosterMapProps) {
   const drawn = routesDrawn && routesDrawn.routes === routes ? routesDrawn.lines : 0;
   const basemapDone = !tiled || basemap.ready || basemap.error !== null;
   const routesDone = routes.features.length === 0 || drawn > 0 || braidIssue !== null;
+  const hasLabels = useMemo(
+    () => docStops.some((s) => s.label.visible && s.label.text.trim().length > 0),
+    [docStops],
+  );
+  const labelsTooSmall = hasLabels && px.labelSize < MIN_LABEL_PX;
   const status: MapStatus = useMemo(
     () => ({
       state: basemapDone && routesDone ? 'ready' : 'loading',
       routesDrawn: braidIssue ? 0 : drawn,
       braidProblem: braidIssue,
       basemapError: tiled ? basemap.error : null,
+      // The fallback's labels are counted by its own layer; a stale braid count never shows.
       labelsHidden,
+      labelsTooSmall,
     }),
-    [basemapDone, routesDone, braidIssue, drawn, tiled, basemap.error, labelsHidden],
+    [
+      basemapDone,
+      routesDone,
+      braidIssue,
+      drawn,
+      tiled,
+      basemap.error,
+      labelsHidden,
+      labelsTooSmall,
+    ],
   );
   useEffect(() => {
     latest.current.onStatus?.(status);
@@ -545,6 +619,7 @@ export default function PosterMap(props: PosterMapProps) {
       data-status={status.state}
       data-routes-drawn={status.routesDrawn}
       data-labels-hidden={status.labelsHidden}
+      data-labels-too-small={status.labelsTooSmall || undefined}
       data-braid-problem={status.braidProblem ?? undefined}
       data-basemap-error={status.basemapError ?? undefined}
       style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: mapBackground }}

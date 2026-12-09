@@ -14,9 +14,11 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from '
 import { posterUnits } from '@/domain/paper';
 import type { Poster } from '@/domain/poster';
 import { basemapAttribution, basemapBackground } from '@/map/basemaps';
+import { mapboxNote, useMapboxStatus, usableMapboxToken } from '@/map/mapbox-token';
 import { computeFrame } from './compute-frame';
 import { fitFrame } from './fit-frame';
 import { FrameItems } from './Frame';
+import { labelObstacles } from './label-obstacles';
 import type { RenderLayoutId } from './layouts';
 import { canvasMeasure } from './measure';
 import styles from './PosterView.module.css';
@@ -25,7 +27,7 @@ import type { MapStatus, PosterCallbacks, PosterSelection } from './types';
 import { useFontsReady } from './use-fonts';
 
 export type { LabelPlacement, MapStatus, PosterCallbacks, PosterSelection } from './types';
-export { fitPosterView, type FitOptions } from './fit';
+export { fitPosterView, suggestOrientation, type FitOptions, type OrientationAdvice } from './fit';
 export { LAYOUTS, RENDER_LAYOUT_IDS, type RenderLayoutId } from './layouts';
 
 const PosterMap = dynamic(() => import('@/map/PosterMap'), { ssr: false });
@@ -105,8 +107,16 @@ export function PosterView(props: PosterViewProps) {
 
   const { basemap } = poster;
   const mapBackground = basemapBackground(basemap, poster.palette.paper);
-  // Mapbox draws nothing without a token, so it needs no credit then.
-  const mapCredit = basemap.kind === 'mapbox' && !mapboxToken ? null : basemapAttribution(basemap);
+  // A Mapbox map only with a token Mapbox accepted (one style request, cached): a revoked token
+  // draws the fallback color, never a broken map.
+  const mapbox = useMapboxStatus(mapboxToken, { enabled: basemap.kind === 'mapbox' });
+  const usableToken = usableMapboxToken(mapboxToken, mapbox);
+  const mapboxPending = basemap.kind === 'mapbox' && mapbox.state === 'checking';
+  const mapboxProblem =
+    mapboxNote(mapbox) ??
+    (mapbox.state === 'missing' ? 'No Mapbox token: showing the fallback color' : null);
+  // Mapbox draws nothing without a usable token, so it needs no credit then.
+  const mapCredit = basemap.kind === 'mapbox' && !usableToken ? null : basemapAttribution(basemap);
   const frame = useMemo(
     () =>
       computeFrame(poster, {
@@ -121,6 +131,12 @@ export function PosterView(props: PosterViewProps) {
   const fitted = useMemo(
     () => (fontsReady ? fitFrame(frame, canvasMeasure) : null),
     [frame, fontsReady],
+  );
+
+  // Stickers and cards over the map: automatic labels keep out from under them.
+  const obstacles = useMemo(
+    () => labelObstacles(frame, poster.stickers, scale),
+    [frame, poster.stickers, scale],
   );
 
   const mapRect = frame.map.rect;
@@ -161,10 +177,13 @@ export function PosterView(props: PosterViewProps) {
               height={mapRect.height * scale}
               posterWidth={paperWidth}
               mapBackground={mapBackground}
-              mapboxToken={mapboxToken}
+              mapboxToken={usableToken}
+              mapboxPending={mapboxPending}
+              mapboxProblem={mapboxProblem}
               interactive={interactive}
               selection={selection}
               fontsReady={fontsReady}
+              labelObstacles={obstacles}
               onViewChange={onViewChange}
               onSelect={onSelect}
               onStopMove={onStopMove}

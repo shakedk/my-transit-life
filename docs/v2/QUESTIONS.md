@@ -59,3 +59,8 @@ Each question has the assumption we took meanwhile, so nothing is blocked.
 
 - **BODS registration.** SI 2020/749 reg. 16(2) asks anyone using Bus Open Data in an app to register with DfT first. Register, or drop the London sample? _Assumption meanwhile:_ keep it; its credit meets the other reg. 16(3) conditions.
 - **Several server instances.** The daily budget and the rate limits are per process. For a public deployment, add the platform's WAF rate limit or a shared store (Vercel KV / Upstash)? _Assumption meanwhile:_ in memory; keep `TRANSITLAND_DAILY_BUDGET` low.
+
+## Fix · M map and poster
+
+- **Labels that fit only on a line.** Hide them instead of drawing them over the line? _Assumption meanwhile:_ drawn, as a last resort (single-line posters would lose stations).
+- **Dense whole-network posters (London) look busy.** The document's dot size is large for its line width, and District / H&C capsules are long. _Assumption meanwhile:_ unchanged; a "smaller dots on dense networks" default would be a data/editor choice.

@@ -97,9 +97,29 @@ describe('placeLabel', () => {
 });
 
 describe('candidateSpots', () => {
-  it('tries right, left, above, below for a north-south line', () => {
+  it('tries right, left, above, below, then the corners for a north-south line', () => {
     const spots = candidateSpots(snapped('s', [13.39, 52.52]), ctx());
-    expect(spots.map((s) => s.anchor)).toEqual(['start', 'end', 'middle', 'middle']);
+    expect(spots.map((s) => s.anchor)).toEqual([
+      'start',
+      'end',
+      'middle',
+      'middle',
+      'start',
+      'start',
+      'end',
+      'end',
+    ]);
+    // Corners hang off the marker's corner: up-right first.
+    expect(spots[4]?.baseline).toBe('bottom');
+    expect(spots[4]?.pixelOffset[0]).toBeGreaterThan(0);
+    expect(spots[4]?.pixelOffset[1]).toBeLessThan(0);
+  });
+
+  it('keeps clear of its own line when the stop has no dot', () => {
+    const bare = ctx({ dotSize: () => 0 });
+    const thin = candidateSpots(snapped('s', [13.39, 52.52]), bare)[0];
+    const thick = candidateSpots(snapped('s', [13.39, 52.52]), { ...bare, lineWidth: 20 })[0];
+    expect(thick?.pixelOffset[0]).toBeCloseTo((thin?.pixelOffset[0] ?? 0) + 10);
   });
 
   it('turns with the map', () => {
@@ -114,6 +134,9 @@ const stopAt = (id: string, routes = 1, l = label(id)): LabelStop => ({
   label: l,
   routeIds: Array.from({ length: routes }, (_, i) => `r${i}`),
 });
+
+/** A 2-px obstacle at (cx, cy). */
+const pin = (cx: number, cy: number) => ({ cx, cy, halfWidth: 1, halfHeight: 1, rotation: 0 });
 
 /** A stop on the one route `line`. */
 const onLine = (id: string): LabelStop => ({ ...stopAt(id), routeIds: ['line'] });
@@ -185,12 +208,94 @@ describe('placeLabels', () => {
 
   it('always shows the selected stop and the user-placed labels', () => {
     const stops = [stopAt('A'), stopAt('B')];
+    // Both stops at (100, 100), the map's corner: no label fits inside.
     const snaps = new Map(stops.map((s) => [s.id, snapped(s.id, [13.39, 52.52])] as const));
-    const tiny = { width: 1, height: 1 };
-    expect(placeLabels(stops, snaps, ctx({ bounds: tiny })).labels).toEqual([]);
+    const tiny = { width: 101, height: 101 };
+    const none = placeLabels(stops, snaps, ctx({ bounds: tiny }));
+    expect(none.labels).toEqual([]);
+    expect(none.hidden).toBe(2);
     const forced = placeLabels(stops, snaps, ctx({ bounds: tiny, forcedStopId: 'B' }));
     expect(forced.labels.map((l) => l.stopId)).toEqual(['B']);
     expect(forced.hidden).toBe(1);
+  });
+
+  it('skips stops off the map without counting them as hidden', () => {
+    const stops = [stopAt('On'), stopAt('Off')];
+    const snaps = new Map([
+      ['On', snapped('On', [13.385, 52.525])],
+      ['Off', snapped('Off', [13.5, 52.4])],
+    ]);
+    const { labels, hidden } = placeLabels(
+      stops,
+      snaps,
+      ctx({ bounds: { width: 200, height: 200 } }),
+    );
+    expect(labels.map((l) => l.stopId)).toEqual(['On']);
+    expect(hidden).toBe(0);
+  });
+
+  it('never puts an automatic label under a sticker or card', () => {
+    const stops = [stopAt('Ruhleben')];
+    const snaps = new Map([['Ruhleben', snapped('Ruhleben', [13.39, 52.52])]]);
+    // The stop is at (100, 100); a sticker right of it, turned 20°.
+    const sticker = { cx: 140, cy: 100, halfWidth: 25, halfHeight: 25, rotation: 20 };
+    const { labels } = placeLabels(stops, snaps, ctx({ obstacles: [sticker] }));
+    expect(labels[0]?.anchor).toBe('end');
+    // Covering every spot: the label is left out (and counted) rather than drawn under it.
+    const big = { cx: 100, cy: 100, halfWidth: 200, halfHeight: 200, rotation: 0 };
+    const covered = placeLabels(stops, snaps, ctx({ obstacles: [big] }));
+    expect(covered.labels).toEqual([]);
+    expect(covered.hidden).toBe(1);
+  });
+
+  it('keeps clear of a thick line, not just its center', () => {
+    const stops = [stopAt('S')];
+    const snaps = new Map([['S', snapped('S', [13.39, 52.52])]]);
+    // A horizontal line 8 px below the right-hand spot's box (which spans y 94..106).
+    const lines = [
+      [
+        [105, 114],
+        [160, 114],
+      ] as [number, number][],
+    ];
+    const thin = placeLabels(stops, snaps, ctx({ lines }));
+    expect(thin.labels[0]?.anchor).toBe('start');
+    const thick = placeLabels(stops, snaps, ctx({ lines, lineWidth: 20 }));
+    expect(thick.labels[0]?.anchor).toBe('end');
+  });
+
+  it('uses a corner when the straight spots are taken', () => {
+    // The stop is at (100, 100). Small obstacles sit in the right, left, above and below spots.
+    const stops = [stopAt('S')];
+    const snaps = new Map([['S', snapped('S', [13.39, 52.52])]]);
+    const obstacles = [pin(112, 100), pin(88, 100), pin(100, 88), pin(100, 112)];
+    const { labels } = placeLabels(stops, snaps, ctx({ obstacles }));
+    expect(labels[0]?.anchor).toBe('start');
+    expect(labels[0]?.baseline).toBe('bottom');
+  });
+
+  it('places 300 stops quickly', () => {
+    const stops = Array.from({ length: 300 }, (_, i) => onLine(`Stop number ${i}`));
+    const snaps = new Map(
+      stops.map(
+        (s, i) =>
+          [
+            s.id,
+            snapped(s.id, [13.38 + (i % 20) * 0.003, 52.52 - Math.floor(i / 20) * 0.003]),
+          ] as const,
+      ),
+    );
+    const lines = Array.from({ length: 15 }, (_, row) =>
+      Array.from({ length: 20 }, (_unused, col) => [col * 30, row * 30 + 100] as [number, number]),
+    );
+    const started = performance.now();
+    const { labels, hidden } = placeLabels(
+      stops,
+      snaps,
+      ctx({ lines, bounds: { width: 700, height: 600 } }),
+    );
+    expect(labels.length + hidden).toBe(300);
+    expect(performance.now() - started).toBeLessThan(200);
   });
 });
 

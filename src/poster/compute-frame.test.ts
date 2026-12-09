@@ -109,10 +109,18 @@ describe('computeFrame', () => {
   });
 
   it('gives the swiss badge the route color and readable text', () => {
-    const frame = computeFrame(tinyPoster(), { ...options, layoutId: 'swiss' });
+    const one = tinyPoster({ routes: tinyPoster().routes.slice(0, 1) });
+    const frame = computeFrame(one, { ...options, layoutId: 'swiss' });
     const badge = [...frame.under, ...frame.over].find((i) => i.kind === 'badge');
     expect(badge?.kind === 'badge' && badge.fill).toBe('#d7263d');
     expect(badge?.kind === 'badge' && badge.style.color).toBe('#ffffff');
+  });
+
+  it('gives a several-line swiss badge the accent, not the first line’s color', () => {
+    const poster = tinyPoster();
+    const frame = computeFrame(poster, { ...options, layoutId: 'swiss' });
+    const badge = [...frame.under, ...frame.over].find((i) => i.kind === 'badge');
+    expect(badge?.kind === 'badge' && badge.fill).toBe(poster.palette.accent);
   });
 
   it('frames the museum print with two rules around the map', () => {

@@ -8,6 +8,7 @@
 import { DEFAULT_BASEMAP_LABELS, OPENFREEMAP_STYLES, type Basemap } from '@/domain/poster';
 import { toneColor, type BasemapLabels, type BasemapTone } from './basemap-style';
 import { formatColor, parseColor } from './color';
+import { mapboxStatusNow, type MapboxStatus } from './mapbox-token';
 
 export interface BasemapChoice {
   /** Shown in the style panel. */
@@ -68,9 +69,14 @@ function openFreeMapBasemap(style: OpenFreeMapStyle): Basemap {
 
 /**
  * Background choices: two plain colors and the curated OpenFreeMap styles always, Mapbox styles
- * only with a token. The editor may offer its own plain colors too (any #rrggbb).
+ * only with a token Mapbox accepted (mapbox-token.ts: `status` from useMapboxStatus(token); by
+ * default what is known so far, so nothing until the check answered yes). The editor may offer
+ * its own plain colors too (any #rrggbb). mapboxNote(status) says why Mapbox is missing.
  */
-export function basemapChoices(token: string | null): BasemapChoice[] {
+export function basemapChoices(
+  token: string | null,
+  status: MapboxStatus = mapboxStatusNow(token),
+): BasemapChoice[] {
   const choices: BasemapChoice[] = [
     { label: 'Plain paper', basemap: plainBasemap('#e9e5dc') },
     { label: 'Plain night', basemap: plainBasemap('#1c2230') },
@@ -79,7 +85,7 @@ export function basemapChoices(token: string | null): BasemapChoice[] {
     const info = OPENFREEMAP_INFO[style];
     if (info.curated) choices.push({ label: info.label, basemap: openFreeMapBasemap(style) });
   }
-  if (token) {
+  if (token && status.state === 'valid') {
     for (const { styleId, label, background } of MAPBOX_STYLES) {
       choices.push({ label, basemap: { kind: 'mapbox', styleId, fallbackColor: background } });
     }

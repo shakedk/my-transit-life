@@ -1,19 +1,31 @@
 // Stop label placement. A label hangs off its stop's marker by an offset in poster units
 // (screen space: right, down). An offset of exactly [0, 0] means "place it for me": the map tries
 // spots around the marker (beside the line on the side facing right, the other side, above,
-// below) and takes the first one inside the map that collides with no label or marker already
-// placed and crosses no route line; failing that, the first one that only crosses a line. Any other
-// offset is the user's (they dragged it): it is used as is, with the document's anchor, and wins
-// over automatic labels. An automatic label with no free spot is left out (counted in `hidden`);
-// the selected stop's label is always shown, so it can be grabbed. A label dragged far from its
-// stop gets a thin leader line back to the marker. Pure: the layer passes projection and text
-// measurement in, so this runs the same in tests, on screen and in the export.
+// below, then the four corners) and takes the first one inside the map that covers no label,
+// marker or obstacle (stickers, cards over the map) and keeps clear of every route line (the
+// line's drawn width, not just its center); failing that, the first one whose only fault is
+// touching a line. Any other offset is the user's (they dragged it): it is used as is, with the
+// document's anchor, and wins over automatic labels. An automatic label with no free spot is left
+// out (counted in `hidden`, for stops on the map only); the selected stop's label is always
+// shown, so it can be grabbed. A label dragged far from its stop gets a thin leader line back to
+// the marker. Pure: the layer passes projection and text measurement in, so this runs the same
+// in tests, on screen and in the export. Spatial grids keep it fast for hundreds of stops.
 
 import type { LonLat } from '@/domain/geo';
 import type { PosterStop, StopLabel } from '@/domain/poster';
+import {
+  BoxGrid,
+  hitsObstacle,
+  inflate,
+  obstacleBounds,
+  type Box,
+  type LabelObstacle,
+} from './box-grid';
 import { fromLocal, groundToScreen, metersPerPixel, screenToGround, toLocal } from './geo-math';
 import { SegmentGrid } from './segment-grid';
 import type { SnappedStop } from './snap';
+
+export type { Box, LabelObstacle } from './box-grid';
 
 export type TextAnchor = StopLabel['anchor'];
 export type Baseline = 'center' | 'top' | 'bottom';
@@ -51,6 +63,11 @@ export interface LabelContext {
   dotSize: (stopId: string) => number;
   /** Meters per pixel at the current zoom, at a latitude. */
   metersPerPixel: (latitude: number) => number;
+  /**
+   * The route lines' drawn width in pixels, casing included: labels keep clear of half of it
+   * around every line (and of their own line, even at a stop without a dot). Default 0.
+   */
+  lineWidth?: number | undefined;
 }
 
 /** What collision handling needs on top of LabelContext. */
@@ -65,18 +82,12 @@ export interface CollisionContext extends LabelContext {
   lines?: readonly (readonly (readonly [number, number])[])[] | undefined;
   /** The map's size on screen: automatic labels stay inside it. */
   bounds?: { width: number; height: number } | undefined;
-}
-
-/** A screen rectangle, CSS pixels. */
-export interface Box {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
+  /** Stickers and cards over the map (CSS px): automatic labels never go under them. */
+  obstacles?: readonly LabelObstacle[] | undefined;
 }
 
 /** A unit vector in screen space, perpendicular to the line, facing right (or up if level). */
-export function labelSide(tangentScreen: [number, number]): [number, number] {
+export function labelSide(tangentScreen: readonly [number, number]): [number, number] {
   let n: [number, number] = [-tangentScreen[1], tangentScreen[0]];
   if (n[0] < 0 || (Math.abs(n[0]) < 1e-9 && n[1] > 0)) n = [-n[0], -n[1]];
   const len = Math.hypot(n[0], n[1]) || 1;
@@ -85,7 +96,8 @@ export function labelSide(tangentScreen: [number, number]): [number, number] {
 
 /**
  * How far the marker reaches from its center along screen direction `dir`, in pixels: half
- * the dot, plus the outermost lane's distance for an interchange capsule.
+ * the dot, plus the outermost lane's distance for an interchange capsule; never less than half
+ * the line, so a label clears its own line at a stop without a dot.
  */
 function markerReach(stop: SnappedStop, dir: readonly [number, number], ctx: LabelContext): number {
   let reach = 0;
@@ -95,14 +107,17 @@ function markerReach(stop: SnappedStop, dir: readonly [number, number], ctx: Lab
     const screen = groundToScreen(local[0] / mpp, local[1] / mpp, ctx.bearing);
     reach = Math.max(reach, screen[0] * dir[0] + screen[1] * dir[1]);
   }
-  return reach + ctx.dotSize(stop.stopId) / 2;
+  return reach + Math.max(ctx.dotSize(stop.stopId), ctx.lineWidth ?? 0) / 2;
 }
 
 type Spot = Pick<PlacedLabel, 'pixelOffset' | 'anchor' | 'baseline'>;
 
+const DIAGONAL = Math.SQRT1_2;
+
 /**
  * Where an automatic label may go, best first: beside the line on the side facing right (text
- * reading away from the line), the other side, above, below. A level line starts with above.
+ * reading away from the line), the other side, above, below (a level line starts with above),
+ * then the four corners, for crowded stretches where the straight spots are taken.
  */
 export function candidateSpots(snapped: SnappedStop, ctx: LabelContext): Spot[] {
   const gap = ctx.labelSize * 0.45;
@@ -124,9 +139,25 @@ export function candidateSpots(snapped: SnappedStop, ctx: LabelContext): Spot[] 
     anchor: 'middle',
     baseline: 'top',
   };
+  const corner = (sx: 1 | -1, sy: 1 | -1): Spot => {
+    const dir: [number, number] = [sx * DIAGONAL, sy * DIAGONAL];
+    const d = markerReach(snapped, dir, ctx) + gap * 0.5;
+    return {
+      pixelOffset: [dir[0] * d, dir[1] * d],
+      anchor: sx > 0 ? 'start' : 'end',
+      baseline: sy < 0 ? 'bottom' : 'top',
+    };
+  };
   const right = beside(side, 'start');
   const left = beside([-side[0], -side[1]], 'end');
-  return Math.abs(side[0]) < 0.38 ? [above, below, right, left] : [right, left, above, below];
+  // Corners on the preferred side first.
+  const corners =
+    side[0] >= 0
+      ? [corner(1, -1), corner(1, 1), corner(-1, -1), corner(-1, 1)]
+      : [corner(-1, -1), corner(-1, 1), corner(1, -1), corner(1, 1)];
+  return Math.abs(side[0]) < 0.38
+    ? [above, below, right, left, ...corners]
+    : [right, left, above, below, ...corners];
 }
 
 /** Places one stop's label at its first spot (no collision handling), or null when hidden. */
@@ -174,10 +205,6 @@ export function labelBox(
   return { x0, y0, x1: x0 + width, y1: y0 + h };
 }
 
-function overlaps(a: Box, b: Box): boolean {
-  return a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
-}
-
 /** The marker's screen box: around every lane point, by half the dot. */
 function markerBox(stop: SnappedStop, ctx: CollisionContext): Box {
   const r = ctx.dotSize(stop.stopId) / 2;
@@ -204,14 +231,15 @@ export interface LabelStop {
 
 export interface LabelLayout {
   labels: PlacedLabel[];
-  /** Automatic labels left out for lack of room. */
+  /** Automatic labels of stops on the map left out for lack of room. */
   hidden: number;
 }
 
 /**
  * Places every visible label, avoiding collisions (see the top of the file). Order: the user's
  * labels and the forced one first, then interchanges (more routes first), then the routes' end
- * stops, then the rest in document order.
+ * stops, then the rest in document order. Stops outside the map (bounds) are skipped and not
+ * counted as hidden.
  */
 export function placeLabels(
   stops: readonly LabelStop[],
@@ -219,10 +247,14 @@ export function placeLabels(
   ctx: CollisionContext,
 ): LabelLayout {
   const pad = Math.max(1, ctx.labelSize * 0.12);
-  const markers = new Map<string, Box>();
+  // Cells about two text lines tall: a label checks a handful of cells.
+  const cell = Math.max(16, ctx.labelSize * 2.5);
+  const placedGrid = new BoxGrid(cell);
+  const markerGrid = new BoxGrid(cell);
   for (const [id, snapped] of snappedById) {
-    if (ctx.dotSize(id) > 0) markers.set(id, markerBox(snapped, ctx));
+    if (ctx.dotSize(id) > 0) markerGrid.add(markerBox(snapped, ctx), id);
   }
+  const obstacles = (ctx.obstacles ?? []).map((o) => ({ o, bounds: obstacleBounds(o) }));
   // A route's ends (its first and last stop in document order, which follows the route) are
   // the names people look for after interchanges: they go before plain stops.
   const ends = new Set<string>();
@@ -247,26 +279,39 @@ export function placeLabels(
     )
     .toSorted((a, b) => rank(b.stop) - rank(a.stop) || a.index - b.index);
 
-  const placed: Box[] = [];
   const labels: PlacedLabel[] = [];
   let hidden = 0;
   const grid = ctx.lines && ctx.lines.length > 0 ? new SegmentGrid(ctx.lines) : null;
+  // Lines are drawn `lineWidth` wide (casing included): a label keeps clear of their edges.
+  const lineClearance = (ctx.lineWidth ?? 0) / 2 + 1;
+  const bounds = ctx.bounds;
   const inside = (box: Box): boolean =>
-    !ctx.bounds ||
-    (box.x0 >= 0 && box.y0 >= 0 && box.x1 <= ctx.bounds.width && box.y1 <= ctx.bounds.height);
+    !bounds || (box.x0 >= 0 && box.y0 >= 0 && box.x1 <= bounds.width && box.y1 <= bounds.height);
+  const onMap = (at: readonly [number, number]): boolean =>
+    !bounds || (at[0] >= 0 && at[1] >= 0 && at[0] <= bounds.width && at[1] <= bounds.height);
   const free = (box: Box, own: string): boolean => {
-    for (const other of placed) if (overlaps(box, other)) return false;
-    for (const [id, m] of markers) if (id !== own && overlaps(box, m)) return false;
+    const padded = inflate(box, pad);
+    if (placedGrid.hits(padded) || markerGrid.hits(padded, own)) return false;
+    for (const { o, bounds: b } of obstacles) {
+      if (padded.x0 < b.x1 && b.x0 < padded.x1 && padded.y0 < b.y1 && b.y0 < padded.y1) {
+        if (hitsObstacle(padded, o)) return false;
+      }
+    }
     return true;
   };
+  const offLines = (box: Box): boolean => !grid?.hits(inflate(box, lineClearance));
+
   for (const { stop } of order) {
     const snapped = snappedById.get(stop.id);
     if (!snapped) continue;
-    const text = stop.label.text.trim();
-    const width = ctx.measure(text);
     const at = ctx.project(snapped.center);
     const forced = rank(stop) === 1000;
-    const spots: Spot[] = isAutoOffset(stop.label.offset)
+    // A stop off the map has no label to show (and none to count as hidden).
+    if (!forced && !onMap(at)) continue;
+    const text = stop.label.text.trim();
+    const width = ctx.measure(text);
+    const auto = isAutoOffset(stop.label.offset);
+    const spots: Spot[] = auto
       ? candidateSpots(snapped, ctx)
       : [
           {
@@ -286,26 +331,24 @@ export function placeLabels(
         ctx.labelSize,
       ),
     );
-    const padded = (b: Box): Box => ({
-      x0: b.x0 - pad,
-      y0: b.y0 - pad,
-      x1: b.x1 + pad,
-      y1: b.y1 + pad,
-    });
-    // Best: inside, clear of labels and markers, off the lines. Next: the same but on a line.
+    // Best: inside, clear of labels, markers and obstacles, off the lines. Next: the same but
+    // touching a line.
     let pick = forced ? 0 : -1;
-    if (pick < 0) {
-      pick = boxes.findIndex((b) => inside(b) && free(padded(b), stop.id) && !grid?.hits(b));
+    let touching = -1;
+    for (let i = 0; pick < 0 && i < boxes.length; i += 1) {
+      const b = boxes[i];
+      if (!b || !inside(b) || !free(b, stop.id)) continue;
+      if (offLines(b)) pick = i;
+      else if (touching < 0) touching = i;
     }
-    if (pick < 0) pick = boxes.findIndex((b) => inside(b) && free(padded(b), stop.id));
+    if (pick < 0) pick = touching;
     const chosen = pick >= 0 ? spots[pick] : undefined;
     const chosenBox = pick >= 0 ? boxes[pick] : undefined;
-    if (chosenBox) placed.push(chosenBox);
-    if (!chosen) {
+    if (!chosen || !chosenBox) {
       hidden += 1;
       continue;
     }
-    const auto = isAutoOffset(stop.label.offset);
+    placedGrid.add(chosenBox, stop.id);
     labels.push({
       stopId: stop.id,
       text,
