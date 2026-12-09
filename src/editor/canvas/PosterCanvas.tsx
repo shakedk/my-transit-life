@@ -7,8 +7,9 @@
 // "Fit" button brings it back.
 //
 // The toolbar under the poster zooms the preview (the canvas then scrolls), so a small screen can
-// still show and drag every label; when the preview is too small for the labels to be drawn at
-// all, it says so and offers to zoom in.
+// still show and drag every label; when the map reports labels too small to read, it says so and
+// offers to zoom in. When the other paper orientation would print the routes notably larger, a
+// quiet hint offers to switch (one click, one undo step).
 
 import {
   useCallback,
@@ -22,15 +23,25 @@ import {
 } from 'react';
 import type { LonLat } from '@/domain/geo';
 import { paperMm, posterUnits } from '@/domain/paper';
-import type { PosterView as MapView, Sticker, StopLabel } from '@/domain/poster';
+import type { PosterView as MapView, Poster, Sticker, StopLabel } from '@/domain/poster';
 import { mapboxToken } from '@/map/basemaps';
+import { MIN_LABEL_PX } from '@/map/labels';
 import {
   PosterView,
+  suggestOrientation,
   type LabelPlacement,
   type MapStatus,
+  type OrientationAdvice,
   type PosterSelection,
 } from '@/poster/PosterView';
-import { isStopShown, moveStop, setLabel, setView, updateSticker } from '../actions';
+import {
+  fitToRoutes,
+  moveStop,
+  setLabel,
+  setOrientation,
+  setView,
+  updateSticker,
+} from '../actions';
 import { useEditorStore } from '../store';
 import { labelSpots, useUiStore, ZOOM_STEPS } from '../ui-store';
 import { Group } from '../ui/controls';
@@ -38,18 +49,15 @@ import { Icon } from '../ui/Icon';
 import styles from './PosterCanvas.module.css';
 import { useStickerImages } from './useStickerImages';
 
-/**
- * Stop labels smaller than this many CSS pixels are not drawn on screen (the map's MIN_LABEL_PX,
- * src/map/PosterBraidLayer.ts; the editor does not import the map's layers).
- */
-export const MIN_LABEL_PX = 4.5;
-
 /** The poster's label size in CSS pixels at a preview `width` px wide. */
 export function labelPixels(labelSize: number, width: number): number {
   return (labelSize * width) / 1000;
 }
 
-/** The smallest zoom step that draws labels of `labelSize` at a fitted preview `width` px wide. */
+/**
+ * The smallest zoom step at which labels of `labelSize` are readable (the map's MIN_LABEL_PX) at a
+ * fitted preview `width` px wide.
+ */
 export function zoomForLabels(labelSize: number, width: number): number {
   const wanted = ZOOM_STEPS.find((z) => labelPixels(labelSize, width * z) >= MIN_LABEL_PX + 0.5);
   return wanted ?? ZOOM_STEPS.at(-1) ?? 1;
@@ -74,6 +82,7 @@ export function PosterCanvas() {
   const select = useEditorStore((s) => s.select);
   const setAutoFit = useEditorStore((s) => s.setAutoFit);
   const fit = useEditorStore((s) => s.fit);
+  const autoFit = useEditorStore((s) => s.autoFit);
   const token = useMemo(() => mapboxToken(), []);
 
   // Uploaded stickers: blob: URLs made from the checked bytes in IndexedDB (revoked on cleanup).
@@ -153,9 +162,22 @@ export function PosterCanvas() {
   const selectedRoute =
     selection?.kind === 'route' ? poster.routes.find((r) => r.id === selection.id) : undefined;
   const note = statusNote(status);
-  const hasLabels = poster.stops.some((s) => s.label.visible && isStopShown(s));
-  const labelsTooSmall =
-    hasLabels && width > 0 && labelPixels(poster.style.labelSize, width) < MIN_LABEL_PX;
+  // The map knows whether it has labels and how big it draws them.
+  const labelsTooSmall = status?.labelsTooSmall ?? false;
+  // Only while the map follows the routes: the advice compares fitted views.
+  const advice = useOrientationAdvice(poster, autoFit);
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const adviceKey = advice
+    ? `${poster.id}:${poster.layout.paper}:${poster.layout.id}:${advice.orientation}`
+    : null;
+  const adviceText = advice
+    ? `${advice.orientation === 'landscape' ? 'Landscape' : 'Portrait'} prints these routes ${advice.gain.toFixed(1)}× larger`
+    : '';
+  const switchOrientation = (orientation: OrientationAdvice['orientation']) => {
+    // Switch and fit in one undo step, and follow the routes again.
+    update((p) => fitToRoutes(setOrientation(p, orientation)));
+    setAutoFit(true);
+  };
   const index = ZOOM_STEPS.findIndex((z) => z >= zoom);
   const zoomIn = ZOOM_STEPS[index + 1];
   const zoomOut = index > 0 ? ZOOM_STEPS[index - 1] : undefined;
@@ -202,8 +224,12 @@ export function PosterCanvas() {
           {mm.height} mm
         </p>
         {labelsTooSmall ? (
-          <output className={styles.note} data-testid="labels-too-small">
-            Labels are too small to show at this size
+          <output
+            className={styles.note}
+            data-testid="labels-too-small"
+            title="The labels print at full size; zoom in to read and drag them here."
+          >
+            <span className={styles.noteText}>Labels are too small to read at this size</span>
             <button
               type="button"
               className={styles.noteAction}
@@ -214,13 +240,37 @@ export function PosterCanvas() {
               Zoom in
             </button>
           </output>
+        ) : advice && adviceKey !== dismissed ? (
+          <output className={styles.note} data-testid="orientation-advice" title={adviceText}>
+            <span className={styles.noteText}>{adviceText}</span>
+            <button
+              type="button"
+              className={styles.noteAction}
+              onClick={() => switchOrientation(advice.orientation)}
+            >
+              Switch to {advice.orientation}
+            </button>
+            <button
+              type="button"
+              className={styles.noteClose}
+              aria-label="Dismiss the orientation hint"
+              title="Dismiss"
+              onClick={() => setDismissed(adviceKey)}
+            >
+              <Icon name="close" size={12} />
+            </button>
+          </output>
         ) : note ? (
           <output
             className={styles.note}
             data-testid="map-note"
-            title="Select a stop to show its label and drag it into place, or hide some stops."
+            title={
+              status?.labelsHidden
+                ? `${note}. Select a stop to show its label and drag it into place, or hide some stops.`
+                : note
+            }
           >
-            {note}
+            <span className={styles.noteText}>{note}</span>
           </output>
         ) : null}
         {poster.routes.length > 0 ? (
@@ -295,11 +345,24 @@ function useMapStatus(): [MapStatus | null, (status: MapStatus) => void] {
         current &&
         current.basemapError === next.basemapError &&
         current.braidProblem === next.braidProblem &&
-        current.labelsHidden === next.labelsHidden
+        current.labelsHidden === next.labelsHidden &&
+        current.labelsTooSmall === next.labelsTooSmall
           ? current
           : next,
       ),
     [],
   );
   return [status, onStatus];
+}
+
+/**
+ * Whether the other orientation prints the routes notably larger (suggestOrientation: two fits,
+ * a few milliseconds per edit), only while `enabled`. Worked out with the poster it is shown
+ * beside, so advice for an older poster never shows.
+ */
+function useOrientationAdvice(poster: Poster, enabled: boolean): OrientationAdvice | null {
+  return useMemo(
+    () => (enabled && poster.routes.length > 0 ? suggestOrientation(poster) : null),
+    [enabled, poster],
+  );
 }

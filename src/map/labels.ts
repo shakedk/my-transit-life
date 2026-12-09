@@ -30,6 +30,16 @@ export type { Box, LabelObstacle } from './box-grid';
 export type TextAnchor = StopLabel['anchor'];
 export type Baseline = 'center' | 'top' | 'bottom';
 
+/**
+ * On screen, labels smaller than this many CSS pixels are too small to read. Thumbnails do not
+ * draw them; the editor draws them down to MIN_EDITOR_LABEL_PX (so they can still be grabbed)
+ * and says they are too small. The export sets `minLabelPx` to 0: it prints them full size.
+ * (Here, in a module with no deck.gl, so the editor can read it without loading the map.)
+ */
+export const MIN_LABEL_PX = 4.5;
+/** The editor draws labels down to this size, as a grey hint of where they are. */
+export const MIN_EDITOR_LABEL_PX = 2;
+
 /** The offset that means "automatic placement". */
 export const AUTO_OFFSET: readonly [number, number] = [0, 0];
 

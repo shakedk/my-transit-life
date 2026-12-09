@@ -20,6 +20,7 @@ import {
   type Poster,
 } from '@/domain/poster';
 import { basemapChoices, basemapLabels, basemapTone, mapboxToken } from '@/map/basemaps';
+import { mapboxNote, useMapboxStatus } from '@/map/mapbox-token';
 import {
   applyPalette,
   applyRouteColors,
@@ -167,7 +168,12 @@ function BackgroundSection() {
   const basemap = useEditorStore((s) => s.poster.basemap);
   const edit = useEdit();
   const name = useId();
-  const choices = useMemo(() => basemapChoices(mapboxToken()), []);
+  // Mapbox styles only once Mapbox accepted the token (one style request per page, cached): a
+  // revoked or missing token offers the keyless styles and says why.
+  const token = useMemo(() => mapboxToken(), []);
+  const mapbox = useMapboxStatus(token);
+  const choices = basemapChoices(token, mapbox);
+  const mapboxProblem = mapboxNote(mapbox);
   const plain = choices.filter((c) => c.basemap.kind === 'plain');
   const tiled = choices.filter((c) => c.basemap.kind !== 'plain');
 
@@ -216,6 +222,11 @@ function BackgroundSection() {
         <div className={styles.mapGrid}>{plain.map(card)}</div>
         <p className={styles.groupLabel}>Streets</p>
         <div className={styles.mapGrid}>{tiled.map(card)}</div>
+        {mapboxProblem ? (
+          <p className={styles.tip} data-testid="mapbox-note">
+            {mapboxProblem}
+          </p>
+        ) : null}
       </fieldset>
       {basemap.kind === 'plain' ? (
         <ColorField
