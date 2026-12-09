@@ -6,6 +6,7 @@ import { FONTS, type FontId } from '@/domain/fonts';
 import { posterUnits } from '@/domain/paper';
 import type { Poster } from '@/domain/poster';
 import { readableOn } from '@/map/color';
+import { withHebrewFallback } from '@/text/fonts';
 import { posterAttribution, posterFacts, lineBadgeText } from './content';
 import type {
   BoxSpec,
@@ -97,7 +98,7 @@ function resolver(poster: Poster, mapBackground: string): Resolver {
     const fontId = spec.font === 'title' ? poster.fonts.title : poster.fonts.body;
     return {
       fontId,
-      family: FONTS[fontId].family,
+      family: withHebrewFallback(FONTS[fontId].family),
       weight: snapWeight(fontId, spec.weight),
       size: spec.size,
       minSize: spec.minSize ?? spec.size * 0.5,

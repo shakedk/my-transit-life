@@ -7,6 +7,7 @@ import { graphemes } from '@/poster/fit-frame';
 import { clearMeasureCache } from '@/poster/measure';
 import { isSafeImageUrl } from '@/poster/sticker-math';
 import { fontLoadQueries } from '@/poster/use-fonts';
+import { loadFallbackFonts } from '@/text/fonts';
 import { raceAbort, sleep } from './abort';
 import type { StickerPaint } from './paint-frame';
 
@@ -28,7 +29,10 @@ export async function loadPosterFonts(
   const queries = [...new Set([poster.fonts.title, poster.fonts.body])].flatMap((id) =>
     fontLoadQueries(id),
   );
-  const loads = Promise.all(queries.map((q) => document.fonts.load(q, sample).catch(() => [])));
+  const loads = Promise.all([
+    ...queries.map((q) => document.fonts.load(q, sample).catch(() => [])),
+    loadFallbackFonts(),
+  ]);
   await raceAbort(Promise.race([loads, sleep(FONT_TIMEOUT_MS, signal)]), signal);
   await raceAbort(document.fonts.ready, signal);
   // Widths measured before the fonts arrived were the fallback font's.
