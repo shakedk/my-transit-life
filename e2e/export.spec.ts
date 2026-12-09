@@ -11,7 +11,10 @@ import { decodePng, type DecodedPng } from '../src/export/testing/decode-png';
 import type { ExportRun, RunOptions as HandleOptions } from '../src/export/dev/ExportPreview';
 import { expect, test } from './fixtures';
 
-type RunOptions = Pick<HandleOptions, 'format' | 'paper' | 'dpi' | 'tileSize' | 'screenLanes'>;
+type RunOptions = Pick<
+  HandleOptions,
+  'format' | 'paper' | 'dpi' | 'tileSize' | 'screenLanes' | 'printShop'
+>;
 
 async function openPage(page: Page, query = 'layout=classic&sample=berlin-ubahn') {
   await page.goto(`/dev/export?${query}`);
@@ -76,7 +79,16 @@ async function readPdf(bytes: Buffer) {
     unfilterRow(raw.subarray(y * (stride + 1), (y + 1) * (stride + 1)), prev, out);
     prev = out;
   }
-  return { doc, box: page.getMediaBox(), pages: doc.getPageCount(), width, height, rgb };
+  return {
+    doc,
+    box: page.getMediaBox(),
+    trimBox: page.getTrimBox(),
+    bleedBox: page.getBleedBox(),
+    pages: doc.getPageCount(),
+    width,
+    height,
+    rgb,
+  };
 }
 
 test.describe('print export', () => {
@@ -179,6 +191,52 @@ test.describe('print export', () => {
     expect(countNear(a, [0xda, 0x42, 0x1e])).toBeGreaterThan(300); // U2 red
   });
 
+  test('a print-shop PNG has 3 mm of bleed and crop marks around the A4 trim', async ({ page }) => {
+    await openPage(page);
+    const result = await run(page, { format: 'png', paper: 'A4', dpi: 100, printShop: true });
+    expect(result.warnings).toEqual([]);
+    const png = decodePng(new Uint8Array(result.file));
+    // A4 at 100 dpi is 827 × 1169 px; the slug is 10 mm (39 px) and the bleed 3 mm (12 px).
+    expect([png.width, png.height]).toEqual([827 + 78, 1169 + 78]);
+    expect([result.width, result.height]).toEqual([png.width, png.height]);
+    expect(png.ppm).toBe(Math.round(100 / 0.0254));
+    expect(png.text['Comment']).toContain('3 mm bleed');
+    const paper: [number, number, number] = [0xf6, 0xf3, 0xec];
+    const white: [number, number, number] = [255, 255, 255];
+    expect(at(png, 2, 2)).toEqual(white); // the slug
+    expect(at(png, 39 - 14, 600)).toEqual(white); // just outside the bleed
+    expect(at(png, 39 - 6, 600)).toEqual(paper); // in the bleed: the paper runs on
+    expect(at(png, 39 + 6, 600)).toEqual(paper); // on the poster
+    // Crop marks on the trim lines, in the slug: above the top-left corner, left of it.
+    expect(at(png, 39, 10)).toEqual([0, 0, 0]);
+    expect(at(png, 10, 39)).toEqual([0, 0, 0]);
+    expect(at(png, 39 + 827, 1169 + 78 - 10)).toEqual([0, 0, 0]);
+    expect(at(png, 39, 39 - 13)).toEqual(white); // marks stay clear of the bleed
+
+    const pdfRun = await run(page, { format: 'pdf', paper: 'A4', dpi: 100, printShop: true });
+    const pdf = await readPdf(pdfRun.file);
+    const mm = 72 / 25.4;
+    expect(pdf.box.width).toBeCloseTo(230 * mm, 2);
+    expect(pdf.box.height).toBeCloseTo(317 * mm, 2);
+    expect(pdf.trimBox.x).toBeCloseTo(10 * mm, 2);
+    expect(pdf.trimBox.width).toBeCloseTo(595.276, 2);
+    expect(pdf.trimBox.height).toBeCloseTo(841.89, 2);
+    expect(pdf.bleedBox.x).toBeCloseTo(7 * mm, 2);
+    expect(pdf.bleedBox.width).toBeCloseTo(216 * mm, 2);
+    expect([pdf.width, pdf.height]).toEqual([png.width, png.height]);
+    expect(Buffer.from(pdf.rgb).equals(Buffer.from(png.rgb))).toBe(true);
+  });
+
+  test('a full-bleed map runs on into the bleed in a print-shop file', async ({ page }) => {
+    await openPage(page, 'layout=full-bleed&sample=berlin-ubahn');
+    const result = await run(page, { format: 'png', paper: 'A4', dpi: 100, printShop: true });
+    const png = decodePng(new Uint8Array(result.file));
+    const map = at(png, 39 + 4, 300);
+    expect(map).not.toEqual([0xf6, 0xf3, 0xec]);
+    expect(at(png, 39 - 6, 300)).toEqual(map); // the map's background, in the bleed
+    expect(at(png, 39 - 14, 300)).toEqual([255, 255, 255]);
+  });
+
   test('cancel stops the export and removes the offscreen map', async ({ page }) => {
     await openPage(page);
     const result = await page.evaluate(() => {
@@ -198,6 +256,13 @@ test.describe('print export', () => {
     await dialog.getByRole('radio', { name: '150 dpi' }).check({ timeout: 10_000 });
     await expect(dialog.getByTestId('export-size')).toContainText('1,240 × 1,754 px');
     await expect(dialog.getByTestId('export-size')).toContainText('210 × 297 mm at 150 dpi');
+    // "Print shop" adds the 10 mm slug (bleed and crop marks) on every side.
+    const shop = dialog.getByRole('switch', { name: /Print shop/ });
+    await shop.check();
+    await expect(dialog.getByTestId('export-size')).toContainText('1,358 × 1,872 px');
+    await expect(dialog.getByTestId('export-size')).toContainText('3 mm bleed');
+    await shop.uncheck();
+    await expect(dialog.getByTestId('export-size')).toContainText('1,240 × 1,754 px');
     await dialog.getByRole('button', { name: 'Export PNG' }).click();
     const link = dialog.getByRole('link', { name: 'Download PNG' });
     await expect(link).toBeVisible({ timeout: 90_000 });

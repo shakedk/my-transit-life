@@ -1,7 +1,7 @@
 'use client';
-// The print export dialog: pick PNG or PDF, the paper (A4–A0) and the DPI; see the size the file
-// will have (and the DPI this browser can really make); export with a progress bar and Cancel;
-// download the file. The editor's Export button opens it:
+// The print export dialog: pick PNG or PDF, the paper (A4–A0) and the DPI, and optionally "Print
+// shop" (bleed and crop marks); see the size the file will have (and the DPI this browser can
+// really make); export with a progress bar and Cancel; download the file. The editor's Export button opens it:
 //
 //   <ExportDialog open={open} onClose={…} poster={poster} mapboxToken={mapboxToken()}
 //                 stickerImages={stickerImages} />
@@ -12,7 +12,14 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { PAPER_SIZES, paperMm, type PaperSize } from '@/domain/paper';
 import type { Poster } from '@/domain/poster';
-import { Badge, Button, IconButton, Segmented, type SegmentOption } from '@/editor/ui/controls';
+import {
+  Badge,
+  Button,
+  IconButton,
+  Segmented,
+  Switch,
+  type SegmentOption,
+} from '@/editor/ui/controls';
 import type { RenderLayoutId } from '@/poster/layouts';
 import type { LaneSnapshot } from '@/poster/PosterView';
 import { isAbortError } from './abort';
@@ -24,6 +31,7 @@ import {
   DPI_CHOICES,
   formatBytes,
   maxDpi,
+  PRINT_SHOP,
   resolveDpi,
   type DeviceLimits,
   type ExportFormat,
@@ -88,6 +96,7 @@ export function ExportDialog({
   // Until the person picks one, the paper follows the poster's and the DPI the paper's default.
   const [paperChoice, setPaperChoice] = useState<PaperSize | null>(null);
   const [dpiChoice, setDpiChoice] = useState<number | null>(null);
+  const [printShop, setPrintShop] = useState(false);
   const paper = paperChoice ?? poster.layout.paper;
   const dpi = dpiChoice ?? defaultDpi(paper, limits.lowMemory);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
@@ -96,11 +105,11 @@ export function ExportDialog({
 
   const orientation = poster.layout.orientation;
   const size = useMemo(
-    () => resolveDpi(paper, orientation, dpi, limits),
-    [paper, orientation, dpi, limits],
+    () => resolveDpi(paper, orientation, dpi, limits, printShop),
+    [paper, orientation, dpi, limits, printShop],
   );
   const mm = paperMm(paper, orientation);
-  const top = maxDpi(paper, orientation, limits);
+  const top = maxDpi(paper, orientation, limits, printShop ? PRINT_SHOP.slugMm : 0);
   const running = status.kind === 'running';
 
   // Open and close the native dialog with the prop; measure the browser's limits on first open.
@@ -156,6 +165,7 @@ export function ExportDialog({
         format,
         paper,
         dpi,
+        printShop,
         signal: abort.signal,
         limits,
         mapboxToken,
@@ -172,7 +182,7 @@ export function ExportDialog({
       setStatus({
         kind: 'done',
         url,
-        name: exportFileName(poster, paper, size.dpi, format),
+        name: exportFileName(poster, paper, size.dpi, format, printShop),
         bytes: blob.size,
         seconds: (performance.now() - started) / 1000,
         warnings,
@@ -233,6 +243,12 @@ export function ExportDialog({
               options={DPI_CHOICES.map((d) => ({ value: String(d), label: `${d} dpi` }))}
               onChange={change((value: string) => setDpiChoice(Number(value)))}
             />
+            <Switch
+              label="Print shop"
+              hint={`${PRINT_SHOP.bleedMm} mm bleed on every side and crop marks, for a printer who trims`}
+              checked={printShop}
+              onChange={change(setPrintShop)}
+            />
           </fieldset>
         </div>
 
@@ -240,15 +256,19 @@ export function ExportDialog({
           <div>
             <dt>Size</dt>
             <dd>
-              {formatInt(size.width)} × {formatInt(size.height)} px ·{' '}
-              {((size.width * size.height) / 1e6).toFixed(1)} MP
+              {formatInt(size.page.width)} × {formatInt(size.page.height)} px ·{' '}
+              {((size.page.width * size.page.height) / 1e6).toFixed(1)} MP
             </dd>
           </div>
           <div>
             <dt>Print</dt>
             <dd>
               {mm.width} × {mm.height} mm at {size.dpi} dpi
-              {format === 'pdf' ? ' · PDF page at the exact paper size' : ''}
+              {printShop
+                ? ` · trimmed from ${mm.width + 2 * PRINT_SHOP.slugMm} × ${mm.height + 2 * PRINT_SHOP.slugMm} mm, ${PRINT_SHOP.bleedMm} mm bleed${format === 'pdf' ? ', TrimBox and BleedBox set' : ''}`
+                : format === 'pdf'
+                  ? ' · PDF page at the exact paper size'
+                  : ''}
             </dd>
           </div>
         </dl>

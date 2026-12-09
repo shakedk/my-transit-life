@@ -29,6 +29,7 @@ import { probeLimits } from './limits';
 import { MapRenderer } from './map-renderer';
 import {
   frameTextRuns,
+  paintCropMarks,
   paintItems,
   paintPaper,
   paintStickers,
@@ -36,15 +37,19 @@ import {
 } from './paint-frame';
 import { buildPdf } from './pdf';
 import {
+  cropMarks,
   defaultDpi,
   planExport,
+  PRINT_SHOP,
   resolveDpi,
+  type PixelRect,
   type DeviceLimits,
   type ExportFormat,
   type ExportPlan,
   type ResolvedDpi,
 } from './plan';
 import { pngParts } from './png';
+import { printShopFrame, printShopUnits } from './print-shop';
 
 export interface ExportProgress {
   phase: 'prepare' | 'map' | 'encode' | 'finish';
@@ -64,6 +69,12 @@ export interface ExportOptions {
   format: ExportFormat;
   /** Paper size; default: the poster's. (A sizes share an aspect, so the layout is the same.) */
   paper?: PaperSize | undefined;
+  /**
+   * For a print shop: 3 mm of bleed on every side (the paper and the map run into it), crop
+   * marks outside it, frame text kept in the safe area, and (PDF) a TrimBox and BleedBox. The
+   * file is the trim plus a 10 mm slug on every side. See PRINT_SHOP in plan.ts.
+   */
+  printShop?: boolean | undefined;
   /** Dots per inch; default: defaultDpi(paper). Lowered if the device cannot manage it. */
   dpi?: number | undefined;
   signal?: AbortSignal | undefined;
@@ -118,7 +129,12 @@ function onPaper(poster: Poster, paper: PaperSize): Poster {
 /** The size an export will have: the requested DPI lowered to the device's limits. */
 export function exportSize(
   poster: Poster,
-  options: { paper?: PaperSize | undefined; dpi?: number | undefined; limits?: DeviceLimits },
+  options: {
+    paper?: PaperSize | undefined;
+    dpi?: number | undefined;
+    limits?: DeviceLimits;
+    printShop?: boolean | undefined;
+  },
 ): ResolvedDpi {
   const limits = options.limits ?? probeLimits();
   const paper = options.paper ?? poster.layout.paper;
@@ -127,6 +143,7 @@ export function exportSize(
     poster.layout.orientation,
     options.dpi ?? defaultDpi(paper, limits.lowMemory),
     limits,
+    options.printShop ?? false,
   );
 }
 
@@ -164,18 +181,22 @@ function createBandCanvas(width: number, height: number): CanvasRenderingContext
   }
 }
 
-/** The Mapbox wordmark's box (output px): bottom left of the map, a legible physical size. */
+/**
+ * The Mapbox wordmark's box (output px): bottom left of the map's box on the poster (never in
+ * the bleed), a legible physical size.
+ */
 function logoRect(plan: ExportPlan, paperWidthMm: number, aspect: number) {
   const widthMm = Math.max(22, paperWidthMm * 0.05);
   const width = Math.round((widthMm / 25.4) * plan.dpi);
   const height = Math.round(width * aspect);
-  const margin = Math.round(height * 0.45);
-  return {
-    x: plan.map.x + margin,
-    y: plan.map.y + plan.map.height - margin - height,
-    width,
-    height,
-  };
+  const margin = Math.round(height * 0.45) + safeInset(plan);
+  const box = plan.mapTrim;
+  return { x: box.x + margin, y: box.y + box.height - margin - height, width, height };
+}
+
+/** The print shop's safe margin in output px (0 without one). */
+function safeInset(plan: ExportPlan): number {
+  return plan.margins ? Math.round((PRINT_SHOP.safeMm / 25.4) * plan.dpi) : 0;
 }
 
 interface Session {
@@ -198,13 +219,32 @@ async function paintBand(
     stickers: Parameters<typeof paintStickers>[1];
     logo: HTMLImageElement | null;
     paperWidthMm: number;
+    marks: readonly PixelRect[];
     onTile: () => void;
   },
 ): Promise<void> {
   const top0 = band.y - BAND_MARGIN;
-  const o: PaintOptions = { scale: plan.scale, offsetY: top0 };
-  paintPaper(ctx, fitted, { width: plan.width, height: band.height + 2 * BAND_MARGIN });
-  paintItems(ctx, fitted.under, o);
+  const rows = band.height + 2 * BAND_MARGIN;
+  // The poster is painted at the trim's place on the page (moved right by the slug, if any).
+  const { trim } = plan;
+  const o: PaintOptions = { scale: plan.scale, offsetY: top0 - trim.y };
+  const onPoster = (paint: () => void) => {
+    ctx.save();
+    ctx.translate(trim.x, 0);
+    paint();
+    ctx.restore();
+  };
+  if (plan.margins) {
+    // White page, the paper color over the trim and its bleed.
+    paintPaper(ctx, { background: '#ffffff' }, { width: plan.width, height: rows });
+    ctx.save();
+    ctx.fillStyle = fitted.background;
+    ctx.fillRect(plan.bleed.x, plan.bleed.y - top0, plan.bleed.width, plan.bleed.height);
+    ctx.restore();
+  } else {
+    paintPaper(ctx, fitted, { width: plan.width, height: rows });
+  }
+  onPoster(() => paintItems(ctx, fitted.under, o));
   // The map's own background, then its tiles.
   const { map } = plan;
   const top = Math.max(map.y, band.y);
@@ -225,7 +265,7 @@ async function paintBand(
       const r = logoRect(plan, extras.paperWidthMm, aspect);
       ctx.save();
       ctx.beginPath();
-      ctx.rect(map.x, map.y - top0, map.width, map.height);
+      ctx.rect(plan.mapTrim.x, plan.mapTrim.y - top0, plan.mapTrim.width, plan.mapTrim.height);
       ctx.clip();
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
@@ -233,8 +273,11 @@ async function paintBand(
       ctx.restore();
     }
   }
-  paintItems(ctx, fitted.over, o);
-  paintStickers(ctx, extras.stickers, { width: plan.width, height: plan.height }, top0);
+  onPoster(() => {
+    paintItems(ctx, fitted.over, o);
+    paintStickers(ctx, extras.stickers, { width: trim.width, height: trim.height }, o.offsetY);
+  });
+  paintCropMarks(ctx, extras.marks, top0);
 }
 
 /**
@@ -248,10 +291,11 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
   const limits = options.limits ?? probeLimits();
   const paper = options.paper ?? poster.layout.paper;
   const doc = onPaper(poster, paper);
-  const size = exportSize(doc, { paper, dpi: options.dpi, limits });
+  const printShop = options.printShop ?? false;
+  const size = exportSize(doc, { paper, dpi: options.dpi, limits, printShop });
   if (size.limited) {
     warn(
-      `This browser can make ${paper} at up to ${size.dpi} dpi, so the file is ${size.dpi} dpi (${size.width} × ${size.height} px).`,
+      `This browser can make ${paper} at up to ${size.dpi} dpi, so the file is ${size.dpi} dpi (${size.page.width} × ${size.page.height} px).`,
     );
   }
 
@@ -264,8 +308,8 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
       message,
       tilesDone,
       tiles,
-      width: size.width,
-      height: size.height,
+      width: size.page.width,
+      height: size.page.height,
       dpi: size.dpi,
     });
   report('prepare', 0, 'Loading fonts and images');
@@ -281,12 +325,15 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
   const mapBackground = basemapBackground(doc.basemap, doc.palette.paper);
   const mapCredit =
     doc.basemap.kind === 'mapbox' && !token ? null : basemapAttribution(doc.basemap);
-  const frame = computeFrame(doc, {
+  const screenFrame = computeFrame(doc, {
     mapBackground,
     mapAttribution: mapCredit,
     layoutId: options.layoutId,
     placeholders: false,
   });
+  // A print shop's trim may be off by the bleed: text moves into the safe area (print-shop.ts).
+  const shop = printShopUnits(paper, doc.layout.orientation);
+  const frame = printShop ? printShopFrame(screenFrame, shop.safe, shop.bleed) : screenFrame;
   await loadPosterFonts(doc, frameTexts(frame, doc), signal);
   const fitted = fitFrame(frame, canvasMeasure);
   const stickers = await loadStickers(doc, options.stickerImages, signal, warn);
@@ -299,6 +346,7 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
       const candidate = planExport({
         width: size.width,
         height: size.height,
+        margins: size.margins,
         dpi: size.dpi,
         mapRect: frame.map.rect,
         tiledBasemap: doc.basemap.kind !== 'plain',
@@ -316,7 +364,7 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
     if (!plan || !session.band) {
       throw new ExportError(
         'too-large',
-        `This browser cannot make a canvas ${size.width} px wide. Try a lower DPI.`,
+        `This browser cannot make a canvas ${size.page.width} px wide. Try a lower DPI.`,
       );
     }
     tiles = plan.tileCount;
@@ -345,6 +393,7 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
     });
 
     const paperWidthMm = paperMm(paper, doc.layout.orientation).width;
+    const marks = cropMarks(plan);
     const ctx = session.band;
     const encoder = session.encoder;
     const progress = () => {
@@ -359,6 +408,7 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
         stickers,
         logo: session.renderer?.logo() ?? null,
         paperWidthMm,
+        marks,
         onTile: () => {
           tilesDone += 1;
           report('map', progress(), `Drawing the map: tile ${tilesDone} of ${tiles}`);
@@ -398,7 +448,12 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
           width: plan.width,
           height: plan.height,
           dpi: plan.dpi,
-          text: { Title: title, Software: 'Transit Life (transitlife.co)', Copyright: credits },
+          text: {
+            Title: title,
+            Software: 'Transit Life (transitlife.co)',
+            Copyright: credits,
+            ...(printShop ? { Comment: printShopNote(paper, doc.layout.orientation) } : {}),
+          },
         },
         zlib,
       );
@@ -414,6 +469,7 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
         subject: credits ? `Transit Life poster. ${credits}` : 'Transit Life poster',
         keywords: ['transit', 'poster', doc.network?.name ?? ''].filter(Boolean),
         textRuns: frameTextRuns(fitted, canvasMeasure),
+        printShop: printShop ? { slugMm: PRINT_SHOP.slugMm, bleedMm: PRINT_SHOP.bleedMm } : null,
       });
       blob = new Blob([bytes], { type: 'application/pdf' });
     }
@@ -429,12 +485,19 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
   }
 }
 
-/** A file name for an export: "berlin-u-bahn-a2-300dpi.png". */
+/** What a print-shop PNG says about itself (its Comment): the trim, the bleed, the marks. */
+function printShopNote(paper: PaperSize, orientation: Poster['layout']['orientation']): string {
+  const mm = paperMm(paper, orientation);
+  return `Print shop file: trim ${mm.width} × ${mm.height} mm (${paper}) in the middle, ${PRINT_SHOP.bleedMm} mm bleed on every side, crop marks at the trim in a ${PRINT_SHOP.slugMm} mm margin. RGB.`;
+}
+
+/** A file name for an export: "berlin-u-bahn-a2-300dpi.png" ("…-300dpi-bleed.pdf" for a shop). */
 export function exportFileName(
   poster: Poster,
   paper: PaperSize,
   dpi: number,
   format: ExportFormat,
+  printShop = false,
 ): string {
   const base =
     (poster.text.title.trim() || poster.name.trim() || 'poster')
@@ -444,5 +507,5 @@ export function exportFileName(
       .replaceAll(/[^a-z0-9]+/g, '-')
       .replaceAll(/^-+|-+$/g, '')
       .slice(0, 60) || 'poster';
-  return `${base}-${paper.toLowerCase()}-${dpi}dpi.${format}`;
+  return `${base}-${paper.toLowerCase()}-${dpi}dpi${printShop ? '-bleed' : ''}.${format}`;
 }

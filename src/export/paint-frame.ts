@@ -303,6 +303,19 @@ export function paintPaper(
   ctx.restore();
 }
 
+/** Paints the print shop's crop marks (plan.ts cropMarks) in black, `offsetY` rows up. */
+export function paintCropMarks(
+  ctx: PaintContext,
+  marks: readonly { x: number; y: number; width: number; height: number }[],
+  offsetY: number,
+): void {
+  if (marks.length === 0) return;
+  ctx.save();
+  ctx.fillStyle = '#000000';
+  for (const m of marks) ctx.fillRect(m.x, m.y - offsetY, m.width, m.height);
+  ctx.restore();
+}
+
 // --- Stickers ---------------------------------------------------------------------------------
 
 /** A sticker ready to draw: its image and where it goes (fractions of the poster, as stored). */

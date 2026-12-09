@@ -55,6 +55,66 @@ async function firstImage(bytes: Uint8Array) {
   return { doc, page, stream };
 }
 
+describe('the PDF for a print shop', () => {
+  it('is the paper plus the slug, with the TrimBox on the paper and the BleedBox 3 mm out', async () => {
+    const mm = 72 / 25.4;
+    const bytes = await buildPdf({
+      width: 24,
+      height: 34,
+      paper: 'A4',
+      orientation: 'portrait',
+      zlib: encodeRgba(testImage(24, 34), 24, 34),
+      title: 'Print shop',
+      printShop: { slugMm: 10, bleedMm: 3 },
+      textRuns: [{ text: 'Berlin', x: 100, baseline: 200, size: 40, width: 120 }],
+      date: new Date('2026-12-09T00:00:00Z'),
+    });
+    const { page } = await firstImage(bytes);
+    const media = page.getMediaBox();
+    expect(media.width).toBeCloseTo((210 + 20) * mm, 3);
+    expect(media.height).toBeCloseTo((297 + 20) * mm, 3);
+    const trim = page.getTrimBox();
+    expect(trim.x).toBeCloseTo(10 * mm, 3);
+    expect(trim.y).toBeCloseTo(10 * mm, 3);
+    expect(trim.width).toBeCloseTo(595.276, 2);
+    expect(trim.height).toBeCloseTo(841.89, 2);
+    const bleed = page.getBleedBox();
+    expect(bleed.x).toBeCloseTo(7 * mm, 3);
+    expect(bleed.y).toBeCloseTo(7 * mm, 3);
+    expect(bleed.width).toBeCloseTo((210 + 6) * mm, 3);
+    expect(bleed.height).toBeCloseTo((297 + 6) * mm, 3);
+    // The invisible text sits on the poster, which starts 10 mm in.
+    const contents = page.node.Contents();
+    const streams =
+      contents instanceof PDFArray
+        ? contents.asArray().map((ref) => page.doc.context.lookup(ref))
+        : [contents];
+    const ops = streams
+      .filter((st): st is PDFRawStream => st instanceof PDFRawStream)
+      .map(decodeStream)
+      .join('\n');
+    const k = 595.276 / 1000;
+    const tm = /1 0 0 1 ([\d.]+) ([\d.]+) Tm/.exec(ops);
+    expect(Number(tm?.[1])).toBeCloseTo(10 * mm + 100 * k, 2);
+    expect(Number(tm?.[2])).toBeCloseTo(media.height - 10 * mm - 200 * k, 2);
+  });
+
+  it('sets no TrimBox or BleedBox without the option (they default to the page)', async () => {
+    const bytes = await buildPdf({
+      width: 2,
+      height: 3,
+      paper: 'A3',
+      orientation: 'landscape',
+      zlib: encodeRgba(testImage(2, 3), 2, 3),
+      title: 'Plain',
+    });
+    const { page } = await firstImage(bytes);
+    expect(page.node.get(PDFName.of('TrimBox'))).toBeUndefined();
+    expect(page.node.get(PDFName.of('BleedBox'))).toBeUndefined();
+    expect(page.getTrimBox()).toEqual(page.getMediaBox());
+  });
+});
+
 describe('the PDF', () => {
   it('has one page at the paper size with the image filling it', async () => {
     const width = 21;

@@ -4,7 +4,8 @@
 //
 // The image is written as the encoder made it, never decoded or compressed again: an image
 // XObject with /FlateDecode and PNG prediction (/Predictor 15), the same bytes as the PNG's IDAT.
-// The page is exactly the paper (A4 = 595.28 × 841.89 pt), so the image prints at the export DPI.
+// The page is exactly the paper (A4 = 595.28 × 841.89 pt), so the image prints at the export DPI;
+// a print-shop file's page is the paper plus its slug, with a TrimBox and a BleedBox.
 // Why the title is not vector text: the poster fonts are variable fonts, and embedding one at a
 // weight needs instancing that pdf-lib's font kit (unmaintained since 2020) cannot do. A raster
 // title at 150–300 dpi prints sharp; see docs/v2/notes/phase3-export.md.
@@ -27,7 +28,7 @@ import {
 } from '@cantoo/pdf-lib';
 import type { Orientation, PaperSize } from '@/domain/paper';
 import { POSTER_WIDTH_UNITS } from '@/domain/paper';
-import { pagePoints } from './plan';
+import { mmToPoints, pagePoints } from './plan';
 
 /** A line of text on the poster, in poster units (x is the left edge, y the baseline). */
 export interface TextRun {
@@ -56,6 +57,11 @@ export interface PdfInput {
   textRuns?: readonly TextRun[] | undefined;
   /** For reproducible files in tests. */
   date?: Date | undefined;
+  /**
+   * A print-shop file: the image is the trim plus `slugMm` on every side; the page is as big,
+   * with its TrimBox on the paper and its BleedBox `bleedMm` beyond it (plan.ts PRINT_SHOP).
+   */
+  printShop?: { slugMm: number; bleedMm: number } | null | undefined;
 }
 
 function concat(parts: readonly Uint8Array[]): Uint8Array {
@@ -82,7 +88,10 @@ function encodable(text: string, supported: ReadonlySet<number>): string {
 /** Builds the PDF file (see the top of the file). */
 export async function buildPdf(input: PdfInput): Promise<Uint8Array<ArrayBuffer>> {
   const { width, height } = input;
-  const page = pagePoints(input.paper, input.orientation);
+  const paper = pagePoints(input.paper, input.orientation);
+  const slug = mmToPoints(input.printShop?.slugMm ?? 0);
+  const bleed = mmToPoints(input.printShop?.bleedMm ?? 0);
+  const page = { width: paper.width + 2 * slug, height: paper.height + 2 * slug };
   const doc = await PDFDocument.create();
   const date = input.date ?? new Date();
   doc.setTitle(input.title || 'Transit Life poster', { showInWindowTitleBar: true });
@@ -95,6 +104,16 @@ export async function buildPdf(input: PdfInput): Promise<Uint8Array<ArrayBuffer>
   doc.setLanguage('en');
 
   const pdfPage = doc.addPage([page.width, page.height]);
+  if (input.printShop) {
+    // Where the poster is cut, and how far its printing runs past the cut.
+    pdfPage.setTrimBox(slug, slug, paper.width, paper.height);
+    pdfPage.setBleedBox(
+      slug - bleed,
+      slug - bleed,
+      paper.width + 2 * bleed,
+      paper.height + 2 * bleed,
+    );
+  }
   const image = doc.context.stream(concat(input.zlib), {
     Type: 'XObject',
     Subtype: 'Image',
@@ -119,7 +138,7 @@ export async function buildPdf(input: PdfInput): Promise<Uint8Array<ArrayBuffer>
     const font = doc.embedStandardFont(StandardFonts.Helvetica);
     const supported = new Set(font.getCharacterSet());
     const fontName = pdfPage.node.newFontDictionary('Text', font.ref);
-    const k = page.width / POSTER_WIDTH_UNITS;
+    const k = paper.width / POSTER_WIDTH_UNITS;
     for (const run of runs) {
       const text = encodable(run.text, supported);
       const size = run.size * k;
@@ -131,7 +150,7 @@ export async function buildPdf(input: PdfInput): Promise<Uint8Array<ArrayBuffer>
         setFontAndSize(fontName, size),
         setTextRenderingMode(TextRenderingMode.Invisible),
         setCharacterSqueeze(squeeze),
-        setTextMatrix(1, 0, 0, 1, run.x * k, page.height - run.baseline * k),
+        setTextMatrix(1, 0, 0, 1, slug + run.x * k, page.height - slug - run.baseline * k),
         showText(font.encodeText(text)),
         endText(),
       );

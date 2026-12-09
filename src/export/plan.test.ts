@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PAPER_SIZES, ORIENTATIONS } from '@/domain/paper';
 import {
+  cropMarks,
   defaultDpi,
   DESKTOP_LIMITS,
   maxDpi,
@@ -9,6 +10,8 @@ import {
   pagePoints,
   pixelRatioFor,
   planExport,
+  printMargins,
+  PRINT_SHOP,
   resolveDpi,
   type DeviceLimits,
   type ExportPlan,
@@ -231,5 +234,123 @@ describe('the tile plan', () => {
     const p = plan({ mapRect: { x: 0, y: 0, width: 0, height: 0 } });
     expect(p.tileCount).toBe(0);
     expect(p.bands.reduce((n, b) => n + b.height, 0)).toBe(p.height);
+  });
+});
+
+const intersects = (a: PixelRect, b: PixelRect): boolean =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/** True when the line at `edge` runs through [from, from + size]. */
+const on = (edge: number, from: number, size: number): boolean =>
+  from <= edge && edge <= from + size;
+
+describe('print shop: bleed and crop marks', () => {
+  const FULL = { x: 0, y: 0, width: 1000, height: 1414.2857 };
+
+  it('adds 3 mm of bleed and a 10 mm slug at the DPI, in whole pixels', () => {
+    expect(printMargins(300)).toEqual({ bleed: 35, slug: 118 });
+    expect(printMargins(150)).toEqual({ bleed: 18, slug: 59 });
+    expect(PRINT_SHOP.slugMm).toBeGreaterThan(
+      PRINT_SHOP.bleedMm + PRINT_SHOP.markGapMm + PRINT_SHOP.markLengthMm,
+    );
+  });
+
+  it('makes the page the trim plus the slug on every side; the trim stays the paper', () => {
+    const plain = resolveDpi('A4', 'portrait', 300, DESKTOP_LIMITS);
+    expect(plain.page).toEqual({ width: 2480, height: 3508 });
+    expect(plain.margins).toBeNull();
+    const shop = resolveDpi('A4', 'portrait', 300, DESKTOP_LIMITS, true);
+    expect([shop.width, shop.height]).toEqual([2480, 3508]);
+    expect(shop.page).toEqual({ width: 2480 + 2 * 118, height: 3508 + 2 * 118 });
+    expect(shop.margins).toEqual(printMargins(300));
+    // A0 landscape: the slug counts toward the device's limits.
+    for (const paper of PAPER_SIZES) {
+      const s = resolveDpi(paper, 'landscape', 600, MOBILE_LIMITS, true);
+      expect(s.page.width).toBeLessThanOrEqual(MOBILE_LIMITS.maxCanvasSide);
+      expect(s.page.width * s.page.height).toBeLessThanOrEqual(MOBILE_LIMITS.maxPixels);
+    }
+  });
+
+  it('puts the poster in the middle at the same scale, and keeps the map inside unless it meets the edge', () => {
+    const size = outputSize('A4', 'portrait', 150);
+    const margins = printMargins(150);
+    const without = plan({ ...size, dpi: 150 });
+    const shop = plan({ ...size, dpi: 150, margins });
+    expect([shop.width, shop.height]).toEqual([size.width + 118, size.height + 118]);
+    expect(shop.trim).toEqual({ x: 59, y: 59, ...size });
+    expect(shop.bleed).toEqual({
+      x: 41,
+      y: 41,
+      width: size.width + 36,
+      height: size.height + 36,
+    });
+    // Lines, labels and the zoom do not change.
+    expect([shop.scale, shop.ratio, shop.cssWidth]).toEqual([
+      without.scale,
+      without.ratio,
+      without.cssWidth,
+    ]);
+    expect(shop.mapCss).toEqual(without.mapCss);
+    // A map with a margin round it stays in its box.
+    expect(shop.map).toEqual({ ...without.map, x: without.map.x + 59, y: without.map.y + 59 });
+    expect(shop.mapTrim).toEqual(shop.map);
+  });
+
+  it('runs a map that meets the poster’s edge into the bleed, centered as before', () => {
+    const size = outputSize('A4', 'portrait', 150);
+    const shop = plan({
+      ...size,
+      dpi: 150,
+      mapRect: FULL,
+      margins: printMargins(150),
+      tileSize: 256,
+    });
+    expect(shop.mapTrim).toEqual(shop.trim);
+    expect(shop.map).toEqual(shop.bleed);
+    // Tiles cover the whole bleed box exactly once.
+    const counts = coverage(shop);
+    expect(counts.size).toBe(shop.map.width * shop.map.height);
+    for (const n of counts.values()) expect(n).toBe(1);
+    // ...each placed relative to the poster's map box (the view's center), not the bleed's.
+    for (const tile of shop.bands.flatMap((b) => b.tiles)) {
+      const cx = tile.render.x + tile.render.width / 2;
+      expect(tile.offsetCss[0]).toBeCloseTo(
+        (cx - (shop.mapTrim.x + shop.mapTrim.width / 2)) / shop.ratio,
+        9,
+      );
+    }
+    // Only the sides that meet the edge: a map flush with the top only grows upward.
+    const top = plan({
+      ...size,
+      dpi: 150,
+      mapRect: { x: 40, y: 0, width: 920, height: 700 },
+      margins: printMargins(150),
+    });
+    expect(top.map.y).toBe(top.mapTrim.y - 18);
+    expect(top.map.x).toBe(top.mapTrim.x);
+    expect(top.map.height).toBe(top.mapTrim.height + 18);
+  });
+
+  it('draws eight hairline crop marks on the trim lines, in the slug, clear of the bleed', () => {
+    for (const dpi of [100, 150, 300]) {
+      const size = outputSize('A3', 'landscape', dpi);
+      const shop = plan({ ...size, dpi, margins: printMargins(dpi) });
+      const marks = cropMarks(shop);
+      expect(marks).toHaveLength(8);
+      const page = { x: 0, y: 0, width: shop.width, height: shop.height };
+      for (const m of marks) {
+        expect(contains(page, m)).toBe(true);
+        expect(intersects(m, shop.bleed)).toBe(false);
+        expect(Math.min(m.width, m.height)).toBeLessThanOrEqual(Math.max(1, Math.round(dpi / 288)));
+      }
+      // Each trim edge has a mark on its line (the line runs through the mark) at both ends.
+      for (const x of [shop.trim.x, shop.trim.x + shop.trim.width]) {
+        expect(marks.filter((m) => m.height > m.width && on(x, m.x, m.width))).toHaveLength(2);
+      }
+      for (const y of [shop.trim.y, shop.trim.y + shop.trim.height]) {
+        expect(marks.filter((m) => m.width > m.height && on(y, m.y, m.height))).toHaveLength(2);
+      }
+    }
+    expect(cropMarks(plan())).toEqual([]);
   });
 });
