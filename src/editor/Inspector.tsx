@@ -54,6 +54,9 @@ import {
 import { Icon } from './ui/Icon';
 import styles from './Inspector.module.css';
 
+/** The server ends a credit it could not complete with this (server/transitland/normalize.ts). */
+const INCOMPLETE_CREDIT = 'Check the data license before printing';
+
 const ANCHOR_LABELS: Record<(typeof TEXT_ANCHORS)[number], string> = {
   start: 'Left',
   middle: 'Center',
@@ -164,6 +167,11 @@ function PosterPanel({ poster }: { poster: Poster }) {
       {poster.network?.attribution ? (
         <Section title="Data credit">
           <p className={styles.note}>{poster.network.attribution}</p>
+          {poster.network.attribution.includes(INCOMPLETE_CREDIT) ? (
+            <p className={styles.warning} role="note">
+              This credit may be incomplete: check the data license before printing.
+            </p>
+          ) : null}
         </Section>
       ) : null}
       <Section title="Shortcuts">
