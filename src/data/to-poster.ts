@@ -30,11 +30,13 @@ import { distanceMeters, distanceToLineMeters, longestLine } from './geometry';
 export const PLATFORM_MERGE_METERS = 250;
 
 /**
- * How far apart two stops can be when one's base name starts with the other's ("S+U
- * Alexanderplatz Bhf/Memhardstr." and "S+U Alexanderplatz Bhf") and still be one station. Less
- * than PLATFORM_MERGE_METERS: such names also fit other stops down the same street.
+ * How far apart two stops can be when one's base name starts with the other's and still be one
+ * station: a big interchange's stops are named after their street, and DELFI puts bus 100's "S+U
+ * Alexanderplatz Bhf/Memhardstr." about 280 m from the U2's "S+U Alexanderplatz Bhf" (the
+ * owner's example). Stops on one street a little farther apart stay two ("Zingster Str." and
+ * "Zingster Str./Ribnitzer Str.", 312 m).
  */
-export const PREFIX_MERGE_METERS = 150;
+export const PREFIX_MERGE_METERS = 300;
 
 /** The shortest base name the prefix rule uses: shorter ones start too many other names. */
 const MIN_PREFIX_LENGTH = 4;

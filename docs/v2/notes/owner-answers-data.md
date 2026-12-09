@@ -41,7 +41,8 @@ left for the owner.
 - **Rule** (`sameStation` in `src/data/to-poster.ts`, used by `toPosterStops` and
   `mergePosterStops`). Two stops are one station when:
   - their base names are equal and they are within `PLATFORM_MERGE_METERS` (250 m, unchanged); or
-  - one base name starts with the other and they are within `PREFIX_MERGE_METERS` (150 m).
+  - one base name starts with the other and they are within `PREFIX_MERGE_METERS` (300 m; first
+    150 m, raised by the owner the same day, see below).
 - **Base name** (`baseName`): lower case, without trailing qualifiers: "(Berlin)", "Bhf",
   "Underground Station", and now DELFI's bracketed notes ("[Tram]", "[Pos 7 Endstelle]").
 - **Starts with** (`startsWithName`): the shorter base name must be at least 4 characters, and
@@ -54,16 +55,20 @@ left for the owner.
   - U Eberswalder Str. with "/Pappelallee";
   - U Weinmeisterstr. with "/Gipsstr.";
   - S+U Zoologischer Garten Bhf with "/Jebensstr.";
-  - U Hermannplatz with "/Urbanstr." and "/Sonnenallee" (bus M29);
+  - U Hermannplatz with "/Urbanstr." and "/Sonnenallee";
   - Philharmonie with "Philharmonie Süd";
   - S+U Lichtenberg Bhf with "/Siegfriedstr.";
-  - S+U Alexanderplatz Bhf with "/Dircksenstr." (tram M2).
-- **The owner's own example does not merge at 150 m.** In DELFI's positions, "S+U Alexanderplatz
-  Bhf/Memhardstr." (tram M2, buses 100 and 200) is about 270-290 m from the U-Bahn's "S+U
-  Alexanderplatz Bhf". "/Gontardstr." is 204 m away and "/Grunerstr." 189 m. Merging all of them
-  needs about 300 m. That radius also merges different stops on one street: "Zingster Str." with
-  "Zingster Str./Ribnitzer Str." (312 m), and "S+U Lichtenberg Bhf/Gudrunstr." (303 m). We kept
-  the owner's 150 m. It is one constant.
+  - S+U Alexanderplatz Bhf with "/Dircksenstr.", "/Gontardstr." (204 m), "/Grunerstr." (189 m)
+    and "/Memhardstr.";
+  - Riesaer Str. with "/Louis-Lewin-Str." (205 m), Roseneck with "Roseneck/Teplitzer Str."
+    (203 m).
+- **300 m, not 150 m (owner follow-up, 2026-12-09).** At 150 m the owner's own example did not
+  merge: DELFI puts bus 100's "S+U Alexanderplatz Bhf/Memhardstr." about 280 m from the U2's "S+U
+  Alexanderplatz Bhf" (a test checks this real pair). Stops on one street just past 300 m stay
+  two: "Zingster Str." and "Zingster Str./Ribnitzer Str." (312 m), "S+U Lichtenberg Bhf" and
+  "/Gudrunstr." (303 m). Names that share nothing never merge, however close: Breitscheidplatz
+  stays apart from S+U Zoologischer Garten, 264 m away (tested). The same-name rule stays at
+  250 m.
 - **Not merged:** "U Alexanderplatz (Berlin) [Tram]" and "S+U Alexanderplatz Bhf", because "u" and
   "s+u" differ. Ignoring the mode prefix ("S+U", "U", "S") would merge them. It would also widen
   the same-name rule, so it is left for the owner.
@@ -83,7 +88,7 @@ left for the owner.
   - Why "any platform": a station whose platform pair straddles a wide street is still on the
     line. A merged stop's middle point may sit farther off than either platform.
 - **On the bundled sample:** no U-Bahn stop is off its line. Buses have 0 to 4. Trams have many:
-  M1 22 of 54, M2 14 of 42, M4 18 of 49, M5 38 of 79, M6 6 of 45, M8 32 of 72, M10 10 of 44,
+  M1 22 of 53, M2 14 of 42, M4 18 of 49, M5 38 of 79, M6 6 of 44, M8 32 of 72, M10 10 of 44,
   M13 7 of 47.
   Transitland lists every stop any trip serves, so these are mostly branches and depot runs
   ("Betriebshof …"). In each case the drawn (longest) line is also the line with the most stops

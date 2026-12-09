@@ -11,7 +11,7 @@ import {
   type PosterRoute,
   type PosterStop,
 } from '@/domain/poster';
-import { lineLengthMeters } from './geometry';
+import { distanceMeters, lineLengthMeters } from './geometry';
 import { pickRouteColor } from './palette';
 import { BVG_SAMPLE, diskSampleProvider } from './test-samples';
 import {
@@ -291,20 +291,31 @@ describe('mergePosterStops and removeRouteStops', () => {
     expect(removeRouteStops(back, u1.route.id)).toEqual([]);
   });
 
-  it("share U8's Alexanderplatz with tram M2's stop named after its street, if it is close", async () => {
-    const u8 = await sampleRoute(BVG_SAMPLE, 'U8');
-    const m2 = await sampleRoute(BVG_SAMPLE, 'M2');
-    const merged = mergePosterStops(
-      toPosterStops(u8.stops, u8.route.id),
-      toPosterStops(m2.stops, m2.route.id),
-    );
-    const alexanderplatz = merged.filter((s) => s.name.startsWith('S+U Alexanderplatz'));
-    expect(alexanderplatz.map((s) => [s.name, s.routeIds])).toEqual([
-      // M2's "S+U Alexanderplatz Bhf/Dircksenstr.", about 70 m away, joined it.
-      ['S+U Alexanderplatz Bhf (Berlin)', [u8.route.id, m2.route.id]],
-      // About 290 m away: farther than PREFIX_MERGE_METERS, so a stop of its own.
-      ['S+U Alexanderplatz Bhf/Memhardstr. (Berlin)', [m2.route.id]],
+  it("share U2's Alexanderplatz with bus 100's stop named after its street, 280 m away", async () => {
+    const u2 = await sampleRoute(BVG_SAMPLE, 'U2');
+    const bus = await sampleRoute(BVG_SAMPLE, '100');
+    const u2Stops = toPosterStops(u2.stops, u2.route.id);
+    const busStops = toPosterStops(bus.stops, bus.route.id);
+    const alex = u2Stops.find((s) => s.name === 'S+U Alexanderplatz Bhf (Berlin)');
+    const memhard = busStops.find((s) => s.name === 'S+U Alexanderplatz Bhf/Memhardstr. (Berlin)');
+    if (!alex || !memhard) throw new Error('Alexanderplatz is missing from the sample');
+    // Too far apart for the same-name rule, close enough for the name-prefix one.
+    const apart = distanceMeters(alex.position, memhard.position);
+    expect(apart).toBeGreaterThan(PLATFORM_MERGE_METERS);
+    expect(apart).toBeLessThan(PREFIX_MERGE_METERS);
+
+    const merged = mergePosterStops(u2Stops, busStops);
+    expect(merged.filter((s) => s.name.includes('Alexanderplatz'))).toEqual([
+      { ...alex, routeIds: [u2.route.id, bus.route.id] },
     ]);
+    // A near miss: Breitscheidplatz is 264 m from Zoologischer Garten, but the names share
+    // nothing, so it stays a stop of its own.
+    const zoo = merged.find((s) => s.name === 'S+U Zoologischer Garten Bhf (Berlin)');
+    const breitscheid = merged.find((s) => s.name === 'Breitscheidplatz (Berlin)');
+    if (!zoo || !breitscheid) throw new Error('Zoologischer Garten is missing from the sample');
+    expect(distanceMeters(zoo.position, breitscheid.position)).toBeLessThan(PREFIX_MERGE_METERS);
+    expect(zoo.routeIds).toEqual([u2.route.id, bus.route.id]);
+    expect(breitscheid.routeIds).toEqual([bus.route.id]);
   });
 
   it('merges the same id, adds nothing twice, and stops at the cap', () => {
