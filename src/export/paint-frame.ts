@@ -42,6 +42,7 @@ export type PaintContext = Pick<
   | 'globalAlpha'
   | 'textAlign'
   | 'textBaseline'
+  | 'direction'
   | 'letterSpacing'
   | 'fontKerning'
   | 'imageSmoothingEnabled'
@@ -90,6 +91,11 @@ function setFont(
   ctx.font = fontString(style.family, style.weight, px);
   ctx.letterSpacing = style.tracking ? `${style.tracking * px}px` : '0px';
   ctx.fontKerning = 'normal';
+  // Canvas text, like the DOM, runs the browser's bidi algorithm: Hebrew and Arabic come out in
+  // reading order by themselves, so frame text is never reordered (unlike deck.gl's labels,
+  // src/text/bidi.ts). The base direction is the DOM frame's (the page is left to right), so a
+  // mixed line orders the same on screen and in print.
+  ctx.direction = 'ltr';
   const m = ctx.measureText('Hg');
   // Older engines lack fontBoundingBox*: fall back to typical Latin metrics.
   const ascent = Number.isFinite(m.fontBoundingBoxAscent) ? m.fontBoundingBoxAscent : px * 0.9;
