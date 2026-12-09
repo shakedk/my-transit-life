@@ -306,21 +306,14 @@ export default function PosterMap(props: PosterMapProps) {
     },
     [reportView],
   );
+  // Only a held pointer (a drag, a pinch) holds the report back. deck.gl also flags a wheel or
+  // key zoom as zooming and panning, and clears that only when its smooth transition ends; but
+  // this map's view state is controlled and carries no transition, so no transition runs and the
+  // flags stay set: waiting for them lost every later view change (the export then printed the
+  // old view). The settle timer already waits for the zoom to stop.
   const onInteractionStateChange = useCallback(
-    (state: {
-      isDragging?: boolean;
-      isPanning?: boolean;
-      isZooming?: boolean;
-      isRotating?: boolean;
-      inTransition?: boolean;
-    }) => {
-      interacting.current = Boolean(
-        state.isDragging ||
-        state.isPanning ||
-        state.isZooming ||
-        state.isRotating ||
-        state.inTransition,
-      );
+    (state: { isDragging?: boolean }) => {
+      interacting.current = Boolean(state.isDragging);
       if (!interacting.current) reportView();
     },
     [reportView],
