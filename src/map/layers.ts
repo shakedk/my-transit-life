@@ -18,6 +18,7 @@ import {
   type PosterStyle,
 } from '@/domain/poster';
 import { canvasMeasure } from '@/poster/measure';
+import { withHebrewFallback } from '@/text/fonts';
 import { hexToDeck, parseColor, readableOn, type DeckColor } from './color';
 import type { LabelObstacle } from './box-grid';
 import type { PlacedLabel } from './labels';
@@ -97,7 +98,7 @@ export function labelStyleFor(
   const { ink, paper } = palette;
   const color = readableOn(mapBackground, [ink, paper, '#ffffff', '#111111'], 4.5);
   const halo = parseColor(mapBackground) ?? { r: 255, g: 255, b: 255, a: 1 };
-  const family = FONTS[fonts.body].family;
+  const family = withHebrewFallback(FONTS[fonts.body].family);
   const weight = 600;
   return {
     fontFamily: family,

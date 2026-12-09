@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from 'react';
 import { FONTS, type FontId } from '@/domain/fonts';
+import { loadFallbackFonts } from '@/text/fonts';
 import { clearMeasureCache } from './measure';
 
 /** Give up waiting after this long and draw with what we have (fonts are same-origin files). */
@@ -29,7 +30,10 @@ export function useFontsReady(ids: readonly FontId[]): boolean {
       .split(',')
       .filter((id): id is FontId => id in FONTS)
       .flatMap((id) => fontLoadQueries(id));
-    const loads = Promise.all(queries.map((q) => document.fonts.load(q, SAMPLE).catch(() => [])));
+    const loads = Promise.all([
+      ...queries.map((q) => document.fonts.load(q, SAMPLE).catch(() => [])),
+      loadFallbackFonts(),
+    ]);
     const timeout = new Promise((resolve) => setTimeout(resolve, FONT_TIMEOUT_MS));
     void Promise.race([loads, timeout]).then(() => {
       if (cancelled) return;
