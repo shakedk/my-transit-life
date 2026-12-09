@@ -2,7 +2,7 @@
 // The right panel: properties of what is selected (a route, a stop or its label, a sticker), or
 // of the poster itself when nothing is.
 
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ROUTE_PALETTE } from '@/data/palette';
 import {
   DOT_SHAPES,
@@ -35,9 +35,8 @@ import {
 import { MODE_LABELS } from './modes';
 import { StickerThumb, stickerName } from './steps/StickersStep';
 import { RoutePill } from './steps/RoutePill';
-import { flippedSource } from './stickers/flip';
 import { useEditorStore } from './store';
-import { labelSpots, toast, useUiStore } from './ui-store';
+import { labelSpots, useUiStore } from './ui-store';
 import {
   Button,
   ColorField,
@@ -512,7 +511,6 @@ function StickerPanel({ poster, stickerId }: { poster: Poster; stickerId: string
   const update = useEditorStore((s) => s.update);
   const close = useClosePanel();
   const checkpoint = useEditorStore((s) => s.checkpoint);
-  const [flipping, setFlipping] = useState(false);
   const index = poster.stickers.findIndex((s) => s.id === stickerId);
   const sticker = poster.stickers[index];
   if (!sticker) return null;
@@ -522,24 +520,16 @@ function StickerPanel({ poster, stickerId }: { poster: Poster; stickerId: string
     update((p) => updateSticker(p, sticker.id, patch), coalesce ? { coalesce } : {});
   const move = (to: ZMove) => update((p) => reorderSticker(p, sticker.id, to));
 
-  const flip = async () => {
-    setFlipping(true);
-    try {
-      const source = await flippedSource(sticker.source);
-      update((p) => updateSticker(p, sticker.id, { source }));
-    } catch {
-      toast('This sticker’s image could not be flipped.', 'error');
-    } finally {
-      setFlipping(false);
-    }
-  };
-
   return (
     <>
       <Header kind="Sticker" title={stickerName(sticker.source)} onClose={close} />
       <Section title="Sticker">
         <div className={styles.stickerPreview}>
-          <StickerThumb source={sticker.source} className={styles.stickerPreviewThumb} />
+          <StickerThumb
+            source={sticker.source}
+            flipX={sticker.flipX === true}
+            className={styles.stickerPreviewThumb}
+          />
         </div>
         <Slider
           label="Size"
@@ -579,9 +569,11 @@ function StickerPanel({ poster, stickerId }: { poster: Poster; stickerId: string
             onCommit={checkpoint}
           />
         </div>
-        <Button icon="flip" busy={flipping} onClick={() => void flip()}>
-          Flip horizontally
-        </Button>
+        <Switch
+          label="Flip horizontally"
+          checked={sticker.flipX === true}
+          onChange={(flipX) => change({ flipX })}
+        />
       </Section>
       <Section title="Arrange">
         <Group label="Stacking order" className={styles.arrange}>

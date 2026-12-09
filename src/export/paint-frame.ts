@@ -27,6 +27,7 @@ export type PaintContext = Pick<
   | 'setTransform'
   | 'translate'
   | 'rotate'
+  | 'scale'
   | 'beginPath'
   | 'rect'
   | 'roundRect'
@@ -315,9 +316,14 @@ export interface StickerPaint {
   size: number;
   /** Degrees clockwise. */
   rotation: number;
+  /** Mirrored left to right in its own frame, before the rotation (as the screen's CSS). */
+  flipX: boolean;
 }
 
-/** Paints stickers centered at (x·W, y·H), `size·W` wide, rotated about their center. */
+/**
+ * Paints stickers centered at (x·W, y·H), `size·W` wide, rotated about their center and, when
+ * flipped, mirrored first: the screen's `rotate(r)` with a `scaleX(-1)` image inside.
+ */
 export function paintStickers(
   ctx: PaintContext,
   stickers: readonly StickerPaint[],
@@ -330,6 +336,7 @@ export function paintStickers(
     ctx.save();
     ctx.translate(s.x * poster.width, s.y * poster.height - offsetY);
     ctx.rotate((s.rotation * Math.PI) / 180);
+    if (s.flipX) ctx.scale(-1, 1);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(s.image, -w / 2, -h / 2, w, h);

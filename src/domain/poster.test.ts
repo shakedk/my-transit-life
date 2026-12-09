@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createPoster,
   DEFAULT_BASEMAP,
+  isStopVisible,
   parsePoster,
   parsePosterFile,
   PLAIN_BASEMAP,
@@ -67,6 +68,7 @@ function fullPoster(): Poster {
         y: 0.2,
         size: 0.1,
         rotation: 15,
+        flipX: false,
       },
       {
         id: 'st-2',
@@ -75,6 +77,7 @@ function fullPoster(): Poster {
         y: 0.9,
         size: 0.05,
         rotation: -90,
+        flipX: true,
       },
     ],
     text: { title: 'M10', subtitle: 'Berlin' },
@@ -291,6 +294,141 @@ describe('parsePoster: valid documents', () => {
 
   it('is exactly what posterSchema accepts', () => {
     expect(posterSchema.safeParse(fullPoster()).success).toBe(true);
+  });
+});
+
+/** A version-1 document: as fullPoster, without the fields version 2 added. */
+function v1(edit: (doc: Record<string, unknown>) => void = () => {}): Record<string, unknown> {
+  const doc: Record<string, unknown> = { ...structuredClone(fullPoster()), schemaVersion: 1 };
+  const stickers: unknown = doc['stickers'];
+  if (Array.isArray(stickers)) {
+    for (const sticker of stickers) Reflect.deleteProperty(sticker, 'flipX');
+  }
+  delete doc['fontsChosenByUser'];
+  edit(doc);
+  return doc;
+}
+const hiddenV1 = {
+  ...stop('hidden'),
+  dot: { shape: 'none', size: 11, fill: null, stroke: null },
+  label: { text: 'Gone', visible: false, offset: [0, 0], anchor: 'start' },
+};
+const labelOnly = {
+  ...stop('label-only'),
+  dot: { shape: 'none', size: 11, fill: null, stroke: null },
+};
+const dotOnly = {
+  ...stop('dot-only'),
+  label: { text: 'Quiet', visible: false, offset: [3, 4], anchor: 'end' },
+};
+
+describe('parsePoster: version 1 files', () => {
+  it('moves to the current version and stays valid', () => {
+    const result = parsePoster(v1());
+    expect(result.ok && result.value.schemaVersion).toBe(POSTER_SCHEMA_VERSION);
+    expect(result.ok && result.value.stops.every((s) => s.visible === true)).toBe(true);
+  });
+
+  it('turns a stop hidden the old way into visible: false, with its dot and label reset', () => {
+    const result = parsePoster(
+      v1((doc) => {
+        doc['stops'] = [hiddenV1, labelOnly, dotOnly];
+      }),
+    );
+    if (!result.ok) throw new Error(result.error);
+    const [hidden, label, dot] = result.value.stops;
+    expect(hidden).toEqual({
+      ...stop('hidden'),
+      visible: false,
+      dot: null,
+      label: { text: 'Gone', visible: true, offset: [0, 0], anchor: 'start' },
+    });
+    expect(isStopVisible(hidden ?? {})).toBe(false);
+    // Only a `none` dot with its label off meant "hidden": these two are drawn as they were.
+    expect(label).toEqual({ ...labelOnly, visible: true });
+    expect(dot).toEqual({ ...dotOnly, visible: true });
+  });
+
+  it('keeps a sticker flipped the old way (a mirrored image) and gives every sticker flipX', () => {
+    const result = parsePoster(
+      v1((doc) => {
+        Reflect.set(parentOf(doc, ['stickers', 0, 'source']), 'source', {
+          kind: 'builtin',
+          id: 'heart-flipped',
+        });
+      }),
+    );
+    if (!result.ok) throw new Error(result.error);
+    expect(result.value.stickers.map((s) => s.flipX)).toEqual([false, false]);
+    expect(result.value.stickers[0]?.source).toEqual({ kind: 'builtin', id: 'heart-flipped' });
+  });
+
+  it('marks fonts other than version 1’s defaults as the user’s choice', () => {
+    const plain = parsePoster(v1());
+    expect(plain.ok && plain.value.fontsChosenByUser).toBe(false);
+    const chosen = parsePoster(
+      v1((doc) => {
+        doc['fonts'] = { title: 'oswald', body: 'inter' };
+      }),
+    );
+    expect(chosen.ok && chosen.value.fontsChosenByUser).toBe(true);
+  });
+
+  it('still checks everything after moving it forward', () => {
+    const broken = v1((doc) => {
+      doc['stops'] = [{ ...hiddenV1, position: [500, 0] }];
+    });
+    expect(parsePoster(broken)).toEqual({
+      ok: false,
+      error: expect.stringContaining('stops.0.position'),
+    });
+    // Lists over the cap are left alone (the schema refuses them), not walked.
+    const many = v1((doc) => {
+      doc['stops'] = Array.from({ length: POSTER_LIMITS.stops + 1 }, (_, i) => stop(`s${i}`));
+    });
+    expect(parsePoster(many).ok).toBe(false);
+    for (const odd of [null, 'stops', 42]) {
+      expect(parsePoster(v1((doc) => void (doc['stops'] = [odd]))).ok).toBe(false);
+    }
+  });
+
+  it('refuses versions it does not know', () => {
+    for (const version of [0, 1.5, -1, '1', null]) {
+      expect(parsePoster({ ...v1(), schemaVersion: version })).toEqual({
+        ok: false,
+        error: 'Not a poster: unknown or missing schemaVersion.',
+      });
+    }
+  });
+});
+
+describe('parsePoster: version 2 fields', () => {
+  it('reads visible, offLine, flipX, badgeText and fontsChosenByUser', () => {
+    const p = fullPoster();
+    const doc = {
+      ...p,
+      fontsChosenByUser: true,
+      text: { ...p.text, badgeText: 'S41' },
+      stops: p.stops.map((s) =>
+        Object.assign(structuredClone(s), { visible: false, offLine: true }),
+      ),
+      stickers: p.stickers.map((s) => Object.assign(structuredClone(s), { flipX: true })),
+    };
+    expect(parsePoster(doc)).toEqual({ ok: true, value: doc });
+  });
+
+  it('caps the badge text and checks the flags’ types', () => {
+    const at = 'W'.repeat(POSTER_LIMITS.badge);
+    expect(parsePoster(withValue(['text', 'badgeText'], at)).ok).toBe(true);
+    expect(parsePoster(withValue(['text', 'badgeText'], `${at}W`)).ok).toBe(false);
+    expect(parsePoster(withValue(['stops', 0, 'visible'], 'no')).ok).toBe(false);
+    expect(parsePoster(withValue(['stickers', 0, 'flipX'], 1)).ok).toBe(false);
+    expect(parsePoster(withValue(['fontsChosenByUser'], null)).ok).toBe(false);
+  });
+
+  it('treats a stop without `visible` as shown (the data layer makes them so)', () => {
+    expect(isStopVisible(stop('s'))).toBe(true);
+    expect(isStopVisible({ visible: false })).toBe(false);
   });
 });
 

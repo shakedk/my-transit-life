@@ -32,6 +32,7 @@ function recorder(): { ctx: PaintContext; calls: Call[] } {
     setTransform: record('setTransform'),
     translate: record('translate'),
     rotate: record('rotate'),
+    scale: record('scale'),
     beginPath: record('beginPath'),
     rect: record('rect'),
     roundRect: record('roundRect'),
@@ -165,13 +166,29 @@ describe('the frame painter', () => {
     const image = {} as CanvasImageSource;
     paintStickers(
       ctx,
-      [{ image, aspect: 0.5, x: 0.25, y: 0.5, size: 0.2, rotation: 90 }],
+      [{ image, aspect: 0.5, x: 0.25, y: 0.5, size: 0.2, rotation: 90, flipX: false }],
       { width: 1000, height: 1400 },
       200,
     );
     expect(calls.find((c) => c.op === 'translate')?.args).toEqual([250, 500]);
     expect(calls.find((c) => c.op === 'rotate')?.args[0]).toBeCloseTo(Math.PI / 2, 9);
+    expect(calls.some((c) => c.op === 'scale')).toBe(false);
     expect(calls.find((c) => c.op === 'drawImage')?.args).toEqual([image, -100, -50, 200, 100]);
+  });
+
+  it('mirrors a flipped sticker in its own frame: after the rotation, before the image', () => {
+    const { ctx, calls } = recorder();
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the recorder never reads it
+    const image = {} as CanvasImageSource;
+    paintStickers(
+      ctx,
+      [{ image, aspect: 1, x: 0.5, y: 0.5, size: 0.1, rotation: 30, flipX: true }],
+      { width: 1000, height: 1400 },
+      0,
+    );
+    const ops = calls.map((c) => c.op).filter((op) => op !== 'save' && op !== 'restore');
+    expect(ops.slice(0, 4)).toEqual(['translate', 'rotate', 'scale', 'drawImage']);
+    expect(calls.find((c) => c.op === 'scale')?.args).toEqual([-1, 1]);
   });
 });
 

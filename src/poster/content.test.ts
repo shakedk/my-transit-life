@@ -42,11 +42,14 @@ describe('posterFacts', () => {
     const poster = tinyPoster();
     const [first, ...rest] = poster.stops;
     if (!first) throw new Error('no stops');
-    const hidden = {
+    const hidden = { ...first, visible: false };
+    expect(posterFacts({ ...poster, stops: [hidden, ...rest] })).toContain('2 stations');
+    // A stop drawn without a dot (its label only) is still on the poster.
+    const labelOnly = {
       ...first,
       dot: { shape: 'none' as const, size: 10, fill: null, stroke: null },
     };
-    expect(posterFacts({ ...poster, stops: [hidden, ...rest] })).toContain('2 stations');
+    expect(posterFacts({ ...poster, stops: [labelOnly, ...rest] })).toContain('3 stations');
   });
 
   it('says stops for buses and handles the southern and western hemispheres', () => {

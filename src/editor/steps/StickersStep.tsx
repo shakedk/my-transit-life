@@ -43,9 +43,12 @@ function addAndSelect(source: StickerSource, size: number): boolean {
 
 export function StickerThumb({
   source,
+  flipX = false,
   className,
 }: {
   source: StickerSource;
+  /** Mirrored, as the sticker is on the poster. */
+  flipX?: boolean;
   className?: string | undefined;
 }) {
   const url = useAssetUrl(source.kind === 'upload' ? source.assetId : null);
@@ -55,7 +58,12 @@ export function StickerThumb({
       {src ? (
         // A same-origin static file or a blob: URL of an image we re-encoded.
         // eslint-disable-next-line nextjs/no-img-element
-        <img src={src} alt="" draggable={false} />
+        <img
+          src={src}
+          alt=""
+          draggable={false}
+          style={flipX ? { transform: 'scaleX(-1)' } : undefined}
+        />
       ) : (
         <Icon name="image" size={18} />
       )}
@@ -210,12 +218,13 @@ export function StickersStep() {
                       aria-pressed={selected}
                       onClick={() => select({ kind: 'sticker', id: sticker.id })}
                     >
-                      <StickerThumb source={sticker.source} />
+                      <StickerThumb source={sticker.source} flipX={sticker.flipX === true} />
                       <span className={styles.rowText}>
                         <span className={styles.rowTitle}>{stickerName(sticker.source)}</span>
                         <span className={styles.rowDetail}>
                           Layer {index + 1} · {Math.round(sticker.size * 100)}% wide
                           {sticker.rotation ? ` · ${sticker.rotation}°` : ''}
+                          {sticker.flipX === true ? ' · flipped' : ''}
                         </span>
                       </span>
                     </button>

@@ -73,11 +73,9 @@ describe('cleanUpload', () => {
     expect(clean.height).toBe(STICKER_MAX_SIDE / 4);
   });
 
-  it('mirrors an image (used by "flip")', async () => {
+  it('keeps the image the way round it was drawn (flipping is the renderer’s job)', async () => {
     const bytes = new Uint8Array(await (await image(20, 10)).arrayBuffer());
-    const plain = await cleanImageBytes(bytes);
-    const mirrored = await cleanImageBytes(bytes, { mirror: true });
-    expect((await leftPixel(plain.bytes, plain.mime)).slice(0, 3)).toEqual([255, 0, 0]);
-    expect((await leftPixel(mirrored.bytes, mirrored.mime)).slice(0, 3)).toEqual([0, 0, 255]);
+    const clean = await cleanImageBytes(bytes);
+    expect((await leftPixel(clean.bytes, clean.mime)).slice(0, 3)).toEqual([255, 0, 0]);
   });
 });

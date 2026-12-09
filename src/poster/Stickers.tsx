@@ -139,6 +139,8 @@ export function Stickers({
           width: `${sticker.size * width}px`,
           transform: `translate(-50%, -50%) rotate(${sticker.rotation}deg)`,
         };
+        // Only the image mirrors (inside the rotated box), so the handles stay where they are.
+        const flip = sticker.flipX === true ? 'scaleX(-1)' : undefined;
         const image = url ? (
           // Same-origin SVGs and blob: URLs at a size the poster sets: nothing for next/image to do.
           // oxlint-disable-next-line nextjs/no-img-element -- see above
@@ -147,7 +149,7 @@ export function Stickers({
             src={url}
             alt=""
             draggable={false}
-            style={{ aspectRatio: aspect }}
+            style={{ aspectRatio: aspect, transform: flip }}
           />
         ) : (
           <span className={styles.missing} style={{ aspectRatio: aspect ?? '1 / 1' }} />

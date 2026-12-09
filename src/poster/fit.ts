@@ -7,7 +7,7 @@
 // the editor to suggest landscape paper for a wide network.
 
 import { paperMm, posterUnits, type Orientation } from '@/domain/paper';
-import type { Poster, PosterStop, PosterView } from '@/domain/poster';
+import { isStopVisible, type Poster, type PosterStop, type PosterView } from '@/domain/poster';
 import { routeLine } from '@/map/braid-input';
 import { groundToScreen, nearestOnLine } from '@/map/geo-math';
 import { labelSide } from '@/map/labels';
@@ -76,6 +76,7 @@ function fitContent(
   const stops = poster.stops.filter(
     (stop) =>
       (wanted ? stop.routeIds.some((id) => ids.has(id)) : true) &&
+      isStopVisible(stop) &&
       ((stop.dot ?? poster.style.dot).shape !== 'none' || stop.label.visible),
   );
   // Stops off the drawn lines (a branch that is not a route's longest part) must show too.

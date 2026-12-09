@@ -9,7 +9,7 @@
 // into one step, as long as each comes within COALESCE_MS of the previous one.
 
 import { create } from 'zustand';
-import { createPoster, type Poster } from '@/domain/poster';
+import { createPoster, isStopVisible, type Poster } from '@/domain/poster';
 import type { PosterSelection } from '@/poster/PosterView';
 import { fitToRoutes, isFittedView, validSelection } from './actions';
 
@@ -99,8 +99,9 @@ export interface EditorStoreOptions {
   now?: () => number;
 }
 
+/** Labels that draw: on, of a stop that is shown. */
 const visibleLabels = (poster: Poster): number =>
-  poster.stops.reduce((n, stop) => n + (stop.label.visible ? 1 : 0), 0);
+  poster.stops.reduce((n, stop) => n + (stop.label.visible && isStopVisible(stop) ? 1 : 0), 0);
 
 /**
  * True when an edit changed what the map must frame: the routes, the layout's map box, or the

@@ -2,7 +2,7 @@
 // (Decoding and re-encoding run in Chromium: upload.browser.test.ts.)
 import { describe, expect, it } from 'vitest';
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_DIMENSION } from '@/domain/stickers';
-import { flipBuiltinId, builtinLabel, BUILTIN_STICKERS } from './builtin';
+import { builtinLabel, BUILTIN_STICKERS } from './builtin';
 import { readImageSize } from './image-header';
 import { checkUploadBytes, UploadError, type UploadProblem } from './upload';
 
@@ -242,11 +242,10 @@ describe('readImageSize', () => {
 });
 
 describe('built-in stickers', () => {
-  it('have slug ids, and flip to a mirrored file and back', () => {
+  it('have slug ids; a version-1 mirrored file still has a name', () => {
     expect(BUILTIN_STICKERS.length).toBeGreaterThanOrEqual(12);
     for (const { id } of BUILTIN_STICKERS) expect(id).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-    expect(flipBuiltinId('bus')).toBe('bus-flipped');
-    expect(flipBuiltinId('bus-flipped')).toBe('bus');
+    expect(builtinLabel('bus')).toBe('Bus');
     expect(builtinLabel('bus-flipped')).toBe('Bus (flipped)');
   });
 });

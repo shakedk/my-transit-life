@@ -51,6 +51,7 @@ export function withRoutes(poster: Poster, routeIds: readonly string[]): Poster 
         routeIds: s.routeIds.filter((id) => keep.has(id)),
         dot: s.dot,
         label: s.label,
+        visible: s.visible !== false,
       })),
   };
 }

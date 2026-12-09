@@ -29,8 +29,11 @@ import {
   setTitle,
   setSubtitle,
   setName,
+  setStopDot,
   setStopShown,
   setStyle,
+  offLineHiddenStops,
+  showOffLineStops,
   setView,
   stopsOfRoute,
   updateSticker,
@@ -230,17 +233,48 @@ describe('labels', () => {
 });
 
 describe('stops', () => {
-  it('hides a stop (dot and label) and shows it again', () => {
+  it('hides a stop (dot and label) and shows it again as it was', () => {
     const poster = withRoutes(0);
     const id = poster.stops[0]?.id ?? '';
-    const hidden = setStopShown(poster, id, false);
+    const ring = { shape: 'ring' as const, size: 14, fill: null, stroke: '#ff0000' as const };
+    const styled = setLabel(setStopDot(poster, id, ring), id, { visible: false });
+    const hidden = setStopShown(styled, id, false);
     const stop = hidden.stops[0];
     expect(stop && isStopShown(stop)).toBe(false);
+    expect(stop?.visible).toBe(false);
+    // Its own dot and label stay as they were, ready to come back.
+    expect(stop?.dot).toEqual(ring);
     expect(stop?.label.visible).toBe(false);
     expectValid(hidden);
     const shown = setStopShown(hidden, id, true).stops[0];
-    expect(shown?.dot).toBeNull();
-    expect(shown?.label.visible).toBe(true);
+    expect(shown?.visible).toBe(true);
+    expect(shown?.dot).toEqual(ring);
+    expect(shown?.label.visible).toBe(false);
+    // Hiding a hidden stop changes nothing.
+    expect(setStopShown(hidden, id, false).stops[0]).toBe(stop);
+  });
+
+  it('hides new stops off the drawn line, and shows them on request', () => {
+    const stops = fixturePosterStops(0);
+    const branch = stops[1];
+    if (!branch) throw new Error('no second stop');
+    stops[1] = { ...branch, offLine: true };
+    const poster = addRoute(setNetwork(testPoster(), SAMPLE_NETWORK), fixturePosterRoute(0), stops);
+    const off = poster.stops.find((s) => s.id === stops[1]?.id);
+    expect(off && isStopShown(off)).toBe(false);
+    expect(poster.stops.filter(isStopShown)).toHaveLength(stops.length - 1);
+    // Hidden stops still count toward the cap.
+    expect(poster.stops).toHaveLength(stops.length);
+    expect(offLineHiddenStops(poster).map((s) => s.id)).toEqual([stops[1]?.id]);
+    expectValid(poster);
+
+    const shown = showOffLineStops(poster);
+    expect(shown.stops.every(isStopShown)).toBe(true);
+    expect(offLineHiddenStops(shown)).toEqual([]);
+    expect(showOffLineStops(shown)).toBe(shown);
+    // A stop the user hid is not "off the line": Show leaves it hidden.
+    const userHidden = setStopShown(poster, stops[0]?.id ?? '', false);
+    expect(showOffLineStops(userHidden).stops.filter((s) => !isStopShown(s))).toHaveLength(1);
   });
 
   it('applies bulk presets per route and to every route', () => {

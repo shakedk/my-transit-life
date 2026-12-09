@@ -32,7 +32,13 @@ import {
   uploadMimeTypeSchema,
 } from './stickers';
 
-export const POSTER_SCHEMA_VERSION = 1;
+/**
+ * The current version. History:
+ *   1: the first. A hidden stop was a `none` dot with its label off; a flipped sticker was a
+ *      mirrored copy of its image.
+ *   2: `stop.visible`, `stop.offLine`, `sticker.flipX`, `text.badgeText`, `fontsChosenByUser`.
+ */
+export const POSTER_SCHEMA_VERSION = 2;
 
 /** Size caps, so a hostile or broken file can't exhaust memory or hang the renderer. */
 export const POSTER_LIMITS = {
@@ -51,6 +57,8 @@ export const POSTER_LIMITS = {
   /** Characters in a stop label, a route or stop name, or the poster's name. */
   name: 200,
   label: 120,
+  /** Characters in the Swiss layout's badge text (a line name such as "U2" or "S41"). */
+  badge: 8,
 } as const;
 
 // --- Pieces -----------------------------------------------------------------------------------
@@ -111,8 +119,24 @@ export const posterStopSchema = z.object({
   /** This stop's own dot, or null for the poster's default (PosterStyle.dot). */
   dot: dotStyleSchema.nullable(),
   label: stopLabelSchema,
+  /**
+   * Whether the stop is drawn (its dot and its label). Missing means true: the data layer makes
+   * stops without it. A hidden stop stays on the poster, with its own dot and label as they were,
+   * so it can come back; it still counts toward POSTER_LIMITS.stops. Use isStopVisible().
+   */
+  visible: z.boolean().optional(),
+  /**
+   * Set by the data layer when the stop is not on its route's drawn line (a branch: the poster
+   * draws each route's longest part). The editor hides such stops when it adds them.
+   */
+  offLine: z.boolean().optional(),
 });
 export type PosterStop = z.infer<typeof posterStopSchema>;
+
+/** Whether a stop is drawn (`visible` missing means drawn). */
+export function isStopVisible(stop: Pick<PosterStop, 'visible'>): boolean {
+  return stop.visible !== false;
+}
 
 /** A Mapbox style id, `owner/style`, such as `mapbox/light-v11`. Drawn only with a token. */
 export const mapboxStyleIdSchema = z
@@ -199,6 +223,11 @@ export type PosterFonts = z.infer<typeof posterFontsSchema>;
 export const posterTextSchema = z.object({
   title: z.string().max(POSTER_LIMITS.title),
   subtitle: z.string().max(POSTER_LIMITS.subtitle),
+  /**
+   * The Swiss layout's big badge. Missing or blank: automatic (the line's name, the lines'
+   * shared letter, or their count; src/poster/content.ts lineBadgeText).
+   */
+  badgeText: z.string().max(POSTER_LIMITS.badge).optional(),
 });
 export type PosterText = z.infer<typeof posterTextSchema>;
 
@@ -240,6 +269,11 @@ export const stickerSchema = z.object({
   size: z.number().min(0.01).max(2),
   /** Degrees clockwise. */
   rotation: z.number().min(-360).max(360),
+  /**
+   * Mirrored left to right, in the sticker's own frame (before the rotation). Missing means
+   * false. Version 1 flipped by copying the image instead; those copies are kept as they are.
+   */
+  flipX: z.boolean().optional(),
 });
 export type Sticker = z.infer<typeof stickerSchema>;
 
@@ -271,6 +305,11 @@ export const posterSchema = z
     layout: posterLayoutSchema,
     palette: paletteSchema,
     fonts: posterFontsSchema,
+    /**
+     * True once the user picked a font: a layout's own fonts (src/poster/layouts.ts) then no
+     * longer replace them when the layout changes. Missing means false.
+     */
+    fontsChosenByUser: z.boolean().optional(),
     text: posterTextSchema,
     style: posterStyleSchema,
     stickers: z.array(stickerSchema).max(POSTER_LIMITS.stickers),
@@ -301,20 +340,68 @@ export type Poster = z.infer<typeof posterSchema>;
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
+/** The fonts version 1 gave every new poster (a poster with others had them chosen). */
+const V1_DEFAULT_FONTS = { title: 'bebas-neue', body: 'inter' } as const;
+
+type Json = Record<string, unknown>;
+
+const isRecord = (value: unknown): value is Json =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Maps a list from an untrusted document, unless it is too long to be valid anyway. */
+function mapList(value: unknown, max: number, step: (item: unknown) => unknown): unknown {
+  return Array.isArray(value) && value.length <= max ? value.map(step) : value;
+}
+
 /**
- * Moves an older document forward to the current version. Each version adds one step here.
- * Input is untrusted: only look at `schemaVersion`, then let the schema check the rest.
+ * Version 1 → 2. A stop hidden the old way (a `none` dot and its label off) becomes
+ * `visible: false` with its dot and label back to the defaults (the poster's dot, label on), so
+ * showing it again looks as it did. Other stops are visible. Stickers get `flipX: false`: a sticker
+ * flipped in version 1 keeps its mirrored image. Fonts that differ from version 1's defaults were
+ * the user's choice.
+ */
+function migrateV1(doc: Json): Json {
+  const stops = mapList(doc['stops'], POSTER_LIMITS.stops, (stop) => {
+    if (!isRecord(stop)) return stop;
+    const { dot, label } = stop;
+    const hidden =
+      isRecord(dot) && dot['shape'] === 'none' && isRecord(label) && label['visible'] === false;
+    return hidden
+      ? { ...stop, visible: false, dot: null, label: { ...label, visible: true } }
+      : { ...stop, visible: true };
+  });
+  const stickers = mapList(doc['stickers'], POSTER_LIMITS.stickers, (sticker) =>
+    isRecord(sticker) ? { ...sticker, flipX: false } : sticker,
+  );
+  const fonts = doc['fonts'];
+  const fontsChosenByUser =
+    isRecord(fonts) &&
+    (fonts['title'] !== V1_DEFAULT_FONTS.title || fonts['body'] !== V1_DEFAULT_FONTS.body);
+  return { ...doc, schemaVersion: 2, stops, stickers, fontsChosenByUser };
+}
+
+/** One step per version: MIGRATIONS[v] moves a version-v document to v + 1. */
+const MIGRATIONS: Readonly<Record<number, (doc: Json) => Json>> = { 1: migrateV1 };
+
+/**
+ * Moves an older document forward to the current version, one step at a time. Input is
+ * untrusted: the steps only reshape what is there, and the schema checks the result.
  */
 function migrate(input: unknown): ParseResult<unknown> {
-  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+  if (!isRecord(input)) {
     return { ok: false, error: 'Not a poster: expected a JSON object.' };
   }
-  const version: unknown = (input as { schemaVersion?: unknown }).schemaVersion;
-  if (version === POSTER_SCHEMA_VERSION) return { ok: true, value: input };
-  if (typeof version === 'number' && version > POSTER_SCHEMA_VERSION) {
-    return { ok: false, error: 'This poster was made by a newer version of Transit Life.' };
+  let doc = input;
+  for (;;) {
+    const version = doc['schemaVersion'];
+    if (version === POSTER_SCHEMA_VERSION) return { ok: true, value: doc };
+    if (typeof version === 'number' && version > POSTER_SCHEMA_VERSION) {
+      return { ok: false, error: 'This poster was made by a newer version of Transit Life.' };
+    }
+    const step = typeof version === 'number' ? MIGRATIONS[version] : undefined;
+    if (!step) return { ok: false, error: 'Not a poster: unknown or missing schemaVersion.' };
+    doc = step(doc);
   }
-  return { ok: false, error: 'Not a poster: unknown or missing schemaVersion.' };
 }
 
 /** Short, readable reason for a failed check (first few issues, with their paths). */
@@ -412,6 +499,7 @@ export function createPoster(options: { id?: string; now?: Date; basemap?: Basem
     layout: { id: 'classic', paper: 'A3', orientation: 'portrait' },
     palette: { ...DEFAULT_PALETTE },
     fonts: { title: 'bebas-neue', body: FONT_IDS[0] },
+    fontsChosenByUser: false,
     text: { title: '', subtitle: '' },
     style: {
       lineWidth: 8,

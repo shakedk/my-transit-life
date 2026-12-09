@@ -8,6 +8,7 @@ import type { HexColor, LonLat } from '@/domain/geo';
 import type { NetworkSummary } from '@/domain/network';
 import { posterUnits, type Orientation, type PaperSize } from '@/domain/paper';
 import {
+  isStopVisible,
   POSTER_LIMITS,
   type Basemap,
   type DotStyle,
@@ -164,14 +165,19 @@ export function addRouteProblem(
 /**
  * Adds a route and its stops (from the data layer's loadPosterRoute). A stop that is already on
  * the poster (same key, or the same station close by: an interchange) is shared: it gains this
- * route instead of a copy (mergePosterStops). The first route also fits the map to it.
+ * route instead of a copy (mergePosterStops). New stops off the route's drawn line (`offLine`: a
+ * branch the poster does not draw) start hidden; the Stops step offers to show them
+ * (offLineHiddenStops). The first route also fits the map to it.
  */
 export function addRoute(poster: Poster, route: PosterRoute, stops: readonly PosterStop[]): Poster {
   if (addRouteProblem(poster, route, stops) !== null) return poster;
+  const incoming = stops.map((stop) =>
+    stop.offLine === true ? { ...stop, visible: false } : stop,
+  );
   const next = {
     ...poster,
     routes: [...poster.routes, route],
-    stops: mergePosterStops(poster.stops, stops),
+    stops: mergePosterStops(poster.stops, incoming),
   };
   return poster.routes.length === 0 ? fitToRoutes(next) : next;
 }
@@ -213,12 +219,9 @@ export function stopsOfRoute(poster: Poster, routeId: string): PosterStop[] {
 
 // --- Stops -------------------------------------------------------------------------------------
 
-/**
- * Whether a stop is drawn. The schema has no "hidden" flag, so a hidden stop is one whose dot
- * shape is `none` (and whose label is off): it stays on the poster so it can come back.
- */
+/** Whether a stop is drawn (its `visible` flag; see isStopVisible). */
 export function isStopShown(stop: PosterStop): boolean {
-  return stop.dot?.shape !== 'none';
+  return isStopVisible(stop);
 }
 
 export function isInterchange(stop: PosterStop): boolean {
@@ -234,20 +237,14 @@ function withStop(poster: Poster, stopId: string, edit: (stop: PosterStop) => Po
   return { ...poster, stops };
 }
 
-function shownStop(poster: Poster, stop: PosterStop, shown: boolean): PosterStop {
+function shownStop(stop: PosterStop, shown: boolean): PosterStop {
   if (shown === isStopShown(stop)) return stop;
-  return shown
-    ? { ...stop, dot: null, label: { ...stop.label, visible: true } }
-    : {
-        ...stop,
-        dot: { shape: 'none', size: poster.style.dot.size, fill: null, stroke: null },
-        label: { ...stop.label, visible: false },
-      };
+  return { ...stop, visible: shown };
 }
 
-/** Shows or hides a stop (its dot and its label together). */
+/** Shows or hides a stop (its dot and its label together; both keep their own settings). */
 export function setStopShown(poster: Poster, stopId: string, shown: boolean): Poster {
-  return withStop(poster, stopId, (stop) => shownStop(poster, stop, shown));
+  return withStop(poster, stopId, (stop) => shownStop(stop, shown));
 }
 
 export function setLabel(poster: Poster, stopId: string, patch: Partial<StopLabel>): Poster {
@@ -346,6 +343,22 @@ export function moveStop(poster: Poster, stopId: string, position: LonLat): Post
   return withStop(poster, stopId, (stop) => ({ ...stop, position: [lon, lat] }));
 }
 
+/** Stops hidden because they are off their route's drawn line (see addRoute). */
+export function offLineHiddenStops(poster: Poster): PosterStop[] {
+  return poster.stops.filter((stop) => stop.offLine === true && !isStopShown(stop));
+}
+
+/** Shows the stops addRoute hid for being off the drawn line (offLineHiddenStops). */
+export function showOffLineStops(poster: Poster): Poster {
+  if (offLineHiddenStops(poster).length === 0) return poster;
+  return {
+    ...poster,
+    stops: poster.stops.map((stop) =>
+      stop.offLine === true && !isStopShown(stop) ? { ...stop, visible: true } : stop,
+    ),
+  };
+}
+
 export const STOP_PRESETS = ['all', 'interchanges', 'ends', 'none'] as const;
 export type StopPreset = (typeof STOP_PRESETS)[number];
 
@@ -376,7 +389,7 @@ export function applyStopPreset(poster: Poster, preset: StopPreset, routeId?: st
       preset === 'all' ||
       (preset === 'interchanges' && isInterchange(stop)) ||
       (preset === 'ends' && ends.has(stop.id));
-    const next = shownStop(poster, stop, shown);
+    const next = shownStop(stop, shown);
     if (next !== stop) changed = true;
     return next;
   });

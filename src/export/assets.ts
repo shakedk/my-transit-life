@@ -85,6 +85,7 @@ export async function loadStickers(
           y: sticker.y,
           size: sticker.size,
           rotation: sticker.rotation,
+          flipX: sticker.flipX === true,
         };
       } catch (error) {
         if (signal.aborted) throw error;

@@ -102,10 +102,9 @@ describe('the editor', () => {
     await screen.getByRole('button', { name: /^Step 5:/ }).click();
     await screen.getByRole('button', { name: 'Add Heart sticker' }).click();
     expect(useEditorStore.getState().selection?.kind).toBe('sticker');
-    await screen.getByRole('button', { name: 'Flip horizontally' }).click();
-    await expect
-      .poll(() => poster().stickers[0]?.source)
-      .toEqual({ kind: 'builtin', id: 'heart-flipped' });
+    await screen.getByRole('switch', { name: 'Flip horizontally' }).click();
+    expect(poster().stickers[0]?.flipX).toBe(true);
+    expect(poster().stickers[0]?.source).toEqual({ kind: 'builtin', id: 'heart' });
     const x = poster().stickers[0]?.x ?? 0;
     await userEvent.keyboard('{ArrowRight}');
     expect(poster().stickers[0]?.x).toBeGreaterThan(x);

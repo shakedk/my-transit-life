@@ -95,20 +95,16 @@ async function canvasBlob(canvas: AnyCanvas, type: string, quality?: number): Pr
 }
 
 /**
- * Draws a decoded bitmap onto a new canvas (scaled to STICKER_MAX_SIDE, optionally mirrored) and
- * encodes it: PNG, or WebP when the PNG would be over the size cap.
+ * Draws a decoded bitmap onto a new canvas (scaled to STICKER_MAX_SIDE) and encodes it: PNG, or
+ * WebP when the PNG would be over the size cap.
  */
-async function encode(bitmap: ImageBitmap, mirror: boolean): Promise<CleanImage> {
+async function encode(bitmap: ImageBitmap): Promise<CleanImage> {
   const scale = Math.min(1, STICKER_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
   const height = Math.max(1, Math.round(bitmap.height * scale));
   const canvas = makeCanvas(width, height);
   const context = canvas.getContext('2d');
   if (!context) throw new UploadError('unreadable');
-  if (mirror) {
-    context.translate(width, 0);
-    context.scale(-1, 1);
-  }
   context.drawImage(bitmap, 0, 0, width, height);
   let blob = await canvasBlob(canvas, 'image/png');
   let mime: UploadMimeType = 'image/png';
@@ -139,14 +135,11 @@ async function decode(bytes: Uint8Array, header: CheckedHeader): Promise<ImageBi
 }
 
 /** Checks, decodes and re-encodes raw image bytes. Throws an UploadError. */
-export async function cleanImageBytes(
-  bytes: Uint8Array,
-  options: { mirror?: boolean } = {},
-): Promise<CleanImage> {
+export async function cleanImageBytes(bytes: Uint8Array): Promise<CleanImage> {
   const header = checkUploadBytes(bytes);
   const bitmap = await decode(bytes, header);
   try {
-    return await encode(bitmap, options.mirror ?? false);
+    return await encode(bitmap);
   } finally {
     bitmap.close();
   }

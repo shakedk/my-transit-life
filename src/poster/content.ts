@@ -1,7 +1,7 @@
 // The words a layout prints besides the title: the line-number badge, the facts line and the
 // credits. Pure, from the poster document alone.
 
-import type { Poster } from '@/domain/poster';
+import { isStopVisible, type Poster } from '@/domain/poster';
 import { graphemes } from './fit-frame';
 
 /** Badge names longer than this many characters are shortened. */
@@ -49,13 +49,13 @@ export function formatCoordinate(value: number, positive: string, negative: stri
 }
 
 /**
- * The facts line: "8 lines · 158 stations · 52.5200° N 13.4050° E". Hidden stops (dot shape
- * `none`, kept so they can come back) are not counted.
+ * The facts line: "8 lines · 158 stations · 52.5200° N 13.4050° E". Hidden stops (kept so they
+ * can come back) are not counted.
  */
 export function posterFacts(poster: Poster): string {
   const parts: string[] = [];
   if (poster.routes.length > 0) parts.push(plural(poster.routes.length, 'line', 'lines'));
-  const shown = poster.stops.filter((s) => s.dot?.shape !== 'none').length;
+  const shown = poster.stops.filter(isStopVisible).length;
   if (shown > 0) {
     const rail =
       poster.routes.length > 0 &&

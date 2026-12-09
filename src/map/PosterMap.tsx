@@ -17,7 +17,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { RoutesInput } from 'transit-braid';
 import type { LonLat } from '@/domain/geo';
 import { POSTER_WIDTH_UNITS } from '@/domain/paper';
-import type { Basemap, Poster, PosterView, StopLabel } from '@/domain/poster';
+import {
+  isStopVisible,
+  type Basemap,
+  type Poster,
+  type PosterView,
+  type StopLabel,
+} from '@/domain/poster';
 import type { LabelPlacement, MapStatus, PosterCallbacks, PosterSelection } from '@/poster/types';
 import type { BasemapLabels, BasemapTone } from './basemap-style';
 import { basemapLabels, basemapTone, type OpenFreeMapStyle } from './basemaps';
@@ -552,7 +558,8 @@ export default function PosterMap(props: PosterMapProps) {
   const basemapDone = !tiled || basemap.ready || basemap.error !== null;
   const routesDone = routes.features.length === 0 || drawn > 0 || braidIssue !== null;
   const hasLabels = useMemo(
-    () => docStops.some((s) => s.label.visible && s.label.text.trim().length > 0),
+    () =>
+      docStops.some((s) => isStopVisible(s) && s.label.visible && s.label.text.trim().length > 0),
     [docStops],
   );
   const labelsTooSmall = hasLabels && px.labelSize < MIN_LABEL_PX;

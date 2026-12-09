@@ -8,13 +8,14 @@ import type { Color, Layer } from '@deck.gl/core';
 import type { RoutesInput } from 'transit-braid';
 import type { BraidRoute } from 'transit-braid-deck';
 import { FONTS } from '@/domain/fonts';
-import type {
-  Basemap,
-  Palette,
-  Poster,
-  PosterFonts,
-  PosterStop,
-  PosterStyle,
+import {
+  isStopVisible,
+  type Basemap,
+  type Palette,
+  type Poster,
+  type PosterFonts,
+  type PosterStop,
+  type PosterStyle,
 } from '@/domain/poster';
 import { canvasMeasure } from '@/poster/measure';
 import { hexToDeck, parseColor, readableOn, type DeckColor } from './color';
@@ -68,14 +69,14 @@ export function resolveDot(
   };
 }
 
-/** The stops as the routes layer takes them. */
+/** The stops as the routes layer takes them: the visible ones (a hidden stop draws nothing). */
 export function layerStops(
   stops: readonly PosterStop[],
   style: PosterStyle,
   palette: Palette,
   pxPerUnit: number,
 ): LayerStop[] {
-  return stops.map((stop) => ({
+  return stops.filter(isStopVisible).map((stop) => ({
     id: stop.id,
     position: stop.position,
     routeIds: stop.routeIds,
