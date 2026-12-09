@@ -49,7 +49,12 @@ export interface PosterMapProps extends PosterCallbacks {
   posterWidth: number;
   /** The color behind the routes (basemaps.ts basemapBackground). */
   mapBackground: string;
+  /** A token Mapbox accepted (mapbox-token.ts), or null. */
   mapboxToken: string | null;
+  /** The token is still being checked: wait before drawing a Mapbox map. */
+  mapboxPending?: boolean | undefined;
+  /** Why a Mapbox map cannot draw (reported as the basemap error), when it cannot. */
+  mapboxProblem?: string | null | undefined;
   interactive: boolean;
   selection: PosterSelection | null;
   /** False until the poster's fonts have loaded: labels wait for them. */
@@ -132,13 +137,25 @@ function useTiledBasemap(
   deckView: DeckViewState,
   width: number,
   height: number,
+  mapboxPending: boolean,
+  mapboxProblem: string | null,
 ): BasemapState {
   const { ofm, mapbox, tone, labels } = tiledParts(basemap);
+  // Only the faded tone washes toward the paper: other tones keep their map when it changes.
+  const paperKey = tone === 'faded' ? paper : '';
   const key = ofm
-    ? `ofm:${ofm}:${tone}:${labels}:${paper}`
-    : mapbox
+    ? `ofm:${ofm}:${tone}:${labels}:${paperKey}`
+    : mapbox && !mapboxPending
       ? `mapbox:${mapbox}:${labels}:${token ? 'token' : 'none'}`
       : null;
+  const problemRef = useRef(mapboxProblem);
+  useLayoutEffect(() => {
+    problemRef.current = mapboxProblem;
+  }, [mapboxProblem]);
+  const paperRef = useRef(paper);
+  useLayoutEffect(() => {
+    paperRef.current = paper;
+  }, [paper]);
   const [state, setState] = useState<BasemapState>({ key: null, ready: false, error: null });
   const handle = useRef<BasemapHandle | null>(null);
   const viewRef = useRef(deckView);
@@ -160,18 +177,20 @@ function useTiledBasemap(
     let cancelled = false;
     let created: BasemapHandle | null = null;
     const report = (patch: Partial<BasemapState>) => {
-      if (!cancelled)
-        setState((s) => ({
-          ...(s.key === key ? s : { key, ready: false, error: null }),
-          ...patch,
-        }));
+      if (cancelled) return;
+      setState((s) => {
+        const base = s.key === key ? s : { key, ready: false, error: null };
+        const next = { ...base, ...patch };
+        // Idle fires after every move: keep the same state object when nothing changed.
+        return next.key === s.key && next.ready === s.ready && next.error === s.error ? s : next;
+      });
     };
     createTiledBasemap(el, tiled, {
       token,
-      paper,
+      paper: paperRef.current,
       view: viewRef.current,
       onError: (message) => report({ error: message }),
-      onReady: () => report({ ready: true }),
+      onReady: () => report({ ready: true, error: null }),
     })
       .then((map) => {
         if (cancelled) {
@@ -181,7 +200,8 @@ function useTiledBasemap(
         created = map;
         handle.current = map;
         map?.jumpTo(viewRef.current);
-        if (!map) report({ error: 'No Mapbox token: showing the fallback color' });
+        if (!map)
+          report({ error: problemRef.current ?? 'No Mapbox token: showing the fallback color' });
       })
       .catch((error: unknown) =>
         report({ error: error instanceof Error ? error.message : String(error) }),
@@ -191,7 +211,7 @@ function useTiledBasemap(
       created?.remove();
       handle.current = null;
     };
-  }, [box, key, ofm, mapbox, tone, labels, paper, token]);
+  }, [box, key, ofm, mapbox, tone, labels, token]);
   return state.key === key ? state : { key, ready: false, error: null };
 }
 
@@ -303,6 +323,8 @@ export default function PosterMap(props: PosterMapProps) {
     deckView,
     width,
     height,
+    props.mapboxPending ?? false,
+    props.mapboxProblem ?? null,
   );
   const tiled = poster.basemap.kind !== 'plain';
 

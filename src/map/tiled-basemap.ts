@@ -27,7 +27,7 @@ export interface TiledBasemapOptions {
   view: DeckViewState;
   /** Tiles failed (offline, blocked, bad token). The fallback color stays visible. */
   onError: (message: string) => void;
-  /** The first frame with tiles is drawn. */
+  /** A frame with tiles is drawn and nothing is loading (every time: it clears old errors). */
   onReady: () => void;
 }
 
@@ -72,7 +72,8 @@ async function createMapLibre(
     renderWorldCopies: false,
   });
   map.on('error', (event) => options.onError(event.error.message));
-  map.once('idle', () => options.onReady());
+  // Every idle, not just the first: a later idle clears an error from a passing tile failure.
+  map.on('idle', () => options.onReady());
   return {
     jumpTo: (view) =>
       map.jumpTo({
@@ -125,7 +126,8 @@ async function createMapbox(
       if (!keep) map.setLayoutProperty(layer.id, 'visibility', 'none');
     }
   });
-  map.once('idle', () => options.onReady());
+  // Every idle, not just the first: a later idle clears an error from a passing tile failure.
+  map.on('idle', () => options.onReady());
   return {
     jumpTo: (view) =>
       map.jumpTo({
