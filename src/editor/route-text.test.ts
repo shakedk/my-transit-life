@@ -50,7 +50,8 @@ describe('the Routes step’s route text', () => {
     expect(routeMatches(israeli, 'רידינג')).toBe(true);
     expect(routeMatches(israeli, 'תל אביב')).toBe(true);
     expect(routeMatches(israeli, 'ירושלים')).toBe(false);
-    expect(routeMatches({ ...summary(), city: 'Petah Tikva' }, 'petah')).toBe(true);
+    const latin = { ...summary(), city: 'Petah Tikva' };
+    expect(routeMatches(latin, 'petah')).toBe(true);
     expect(routeMatches(summary(), '')).toBe(true);
   });
 
