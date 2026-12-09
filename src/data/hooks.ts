@@ -8,7 +8,7 @@
 //   useNetwork(networkId)   one network with its full license credit (for poster.network)
 //   useRoutes(networkId)    a network's routes, sorted for display
 //   useStops(routeId)       a route's stops in order along it
-//   useLiveStatus()         'checking' | 'available' | 'unavailable'
+//   useLiveStatus()         'checking' | 'available' | 'unavailable' | 'unreachable'
 //
 // Every hook takes an optional `{ provider }` (tests pass their own); by default it is
 // getNetworkProvider(). `{ retry }` is a counter: bump it (a "Try again" button) to load again.
@@ -170,5 +170,5 @@ export function useLiveStatus(options: HookOptions = {}): LiveStatus | 'checking
   );
   const state = useAsync('live', load);
   if (state.status === 'success') return state.data;
-  return state.status === 'error' ? 'unavailable' : 'checking';
+  return state.status === 'error' ? 'unreachable' : 'checking';
 }

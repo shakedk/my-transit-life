@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NetworkError, type NetworkSummary, type RouteSummary } from '@/domain/network';
-import { createLiveProvider } from './live-provider';
+import { abortable, createLiveProvider, STATUS_RETRY_DELAYS_MS } from './live-provider';
 import { requestUrl } from './test-samples';
 
 const BVG = 'o-u33d-berlinerverkehrsbetriebe';
@@ -37,12 +37,34 @@ const geometry = {
 };
 
 /** A live provider over a fake /api that answers by path. */
-function setup(answer: (url: URL) => Response | Promise<Response>) {
-  const fetchMock = vi.fn<typeof fetch>((input) => {
+function setup(
+  answer: (url: URL, init?: RequestInit) => Response | Promise<Response>,
+  options: { timeoutMs?: number } = {},
+) {
+  const fetchMock = vi.fn<typeof fetch>((input, init) => {
     const url = new URL(requestUrl(input), 'http://app');
-    return Promise.resolve(answer(url));
+    return Promise.resolve(answer(url, init));
   });
-  return { provider: createLiveProvider({ fetch: fetchMock }), fetchMock };
+  const sleeps: number[] = [];
+  const provider = createLiveProvider({
+    fetch: fetchMock,
+    sleep: (ms) => {
+      sleeps.push(ms);
+      return Promise.resolve();
+    },
+    ...options,
+  });
+  return { provider, fetchMock, sleeps };
+}
+
+/** Never answers; rejects with the signal's reason when it aborts. */
+function hang(init?: RequestInit): Promise<Response> {
+  return new Promise((_resolve, reject) => {
+    const signal = init?.signal;
+    signal?.addEventListener('abort', () => {
+      reject(signal.reason instanceof Error ? signal.reason : new Error('aborted'));
+    });
+  });
 }
 
 async function failure(promise: Promise<unknown>): Promise<NetworkError> {
@@ -101,6 +123,23 @@ describe('live provider: answers', () => {
     ]);
   });
 
+  it('does not keep a network whose credit the server could not complete', async () => {
+    const partial = {
+      ...network,
+      attribution: 'Partial. Check the data license before printing: x',
+    };
+    const answers = [
+      { network: partial, attributionComplete: false },
+      { network, attributionComplete: true },
+    ];
+    let call = 0;
+    const { provider, fetchMock } = setup(() => Response.json(answers[call++]));
+    expect((await provider.getNetwork(BVG)).attribution).toContain('Check the data license');
+    expect(await provider.getNetwork(BVG)).toEqual(network);
+    expect(await provider.getNetwork(BVG)).toEqual(network);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps finished answers, so asking again makes no request', async () => {
     const { provider, fetchMock } = setup(() => Response.json({ routes: [route] }));
     await provider.listRoutes(BVG);
@@ -128,12 +167,12 @@ describe('live provider: failures', () => {
     expect([error.code, error.message]).toEqual(['unavailable', 'No key on this server.']);
   });
 
-  it('maps an error page without our body by its status', async () => {
+  it('maps an error page without our body by its status, never to "unavailable"', async () => {
     const statuses = [
       [400, 'invalid-input'],
       [404, 'not-found'],
       [429, 'rate-limited'],
-      [503, 'unavailable'],
+      [503, 'upstream'],
       [504, 'timeout'],
       [500, 'upstream'],
     ] as const;
@@ -144,6 +183,29 @@ describe('live provider: failures', () => {
       }),
     );
     expect(codes).toEqual(statuses.map(([, code]) => code));
+  });
+
+  it('gives up after its timeout with a timeout error', async () => {
+    const { provider } = setup((_url, init) => hang(init), { timeoutMs: 20 });
+    const error = await failure(provider.listRoutes(BVG));
+    expect(error.code).toBe('timeout');
+  });
+
+  it('says the connection dropped when the body breaks off', async () => {
+    const { provider } = setup(() => {
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"routes":['));
+          controller.error(new TypeError('network error'));
+        },
+      });
+      return new Response(body, { headers: { 'content-type': 'application/json' } });
+    });
+    const error = await failure(provider.listRoutes(BVG));
+    expect([error.code, error.message]).toEqual([
+      'upstream',
+      'The connection dropped while loading. Try again.',
+    ]);
   });
 
   it('reports an unreachable server', async () => {
@@ -165,39 +227,92 @@ describe('live provider: failures', () => {
   });
 });
 
-describe('live provider: isAvailable', () => {
-  it('is true when the server has a key, asked once', async () => {
+describe('live provider: liveStatus', () => {
+  it('is available when the server has a key, asked once', async () => {
     const { provider, fetchMock } = setup(() => Response.json({ live: true }));
-    expect(await provider.isAvailable()).toBe(true);
-    expect(await provider.isAvailable()).toBe(true);
+    expect(await provider.liveStatus()).toBe('available');
+    expect(await provider.liveStatus()).toBe('available');
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('is false without a key, without an API (a 404 page) or offline', async () => {
+  it('is unavailable without a key or without an API (a 404 page), and remembers it', async () => {
     const off = setup(() => Response.json({ live: false }));
     const missing = setup(() => new Response('<html></html>', { status: 404 }));
-    const offline = setup(() => Promise.reject(new TypeError('Failed to fetch')));
-    expect(
-      await Promise.all([
-        off.provider.isAvailable(),
-        missing.provider.isAvailable(),
-        offline.provider.isAvailable(),
-      ]),
-    ).toEqual([false, false, false]);
+    expect(await Promise.all([off.provider.liveStatus(), missing.provider.liveStatus()])).toEqual([
+      'unavailable',
+      'unavailable',
+    ]);
+    await off.provider.liveStatus();
+    expect(off.fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('asks again after an aborted check', async () => {
-    const controller = new AbortController();
+  it('rides out a failed check: tries again with a backoff', async () => {
     let calls = 0;
-    const { provider } = setup(() => {
-      calls += 1;
-      if (calls === 1) {
-        controller.abort();
-        return Promise.reject(new DOMException('aborted', 'AbortError'));
-      }
+    const { provider, sleeps } = setup(() =>
+      ++calls === 1
+        ? new Response('<html>502</html>', { status: 502 })
+        : Response.json({ live: true }),
+    );
+    expect(await provider.liveStatus()).toBe('available');
+    expect(calls).toBe(2);
+    expect(sleeps).toEqual([STATUS_RETRY_DELAYS_MS[0]]);
+  });
+
+  it('says unreachable when every try fails, and asks again next time', async () => {
+    let down = true;
+    const { provider, fetchMock, sleeps } = setup(() =>
+      down ? Promise.reject(new TypeError('Failed to fetch')) : Response.json({ live: true }),
+    );
+    expect(await provider.liveStatus()).toBe('unreachable');
+    expect(fetchMock).toHaveBeenCalledTimes(STATUS_RETRY_DELAYS_MS.length + 1);
+    expect(sleeps).toEqual([...STATUS_RETRY_DELAYS_MS]);
+    down = false;
+    expect(await provider.liveStatus()).toBe('available');
+  });
+
+  it("treats a platform's 503 page as a failed check, not as live data off", async () => {
+    let calls = 0;
+    const { provider } = setup(() =>
+      ++calls <= STATUS_RETRY_DELAYS_MS.length + 1
+        ? new Response('<html>busy</html>', { status: 503 })
+        : Response.json({ live: true }),
+    );
+    expect(await provider.liveStatus()).toBe('unreachable');
+    expect(await provider.liveStatus()).toBe('available');
+  });
+
+  it("one caller's abort neither decides nor cancels the check for the others", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { provider, fetchMock } = setup(async () => {
+      await gate;
       return Response.json({ live: true });
     });
-    expect(await provider.isAvailable({ signal: controller.signal })).toBe(false);
-    expect(await provider.isAvailable()).toBe(true);
+    const controller = new AbortController();
+    const first = provider.liveStatus({ signal: controller.signal });
+    const second = provider.liveStatus();
+    controller.abort();
+    await expect(first).rejects.toMatchObject({ name: 'AbortError' });
+    release();
+    expect(await second).toBe('available');
+    expect(await provider.liveStatus()).toBe('available');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[1]?.signal).not.toBe(controller.signal);
+  });
+});
+
+describe('abortable', () => {
+  it('rejects at once for an aborted signal and passes values and errors through', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(abortable(Promise.resolve(1), controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(await abortable(Promise.resolve(2), new AbortController().signal)).toBe(2);
+    await expect(
+      abortable(Promise.reject(new Error('x')), new AbortController().signal),
+    ).rejects.toThrow('x');
   });
 });

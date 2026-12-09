@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 import '@/fonts/load-fonts';
 import './globals.css';
@@ -9,7 +10,10 @@ export const metadata: Metadata = {
     'Make a poster of your transit line: pick a network, routes and stops, then style it.',
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Every page renders per request, so Next can put this request's CSP nonce on its inline
+  // scripts (src/proxy.ts, src/security/headers.ts). The pages are small client-side shells.
+  await connection();
   return (
     <html lang="en">
       <body>{children}</body>

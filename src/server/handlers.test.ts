@@ -6,8 +6,9 @@ import {
   routeListSchema,
   stopListSchema,
 } from '@/domain/network';
-import { clientAddress, NO_KEY_MESSAGE, type ApiContext } from './api';
-import { createApiContext } from './context';
+import { NO_KEY_MESSAGE, type ApiContext } from './api';
+import { SHARED_CLIENT } from './client-address';
+import { CLIENT_UPSTREAM_LIMIT, createApiContext } from './context';
 import {
   handleNetwork,
   handleNetworks,
@@ -18,7 +19,9 @@ import {
   networkResponseSchema,
 } from './handlers';
 import { RateLimiter } from './rate-limit';
+import { LICENSE_CHECK_NOTE } from './transitland/normalize';
 import { fixture, urlOf } from './transitland/test-fixtures';
+import { BUDGET_MESSAGES } from './upstream-budget';
 
 // context.ts reads the key through a module marked `import 'server-only'` (a Next.js build
 // marker with no code); outside Next it has to be stubbed.
@@ -43,24 +46,40 @@ function transitland(url: URL): Response {
   return new Response('{"error":"not found"}', { status: 404 });
 }
 
-function liveContext(): { context: ApiContext; logs: string[] } {
+/** Behind one proxy of ours, which appends the address it saw to X-Forwarded-For. */
+const ONE_PROXY = { kind: 'hops', hops: 1 } as const;
+
+function liveContext(options: { dailyBudget?: number; answer?: (url: URL) => Response } = {}): {
+  context: ApiContext;
+  logs: string[];
+  calls: () => number;
+} {
   const logs: string[] = [];
+  let calls = 0;
   const fetchMock = vi.fn<typeof fetch>((input) => {
+    calls += 1;
     try {
-      return Promise.resolve(transitland(urlOf(input)));
+      return Promise.resolve((options.answer ?? transitland)(urlOf(input)));
     } catch (error) {
       return Promise.reject(error instanceof Error ? error : new Error('fetch failed'));
     }
   });
-  const context = createApiContext({ apiKey: KEY, fetch: fetchMock, log: (m) => logs.push(m) });
-  return { context, logs };
+  const context = createApiContext({
+    apiKey: KEY,
+    fetch: fetchMock,
+    log: (m) => logs.push(m),
+    trustProxy: ONE_PROXY,
+    ...(options.dailyBudget === undefined ? {} : { dailyBudget: options.dailyBudget }),
+  });
+  return { context, logs, calls: () => calls };
 }
 
-const noKey = () => createApiContext({ apiKey: null, log: () => undefined });
+const noKey = () => createApiContext({ apiKey: null, log: () => undefined, trustProxy: ONE_PROXY });
 const get = (path: string, headers: Record<string, string> = {}) =>
   new Request(`http://localhost${path}`, { headers });
-const from = (ip: string) =>
-  get('/api/networks?search=x', { 'x-forwarded-for': `${ip}, 10.0.0.1` });
+/** A request from `ip`, with a forged first hop the client added itself. */
+const via = (ip: string, path = '/api/networks?search=x') =>
+  get(path, { 'x-forwarded-for': `6.6.6.6, ${ip}` });
 const errorCode = async (response: Response) =>
   apiErrorSchema.parse(await response.json()).error.code;
 
@@ -137,8 +156,33 @@ describe('with a key (fake Transitland)', () => {
 
   it('gets one network with its license credit', async () => {
     const response = await handleNetwork(get(`/api/network?id=${BVG}`), liveContext().context);
-    const { network } = networkResponseSchema.parse(await response.json());
+    const { network, attributionComplete } = networkResponseSchema.parse(await response.json());
     expect(network.attribution).toContain('DELFI');
+    expect(network.attribution).not.toContain(LICENSE_CHECK_NOTE);
+    expect(attributionComplete).toBe(true);
+    expect(response.headers.get('cache-control')).toMatch(/^public, max-age=3600, s-maxage=86400/u);
+  });
+
+  it('never lets anyone keep a credit it could not complete, and says so on it', async () => {
+    let failing = true;
+    const { context } = liveContext({
+      answer: (url) =>
+        failing && url.pathname.endsWith('/feeds')
+          ? new Response('busy', { status: 503 })
+          : transitland(url),
+    });
+    const degraded = await handleNetwork(get(`/api/network?id=${BVG}`), context);
+    expect(degraded.status).toBe(200);
+    expect(degraded.headers.get('cache-control')).toBe('private, no-store');
+    const first = networkResponseSchema.parse(await degraded.json());
+    expect(first.attributionComplete).toBe(false);
+    expect(first.network.attribution).toContain(LICENSE_CHECK_NOTE);
+    expect(first.network.attribution).toContain('https://www.transit.land/operators/');
+
+    // The server keeps it only a few minutes (SERVER_TTL_MS.networkIncomplete): service tests.
+    failing = false;
+    const again = await handleNetwork(get(`/api/network?id=${BVG}`), context);
+    expect(networkResponseSchema.parse(await again.json()).attributionComplete).toBe(false);
   });
 
   it('lists routes over two pages', async () => {
@@ -204,6 +248,7 @@ describe('with a key (fake Transitland)', () => {
         listStops: () => Promise.reject(new TypeError('boom')),
       },
       limiter: new RateLimiter({ capacity: 10, refillPerSecond: 1 }),
+      trustProxy: { kind: 'none' },
       log: (m) => logs.push(m),
     };
     const crash = await handleNetworks(get('/api/networks?search=bvg'), broken);
@@ -222,19 +267,102 @@ describe('rate limit per client', () => {
   it('answers 429 with Retry-After after a burst, per address', async () => {
     const context = noKey();
     const burst = await Promise.all(
-      Array.from({ length: 60 }, () => handleNetworks(from('1.1.1.1'), context)),
+      Array.from({ length: 60 }, () => handleNetworks(via('1.1.1.1'), context)),
     );
     expect(burst.every((response) => response.status === 400)).toBe(true);
-    const limited = await handleNetworks(from('1.1.1.1'), context);
+    const limited = await handleNetworks(via('1.1.1.1'), context);
     await expectError(limited, 429, 'rate-limited');
     expect(limited.headers.get('retry-after')).toBe('1');
-    expect((await handleNetworks(from('2.2.2.2'), context)).status).toBe(400);
+    expect((await handleNetworks(via('2.2.2.2'), context)).status).toBe(400);
   });
 
-  it('reads the client address from the proxy headers', () => {
-    expect(clientAddress(get('/', { 'x-forwarded-for': ' 1.2.3.4 , 5.6.7.8' }))).toBe('1.2.3.4');
-    expect(clientAddress(get('/', { 'x-real-ip': '9.9.9.9' }))).toBe('9.9.9.9');
-    expect(clientAddress(get('/'))).toBe('unknown');
-    expect(clientAddress(get('/', { 'x-forwarded-for': 'a'.repeat(500) }))).toHaveLength(64);
+  it('is not fooled by a forged first X-Forwarded-For hop', async () => {
+    const context = noKey();
+    for (let i = 0; i < 60; i++) {
+      // oxlint-disable-next-line no-await-in-loop -- one after the other, like a script would
+      await handleNetworks(
+        get('/api/networks?search=x', { 'x-forwarded-for': `10.0.${i}.1, 1.1.1.1` }),
+        context,
+      );
+    }
+    const forged = get('/api/networks?search=x', { 'x-forwarded-for': '10.9.9.9, 1.1.1.1' });
+    const response = await handleNetworks(forged, context);
+    expect(response.status).toBe(429);
+    await expectError(response, 429, 'rate-limited');
+  });
+
+  it('gives a whole IPv6 /64 one bucket', async () => {
+    const context = noKey();
+    for (let i = 0; i < 60; i++) {
+      // oxlint-disable-next-line no-await-in-loop -- one after the other, like a script would
+      await handleNetworks(via(`2001:db8:1:2:${i.toString(16)}::1`), context);
+    }
+    await expectError(
+      await handleNetworks(via('2001:db8:1:2:ffff::9'), context),
+      429,
+      'rate-limited',
+    );
+    expect((await handleNetworks(via('2001:db8:1:3::1'), context)).status).toBe(400);
+  });
+
+  it('without a trusted proxy, puts everyone in one bucket', async () => {
+    const context = createApiContext({
+      apiKey: null,
+      log: () => undefined,
+      trustProxy: { kind: 'none' },
+    });
+    for (let i = 0; i < 60; i++) {
+      // oxlint-disable-next-line no-await-in-loop -- one after the other, like a script would
+      await handleNetworks(via(`10.0.0.${i}`), context);
+    }
+    await expectError(await handleNetworks(via('10.1.1.1'), context), 429, 'rate-limited');
+    expect(SHARED_CLIENT).toBe('shared');
+  });
+});
+
+describe('upstream budget', () => {
+  it('charges a client for upstream calls, not requests, and others still get through', async () => {
+    const { context, calls } = liveContext({ answer: () => Response.json({ routes: [] }) });
+    // Each new route id is one upstream call (answered "not found").
+    for (let id = 1; id <= CLIENT_UPSTREAM_LIMIT.capacity; id++) {
+      // oxlint-disable-next-line no-await-in-loop -- one after the other, like a script would
+      const response = await handleStops(via('1.1.1.1', `/api/stops?route=${id}`), context);
+      expect(response.status).toBe(404);
+    }
+    const limited = await handleStops(via('1.1.1.1', '/api/stops?route=999'), context);
+    await expectError(limited, 429, 'rate-limited');
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(1);
+    expect(calls()).toBe(CLIENT_UPSTREAM_LIMIT.capacity);
+    // Cached answers cost nothing, so the same client still gets them.
+    expect((await handleStops(via('1.1.1.1', '/api/stops?route=1'), context)).status).toBe(404);
+    expect((await handleStops(via('2.2.2.2', '/api/stops?route=999'), context)).status).toBe(404);
+  });
+
+  it('charges a route list for every page it reads', async () => {
+    const { context, calls } = liveContext();
+    await handleRoutes(via('1.1.1.1', `/api/routes?network=${BVG}`), context);
+    expect(calls()).toBe(2);
+  });
+
+  it('answers 503 with a notice once the daily budget is spent; cached answers still work', async () => {
+    // 10 a day, 2 a day per client (CLIENT_DAILY_SHARE).
+    const { context, calls } = liveContext({ dailyBudget: 10 });
+    const routes = await handleRoutes(via('1.1.1.1', `/api/routes?network=${BVG}`), context);
+    expect(routes.status).toBe(200);
+    for (let i = 2; i <= 9; i++) {
+      // oxlint-disable-next-line no-await-in-loop -- one after the other, like a script would
+      const search = await handleNetworks(
+        via(`2.2.2.${i}`, `/api/networks?search=bv${i}`),
+        context,
+      );
+      expect(search.status).toBe(200);
+    }
+    const spent = await handleNetworks(via('3.3.3.3', '/api/networks?search=mta'), context);
+    expect(await expectError(spent, 503, 'unavailable')).toBe(BUDGET_MESSAGES.daily);
+    expect(Number(spent.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(calls()).toBe(10);
+    const cached = await handleRoutes(via('3.3.3.3', `/api/routes?network=${BVG}`), context);
+    expect(cached.status).toBe(200);
+    expect(calls()).toBe(10);
   });
 });

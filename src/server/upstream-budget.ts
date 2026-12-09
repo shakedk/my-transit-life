@@ -1,0 +1,144 @@
+// What calls to Transitland may cost. Every upstream call (not every request: one route list can
+// be 25 pages) is charged to four meters, and it goes out only if all four have room:
+//
+//   1. the asking client's bucket          small: one client can't take everyone's share
+//   2. the asking client's daily share     a fifth of the daily budget by default
+//   3. everyone's bucket                   Transitland's own rate limit (about 60 a minute)
+//   4. everyone's daily budget             TRANSITLAND_DAILY_BUDGET, under the monthly cap
+//
+// When the daily budget is spent, cached answers still work (they cost nothing) and the sample
+// networks still work; fresh questions answer 503 with a notice until midnight UTC.
+//
+// In memory, per server process: several instances each count on their own (see
+// docs/v2/notes/fix-security.md).
+
+import { NetworkError } from '@/domain/network';
+import { LruCache } from './lru-cache';
+import { RateLimiter } from './rate-limit';
+
+export interface BucketLimit {
+  capacity: number;
+  refillPerSecond: number;
+}
+
+export interface UpstreamBudgetOptions {
+  /** Upstream calls one client may cause: bursts, then a slow refill. */
+  client: BucketLimit;
+  /** Upstream calls from everyone together. */
+  global: BucketLimit;
+  /** Upstream calls per UTC day, from everyone together. 0 turns live fetching off. */
+  daily: number;
+  /** Upstream calls per UTC day one client may cause. */
+  clientDaily: number;
+  now?: () => number;
+}
+
+/** Thrown when a meter is empty: a NetworkError with how long to wait. */
+export class BudgetError extends NetworkError {
+  readonly retryAfterSeconds: number;
+  readonly meter: 'client' | 'global' | 'daily';
+  constructor(
+    meter: BudgetError['meter'],
+    code: 'rate-limited' | 'unavailable',
+    message: string,
+    retryAfterSeconds: number,
+  ) {
+    super(code, message);
+    this.name = 'BudgetError';
+    this.meter = meter;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+export const BUDGET_MESSAGES = {
+  client:
+    'You have loaded a lot of live data in a short time. Try again in a few minutes; the sample networks still work.',
+  global: 'Live data is busy right now. Try again in a minute.',
+  daily:
+    "Live data has reached today's limit on this server. Networks already loaded today still work, and so do the sample networks; new live data is back after midnight UTC.",
+} as const;
+
+const DAY_MS = 86_400_000;
+
+/** The UTC day number of a time in ms. */
+const dayOf = (ms: number) => Math.floor(ms / DAY_MS);
+
+export class UpstreamBudget {
+  readonly options: Readonly<UpstreamBudgetOptions>;
+  readonly #client: RateLimiter;
+  readonly #global: RateLimiter;
+  readonly #clientDaily: LruCache<number>;
+  readonly #now: () => number;
+  #day: number;
+  #usedToday = 0;
+
+  constructor(options: UpstreamBudgetOptions) {
+    const now = options.now ?? Date.now;
+    this.options = options;
+    this.#now = now;
+    this.#client = new RateLimiter({ ...options.client, now });
+    this.#global = new RateLimiter({ ...options.global, now });
+    // A client's count for today; kept a day, bounded like every other map here.
+    this.#clientDaily = new LruCache<number>({ maxBytes: 1 << 20, sizeOf: () => 16, now });
+    this.#day = dayOf(now());
+  }
+
+  /** Upstream calls made today (UTC), by everyone. */
+  get usedToday(): number {
+    this.#rollOver();
+    return this.#usedToday;
+  }
+
+  /** Charges one upstream call to `client`, or throws a BudgetError (and charges nothing). */
+  charge(client: string): void {
+    this.#rollOver();
+    const now = this.#now();
+    const untilMidnight = Math.max(1, Math.ceil((DAY_MS - (now % DAY_MS)) / 1000));
+    if (this.#usedToday >= this.options.daily) {
+      throw new BudgetError('daily', 'unavailable', BUDGET_MESSAGES.daily, untilMidnight);
+    }
+    const clientToday = this.#clientDaily.get(client) ?? 0;
+    if (clientToday >= this.options.clientDaily) {
+      throw new BudgetError('client', 'rate-limited', BUDGET_MESSAGES.client, untilMidnight);
+    }
+    if (this.#client.available(client) < 1) {
+      throw new BudgetError(
+        'client',
+        'rate-limited',
+        BUDGET_MESSAGES.client,
+        this.#client.retryAfter(client),
+      );
+    }
+    if (this.#global.available('all') < 1) {
+      throw new BudgetError(
+        'global',
+        'rate-limited',
+        BUDGET_MESSAGES.global,
+        this.#global.retryAfter('all'),
+      );
+    }
+    this.#client.take(client);
+    this.#global.take('all');
+    this.#clientDaily.set(client, clientToday + 1, DAY_MS - (now % DAY_MS));
+    this.#usedToday += 1;
+  }
+
+  #rollOver(): void {
+    const today = dayOf(this.#now());
+    if (today !== this.#day) {
+      this.#day = today;
+      this.#usedToday = 0;
+      this.#clientDaily.clear();
+    }
+  }
+}
+
+/** The daily budget from TRANSITLAND_DAILY_BUDGET, else `fallback`; a bad value is `fallback`. */
+export function dailyBudgetFromEnv(
+  env: Record<string, string | undefined>,
+  fallback: number,
+): number {
+  const raw = env['TRANSITLAND_DAILY_BUDGET']?.trim();
+  if (!raw || !/^[0-9]{1,9}$/u.test(raw)) return fallback;
+  return Number(raw);
+}

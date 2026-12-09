@@ -1,5 +1,5 @@
 import type { NextConfig } from 'next';
-import { securityHeaders } from './src/security/headers';
+import { contentSecurityPolicy, securityHeaders } from './src/security/headers';
 
 const dev = process.env['NODE_ENV'] !== 'production';
 
@@ -12,7 +12,19 @@ const config: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   headers() {
-    return Promise.resolve([{ source: '/:path*', headers: securityHeaders({ dev }) }]);
+    // Pages, API answers and public files get their policy (with a nonce) from src/proxy.ts.
+    // Static build files, which the proxy skips, get one that allows no inline script; it also
+    // governs the workers started from them (the braid and MapLibre workers).
+    const fileCsp = {
+      key: 'Content-Security-Policy',
+      value: contentSecurityPolicy({ dev, nonce: null }),
+    };
+    return Promise.resolve([
+      { source: '/:path*', headers: securityHeaders({ dev }) },
+      { source: '/_next/static/:path*', headers: [fileCsp] },
+      { source: '/_next/image', headers: [fileCsp] },
+      { source: '/favicon.ico', headers: [fileCsp] },
+    ]);
   },
 };
 

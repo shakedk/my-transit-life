@@ -12,7 +12,8 @@ import {
   compareRoutes,
   GENERIC_ATTRIBUTION,
   gtfsFeedIds,
-  licenseAttribution,
+  LICENSE_CHECK_NOTE,
+  networkCredit,
   MAX_SEARCH_RESULTS,
   normalizeRouteDetail,
   normalizeRoutes,
@@ -165,14 +166,20 @@ describe('networks', () => {
   });
 });
 
-describe('licenseAttribution', () => {
+/** BVG's credit from `feedList`. */
+function credit(feedList: Parameters<typeof networkCredit>[0]['feeds'], missing = false) {
+  return networkCredit({ operatorName: 'BVG', operatorId: 'o-u33d-bvg', feeds: feedList, missing });
+}
+
+describe('networkCredit', () => {
   it("uses DELFI's own text and builds one for VBB, which has none", () => {
-    const text = licenseAttribution([...feeds('feedDelfi'), ...feeds('feedVbb')]);
+    const { text, complete } = credit([...feeds('feedDelfi'), ...feeds('feedVbb')]);
     expect(text).toContain('Data source: DELFI e.V. (www.delfi.de)');
     expect(text).toContain('(c) OpenStreetMap contributors');
     expect(text).toContain('Data: unternehmen.vbb.de, CC-BY-4.0.');
     expect(text.endsWith(TRANSITLAND_CREDIT)).toBe(true);
     expect(text.length).toBeLessThanOrEqual(500);
+    expect(complete).toBe(true);
   });
 
   it('skips feeds that need no attribution and repeats no text', () => {
@@ -182,18 +189,43 @@ describe('licenseAttribution', () => {
       license: { use_without_attribution: 'yes', attribution_text: '' },
     };
     const delfi = feeds('feedDelfi');
-    const text = licenseAttribution([free, ...delfi, ...delfi]);
+    const { text } = credit([free, ...delfi, ...delfi]);
     expect(text).not.toContain('Free');
     expect(text.match(/DELFI e\.V\./gu)).toHaveLength(1);
-    expect(licenseAttribution([])).toBe(TRANSITLAND_CREDIT);
   });
 
-  it('caps a long credit at 500 characters', () => {
+  it('names the operator when no feed asks for a text of its own', () => {
+    const free = { onestop_id: 'f-free', license: { use_without_attribution: 'yes' } };
+    expect(credit([free])).toEqual({ text: `Data: BVG. ${TRANSITLAND_CREDIT}`, complete: true });
+  });
+
+  it('asks to check the license when one could not be read', () => {
+    const { text, complete } = credit(feeds('feedDelfi'), true);
+    expect(complete).toBe(false);
+    expect(text).toContain('DELFI');
+    expect(
+      text.endsWith(`${LICENSE_CHECK_NOTE} https://www.transit.land/operators/o-u33d-bvg`),
+    ).toBe(true);
+    expect(credit([], true).text).toContain(LICENSE_CHECK_NOTE);
+  });
+
+  it('asks to check the license when a feed has no terms on record', () => {
+    const unknown = { onestop_id: 'f-x', name: 'Mystery feed', license: null };
+    const { text, complete } = credit([unknown]);
+    expect(complete).toBe(false);
+    expect(text).toContain('Data: Mystery feed.');
+    expect(text).toContain(LICENSE_CHECK_NOTE);
+  });
+
+  it('caps a long credit at 500 characters and then says to check the license', () => {
     const many = Array.from({ length: 20 }, (_, i) => ({
       onestop_id: `f-${i}`,
       license: { attribution_text: `Feed ${i} ${'x'.repeat(60)}` },
     }));
-    expect(licenseAttribution(many).length).toBeLessThanOrEqual(500);
+    const { text, complete } = credit(many);
+    expect(text.length).toBeLessThanOrEqual(500);
+    expect(complete).toBe(false);
+    expect(text).toContain(LICENSE_CHECK_NOTE);
   });
 });
 

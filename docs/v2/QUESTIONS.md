@@ -54,3 +54,8 @@ Each question has the assumption we took meanwhile, so nothing is blocked.
 - **Phones.** Below 640 px the editor stacks and scrolls; it is usable but not designed for phones. _Assumption meanwhile:_ tablets (768 px and up) are the smallest supported size.
 - **Labels too small on screen.** The map does not draw labels under 4.5 CSS px (`MIN_LABEL_PX`); the editor mirrors that number to say so and offer zoom. _Assumption meanwhile:_ keep the floor; if the map lowers it for the interactive preview, update `src/editor/canvas/PosterCanvas.tsx`.
 - **Two tabs.** A tab that is behind is warned and can open the newer copy or keep its own; there is no merge of both tabs' edits. _Assumption meanwhile:_ last explicit choice wins.
+
+## Phase 4 · S security and data fixes
+
+- **BODS registration.** SI 2020/749 reg. 16(2) asks anyone using Bus Open Data in an app to register with DfT first. Register, or drop the London sample? _Assumption meanwhile:_ keep it; its credit meets the other reg. 16(3) conditions.
+- **Several server instances.** The daily budget and the rate limits are per process. For a public deployment, add the platform's WAF rate limit or a shared store (Vercel KV / Upstash)? _Assumption meanwhile:_ in memory; keep `TRANSITLAND_DAILY_BUDGET` low.
