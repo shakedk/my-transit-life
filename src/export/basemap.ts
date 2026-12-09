@@ -9,7 +9,7 @@
 
 import type { Basemap } from '@/domain/poster';
 import { posterizeStyle, type StyleJson } from '@/map/basemap-style';
-import { basemapTone, openFreeMapStyleUrl } from '@/map/basemaps';
+import { basemapLabels, basemapTone, openFreeMapStyleUrl } from '@/map/basemaps';
 import type { DeckViewState } from '@/map/view';
 import { abortError, raceAbort } from './abort';
 
@@ -108,15 +108,14 @@ async function createMapLibre(
     maplibreWorkerSet = true;
   }
   const tone = basemapTone(basemap);
+  const labels = basemapLabels(basemap);
   const device = options.cssSize * options.pixelRatio;
   let lastError: string | null = null;
   const map = new maplibre.Map({
     container,
     style: openFreeMapStyleUrl(basemap.style),
     transformStyle: (_previous, next) =>
-      isStyleJson(next)
-        ? posterizeStyle(next, { tone, labels: 'places', paper: options.paper })
-        : next,
+      isStyleJson(next) ? posterizeStyle(next, { tone, labels, paper: options.paper }) : next,
     interactive: false,
     attributionControl: false,
     center: [options.view.longitude, options.view.latitude],
@@ -217,6 +216,18 @@ async function createMapbox(
   }
   map.on('error', (event: { error?: { message?: string } }) => {
     lastError = event.error?.message ?? 'Mapbox failed to load';
+  });
+  // As tiled-basemap.ts: the map's own names, as the document asks (hidden after style load).
+  const labels = basemapLabels(basemap);
+  map.on('style.load', () => {
+    for (const layer of map.getStyle()?.layers ?? []) {
+      if (layer.type !== 'symbol') continue;
+      const keep =
+        labels === 'all'
+          ? !/poi|road|transit|airport|shield|ferry|path|housenum/.test(layer.id)
+          : labels === 'minimal' && /water|settlement-subdivision/.test(layer.id);
+      if (!keep) map.setLayoutProperty(layer.id, 'visibility', 'none');
+    }
   });
   const remove = () => {
     map.remove();
