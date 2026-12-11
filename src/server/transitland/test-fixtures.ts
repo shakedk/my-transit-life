@@ -15,6 +15,14 @@ export const FIXTURES = {
   // feed_versions trimmed to two entries; the rest is as recorded.
   feedVbb: 'feeds_vbb_nonascii_id.json',
   stopsU1TwoFeeds: 'stops_served_by_u1_two_feeds.json',
+  // UK Bus Open Data (bods.ts). Recorded 2026-12-11: the search trimmed to three operators
+  // (agency geometries dropped), the feed without its feed_versions and feed_state.
+  operatorsStagecoach: 'operators_search_stagecoach_bods.json',
+  feedBods: 'feeds_bods_license.json',
+  // Synthetic, in the recorded shape: two BODS route records and one from another feed, and
+  // one BODS route's detail.
+  routesBods: 'routes_list_bods_synthetic.json',
+  routeBodsDetail: 'route_detail_bods_synthetic.json',
 } as const;
 
 /** The parsed JSON of a fixture. */

@@ -6,6 +6,7 @@ import 'server-only';
 
 import type { ApiContext } from './api';
 import { trustProxyFromEnv, type TrustProxy } from './client-address';
+import { bodsAllowedFromEnv } from './transitland/bods';
 import { RateLimiter } from './rate-limit';
 import { createTransitlandClient } from './transitland/client';
 import { createTransitlandService } from './transitland/service';
@@ -50,6 +51,11 @@ export interface ApiContextOptions {
    * apply. Default true; apiContext() passes false only on the development server.
    */
   clientLimits?: boolean;
+  /**
+   * Show UK Bus Open Data (BODS) networks and routes (default: TRANSITLAND_ALLOW_BODS=1). Hidden
+   * until the app is registered with the Department for Transport (transitland/bods.ts).
+   */
+  allowBods?: boolean;
 }
 
 /**
@@ -86,7 +92,8 @@ export function createApiContext(options: ApiContextOptions): ApiContext {
     log,
     ...(options.fetch ? { fetch: options.fetch } : {}),
   });
-  const service = createTransitlandService({ client, budget, now, log });
+  const allowBods = options.allowBods ?? bodsAllowedFromEnv(process.env);
+  const service = createTransitlandService({ client, budget, allowBods, now, log });
   return { service, limiter, trustProxy, log };
 }
 

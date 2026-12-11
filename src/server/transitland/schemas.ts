@@ -70,6 +70,11 @@ export type RawRoute = z.infer<typeof rawRouteSchema>;
 export const rawFeedSchema = z.object({
   onestop_id: z.string(),
   name: text,
+  /**
+   * Where the feed is fetched from (`static_current`, `static_historic[]`, `realtime_*`, ...).
+   * Read only to spot UK Bus Open Data feeds (bods.ts); a malformed value is dropped, not the feed.
+   */
+  urls: z.record(z.string(), z.unknown()).nullish().catch(null),
   license: z
     .object({
       attribution_text: text,

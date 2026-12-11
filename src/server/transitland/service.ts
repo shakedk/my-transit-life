@@ -1,7 +1,8 @@
 // What our /api routes ask of Transitland, answered in our contract's shapes. It caches every
 // answer (the free tier has a monthly cap), shares one upstream call between identical
 // questions asked at the same time, pages through route lists on the server, and charges every
-// upstream call to the asking client and the shared budget (upstream-budget.ts).
+// upstream call to the asking client and the shared budget (upstream-budget.ts). UK Bus Open
+// Data (BODS) networks and routes are hidden unless `allowBods` (bods.ts).
 //
 // Upstream calls per question (cached afterwards):
 //   searchNetworks   1   /operators?search=
@@ -19,6 +20,7 @@ import {
 } from '@/domain/network';
 import { AsyncCache } from '../async-cache';
 import type { UpstreamBudget } from '../upstream-budget';
+import { bodsHidden, isBodsFeed, isBodsFeedId, isBodsOperator, isBodsRoute } from './bods';
 import type { TransitlandClient, UpstreamParams } from './client';
 import {
   gtfsFeedIds,
@@ -106,6 +108,12 @@ export interface TransitlandServiceOptions {
   /** What upstream calls may cost (per client, everyone, per day). None: no limit (tests). */
   budget?: UpstreamBudget;
   maxPages?: number;
+  /**
+   * True shows UK Bus Open Data (BODS) feeds (TRANSITLAND_ALLOW_BODS=1). Default false: BODS-only
+   * networks are left out of searches, and asking for one, or for a BODS route, answers a
+   * "not found" notice saying why (bods.ts).
+   */
+  allowBods?: boolean;
   /** The caches' clock, in milliseconds. */
   now?: () => number;
   log?: (message: string) => void;
@@ -129,6 +137,7 @@ export function createTransitlandService(options: TransitlandServiceOptions): Tr
     client,
     budget,
     maxPages = DEFAULT_MAX_PAGES,
+    allowBods = false,
     now,
     log = (message: string) => console.warn(`[transitland] ${message}`),
   } = options;
@@ -222,13 +231,16 @@ export function createTransitlandService(options: TransitlandServiceOptions): Tr
         (r) => String(r.id) === routeId,
       );
       if (!record) throw new NetworkError('not-found', 'There is no such route.');
+      if (!allowBods && isBodsRoute(record)) throw bodsHidden('route');
       return normalizeRouteDetail(record);
     });
   }
 
   async function network(call: UpstreamCall, networkId: string): Promise<NetworkDetail> {
     const op = await operator(call, networkId);
-    const allIds = gtfsFeedIds(op);
+    if (!allowBods && isBodsOperator(op)) throw bodsHidden('network');
+    // Hidden BODS feeds lend the network no data, so they are not credited either.
+    const allIds = gtfsFeedIds(op).filter((id) => allowBods || !isBodsFeedId(id));
     const ids = allIds.slice(0, MAX_LICENSE_FEEDS);
     if (allIds.length > ids.length) {
       log(`network: read ${ids.length} of ${allIds.length} feed licenses`);
@@ -236,12 +248,16 @@ export function createTransitlandService(options: TransitlandServiceOptions): Tr
     // A license we can't read must not hide the network; the credit then says to check the
     // license, and the answer is kept only briefly (and never by browsers or CDNs).
     const results = await Promise.allSettled(ids.map((id) => feed(call, id)));
-    const read = results.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []));
+    const fetched = results.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []));
+    // A feed record also shows its URLs: one on bus-data.dft.gov.uk is BODS whatever its id.
+    const bods = allowBods ? [] : fetched.filter(isBodsFeed);
+    if (bods.length > 0 && bods.length === allIds.length) throw bodsHidden('network');
+    const read = fetched.filter((f) => !bods.includes(f));
     const credit = networkCredit({
       operatorName: op.name ?? op.short_name ?? networkId,
       operatorId: networkId,
       feeds: read,
-      missing: allIds.length > ids.length || read.length < ids.length,
+      missing: allIds.length > ids.length || fetched.length < ids.length,
     });
     if (!credit.complete) log('network: credit may be incomplete; it asks to check the license');
     const summary = toNetworkSummary(op, credit.text);
@@ -257,7 +273,8 @@ export function createTransitlandService(options: TransitlandServiceOptions): Tr
           await upstream(call, 'operators', { search: query, limit: '50' }),
         );
         if (!body.success) throw unreadable();
-        return toNetworkList(parseEach(body.data.operators, rawOperatorSchema));
+        const operators = parseEach(body.data.operators, rawOperatorSchema);
+        return toNetworkList(allowBods ? operators : operators.filter((op) => !isBodsOperator(op)));
       });
     },
 
@@ -266,9 +283,12 @@ export function createTransitlandService(options: TransitlandServiceOptions): Tr
     },
 
     listRoutes(networkId, call = NOBODY) {
-      return routeLists.get(networkId, async () =>
-        normalizeRoutes(await allRoutePages(call, networkId), networkId),
-      );
+      return routeLists.get(networkId, async () => {
+        const records = await allRoutePages(call, networkId);
+        const shown = allowBods ? records : records.filter((r) => !isBodsRoute(r));
+        if (records.length > 0 && shown.length === 0) throw bodsHidden('network');
+        return normalizeRoutes(shown, networkId);
+      });
     },
 
     async getRouteGeometry(routeId, call = NOBODY) {

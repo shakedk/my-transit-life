@@ -1,0 +1,135 @@
+{
+  "operators": [
+    {
+      "agencies": [
+        {
+          "agency_id": "162",
+          "agency_name": "Stagecoach Express",
+          "id": 4217305,
+          "places": [
+            {
+              "adm0_name": "United States of America",
+              "adm1_name": "Arizona",
+              "city_name": null
+            },
+            {
+              "adm0_name": "United States of America",
+              "adm1_name": "Arizona",
+              "city_name": "Casa Grande"
+            },
+            {
+              "adm0_name": "United States of America",
+              "adm1_name": "Arizona",
+              "city_name": "Glendale"
+            },
+            {
+              "adm0_name": "United States of America",
+              "adm1_name": "Arizona",
+              "city_name": "Phoenix"
+            },
+            {
+              "adm0_name": "United States of America",
+              "adm1_name": "Arizona",
+              "city_name": "Scottsdale"
+            }
+          ],
+          "route_types": [3],
+          "route_types_basic": [3]
+        }
+      ],
+      "feeds": [
+        {
+          "id": 359,
+          "name": null,
+          "onestop_id": "f-9-amtrak~amtrakcalifornia~amtrakcharteredvehicle",
+          "spec": "GTFS"
+        }
+      ],
+      "id": 14358879,
+      "name": "Stagecoach Express",
+      "onestop_id": "o-9tb-stagecoachexpress",
+      "short_name": null,
+      "tags": null,
+      "website": null
+    },
+    {
+      "agencies": [
+        {
+          "agency_id": "OP118",
+          "agency_name": "Stagecoach East",
+          "id": 4221131,
+          "places": [
+            {
+              "adm0_name": "United Kingdom",
+              "adm1_name": "Cambridgeshire",
+              "city_name": "Cambridge"
+            },
+            {
+              "adm0_name": "United Kingdom",
+              "adm1_name": "Cambridgeshire",
+              "city_name": null
+            },
+            {
+              "adm0_name": "United Kingdom",
+              "adm1_name": "Peterborough",
+              "city_name": "Peterborough"
+            },
+            {
+              "adm0_name": "United Kingdom",
+              "adm1_name": "Peterborough",
+              "city_name": null
+            }
+          ],
+          "route_types": [3],
+          "route_types_basic": [3]
+        }
+      ],
+      "feeds": [
+        {
+          "id": 1341,
+          "name": "United Kingdom Department for Transport Bus Open Data Service",
+          "onestop_id": "f-bus~dft~gov~uk",
+          "spec": "GTFS"
+        }
+      ],
+      "id": 14359708,
+      "name": "Stagecoach East",
+      "onestop_id": "o-u12-stagecoacheast",
+      "short_name": null,
+      "tags": null,
+      "website": null
+    },
+    {
+      "agencies": [
+        {
+          "agency_id": "OP53",
+          "agency_name": "Stagecoach London",
+          "id": 4221472,
+          "places": [
+            {
+              "adm0_name": "United Kingdom",
+              "adm1_name": "Westminster",
+              "city_name": "London"
+            }
+          ],
+          "route_types": [3],
+          "route_types_basic": [3]
+        }
+      ],
+      "feeds": [
+        {
+          "id": 1341,
+          "name": "United Kingdom Department for Transport Bus Open Data Service",
+          "onestop_id": "f-bus~dft~gov~uk",
+          "spec": "GTFS"
+        }
+      ],
+      "id": 14360228,
+      "name": "Stagecoach London",
+      "onestop_id": "o-u10-stagecoachlondon",
+      "short_name": null,
+      "tags": null,
+      "website": null
+    }
+  ]
+}
