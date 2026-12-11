@@ -11,7 +11,8 @@
 // One station (sameStation): stops with the same base name within PLATFORM_MERGE_METERS, or
 // stops whose base names start one with the other within PREFIX_MERGE_METERS (an interchange
 // whose stops name their street: "S+U Alexanderplatz Bhf/Memhardstr." and "S+U Alexanderplatz
-// Bhf").
+// Bhf"). The prefix rule ignores a leading mode ("U ", "S+U ", "S-Bhf "), so "U Alexanderplatz"
+// and "S+U Alexanderplatz Bhf" are one interchange, shown with the fuller name (moreComplete).
 
 import type { HexColor, LonLat } from '@/domain/geo';
 import type { NetworkSummary, RouteGeometry, RouteSummary, StopSummary } from '@/domain/network';
@@ -154,6 +155,46 @@ export function baseName(name: string): string {
   return base.replaceAll(/\s+/gu, ' ').toLowerCase();
 }
 
+/** A Berlin-style mode prefix on a base name: "u ", "s ", "s+u ", "u-bhf ", "s-bahnhof ". */
+const MODE_PREFIX = /^(s\+u|u\+s|s|u)(?:-(?:bhf\.?|bahnhof))?\s+(?=\S)/u;
+
+/** A lettered street, not a mode: "U St NW" and "S St NW" are two streets in Washington. */
+const LETTERED_STREET =
+  /^[su]\s+(?:st|street|ave?|avenue|rd|road|blvd|dr|drive|ln|lane|pl|place|ct|court|way|ter|terrace|pkwy|hwy|sq|square)\b/u;
+
+function modePrefix(base: string): RegExpExecArray | null {
+  return LETTERED_STREET.test(base) ? null : MODE_PREFIX.exec(base);
+}
+
+/**
+ * A base name (baseName) without its leading mode prefix: "s+u alexanderplatz" → "alexanderplatz",
+ * "u-bhf mehringdamm" → "mehringdamm". baseName already dropped a trailing "Bhf" or "Bahnhof".
+ * sameStation's prefix rule compares these, so the mode never keeps an interchange apart.
+ */
+export function withoutModePrefix(base: string): string {
+  const prefix = modePrefix(base);
+  return prefix ? base.slice(prefix[0].length) : base;
+}
+
+/** How many modes a base name's prefix names: 2 for "s+u …", 1 for "u …" or "s-bhf …", else 0. */
+function prefixModes(base: string): number {
+  return modePrefix(base)?.[1]?.split('+').length ?? 0;
+}
+
+/**
+ * True when stop name `a` says more than `b` about the same station: their names differ only by
+ * the mode prefix (and a trailing "Bhf"), and `a`'s prefix names more modes. "S+U Alexanderplatz
+ * Bhf" is more complete than "U Alexanderplatz (Berlin) [Tram]"; a merged stop shows it.
+ */
+export function moreComplete(a: string, b: string): boolean {
+  const baseA = baseName(a);
+  const baseB = baseName(b);
+  const core = withoutModePrefix(baseA);
+  return (
+    core !== '' && core === withoutModePrefix(baseB) && prefixModes(baseA) > prefixModes(baseB)
+  );
+}
+
 /**
  * True when base name `long` starts with base name `short` and goes on as a new word or after a
  * separator: "s+u alexanderplatz bhf/memhardstr." starts with "s+u alexanderplatz", but
@@ -175,8 +216,10 @@ interface Placed {
 
 /**
  * True when two stops are one station on the poster: the same base name within
- * PLATFORM_MERGE_METERS (a station's platforms), or one base name starting the other within
- * PREFIX_MERGE_METERS (an interchange's stops named after their street).
+ * PLATFORM_MERGE_METERS (a station's platforms), or, within PREFIX_MERGE_METERS, base names of
+ * which one starts the other (an interchange's stops named after their street), or that match
+ * or start one another once their mode prefixes are gone ("U Alexanderplatz" and "S+U
+ * Alexanderplatz Bhf").
  */
 export function sameStation(a: Placed, b: Placed): boolean {
   const meters = distanceMeters(a.position, b.position);
@@ -184,15 +227,23 @@ export function sameStation(a: Placed, b: Placed): boolean {
   const nameA = baseName(a.name);
   const nameB = baseName(b.name);
   if (nameA === nameB) return meters <= PLATFORM_MERGE_METERS;
+  if (meters > PREFIX_MERGE_METERS) return false;
+  if (startsWithName(nameA, nameB) || startsWithName(nameB, nameA)) return true;
+  const coreA = withoutModePrefix(nameA);
+  const coreB = withoutModePrefix(nameB);
   return (
-    meters <= PREFIX_MERGE_METERS && (startsWithName(nameA, nameB) || startsWithName(nameB, nameA))
+    (coreA !== '' && coreA === coreB) ||
+    startsWithName(coreA, coreB) ||
+    startsWithName(coreB, coreA)
   );
 }
 
 interface StationGroup {
-  /** The station's first stop along the route: its id and name become the poster stop's. */
+  /** The station's first stop along the route: its id becomes the poster stop's. */
   first: Placed & { id: string };
-  /** The shortest label among its stops. */
+  /** The poster stop's name: the first stop's, or a more complete one (moreComplete). */
+  name: string;
+  /** The label of the most complete name, else the shortest label among its stops. */
   label: string;
   /** Where each of its stops (platforms) is. */
   points: LonLat[];
@@ -207,11 +258,16 @@ function stationGroups(stops: readonly StopSummary[]): StationGroup[] {
     const label = labels[i]!;
     const group = groups.find((g) => sameStation(g.first, stop));
     if (!group) {
-      groups.push({ first: stop, label, points: [stop.position] });
+      groups.push({ first: stop, name: stop.name, label, points: [stop.position] });
       return;
     }
     group.points.push(stop.position);
-    if (label.length < group.label.length) group.label = label;
+    if (moreComplete(stop.name, group.name)) {
+      group.name = stop.name;
+      group.label = label;
+    } else if (label.length < group.label.length && !moreComplete(group.name, stop.name)) {
+      group.label = label;
+    }
   });
   return groups.slice(0, POSTER_LIMITS.stops);
 }
@@ -219,12 +275,13 @@ function stationGroups(stops: readonly StopSummary[]): StationGroup[] {
 /**
  * Poster stops for a route's stops (in route order), each served by `routeId`. Stops of the same
  * station (sameStation) become one stop at their middle, keyed by the first one's id, with the
- * shortest of their labels. Labels are visible and placed automatically.
+ * most complete name (moreComplete) or else the shortest of their labels. Labels are visible and
+ * placed automatically.
  */
 export function toPosterStops(stops: readonly StopSummary[], routeId: string): PosterStop[] {
   return stationGroups(stops).map((group) => ({
     id: group.first.id,
-    name: group.first.name.slice(0, POSTER_LIMITS.name),
+    name: group.name.slice(0, POSTER_LIMITS.name),
     position: average(group.points),
     routeIds: [routeId],
     dot: null,
@@ -257,7 +314,9 @@ export function offLineStopIds(route: PosterRoute, stops: readonly StopSummary[]
 /**
  * The poster's stops after adding a route's stops (from toPosterStops). A stop the poster already
  * has (same id, or the same station: an interchange) keeps its place and label and gains the new
- * route; other stops are added, up to POSTER_LIMITS.stops.
+ * route; other stops are added, up to POSTER_LIMITS.stops. When the new stop's name is more
+ * complete ("S+U Alexanderplatz Bhf" for "U Alexanderplatz", moreComplete), the stop takes that
+ * name, and its label too unless the user renamed it (a label that no longer starts its name).
  */
 export function mergePosterStops(
   existing: readonly PosterStop[],
@@ -269,6 +328,12 @@ export function mergePosterStops(
     if (match) {
       for (const routeId of stop.routeIds) {
         if (!match.routeIds.includes(routeId)) match.routeIds.push(routeId);
+      }
+      if (moreComplete(stop.name, match.name)) {
+        if (match.name.startsWith(match.label.text)) {
+          match.label = { ...match.label, text: stop.label.text };
+        }
+        match.name = stop.name;
       }
     } else if (out.length < POSTER_LIMITS.stops) {
       out.push({ ...stop, routeIds: [...stop.routeIds] });
