@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ORIENTATIONS, PAPER_SIZES, posterUnits } from '@/domain/paper';
 import { FONT_IDS, FONTS } from '@/domain/fonts';
 import { createPoster, LAYOUT_IDS } from '@/domain/poster';
+import { HEBREW_FONT_FAMILY, HEBREW_SERIF_FONT_FAMILY } from '@/text/fonts';
 import { computeFrame, legendEntries, overlaps, resolveBox, snapWeight } from './compute-frame';
 import type { FrameItem, Rect } from './layout-spec';
 import { layoutFonts, LAYOUTS, layoutSpec, layoutSpecFor, RENDER_LAYOUT_IDS } from './layouts';
@@ -106,6 +107,28 @@ describe('computeFrame', () => {
     expect(ids).toContain('footer');
     const footer = [...frame.under, ...frame.over].find((i) => i.id === 'footer');
     expect(footer?.kind === 'text' && footer.text).toBe('transitlife.co');
+  });
+
+  it("falls back to Noto Serif Hebrew under framed's serif title, Noto Sans Hebrew elsewhere", () => {
+    const poster = tinyPoster({
+      layout: { id: 'framed', paper: 'A3', orientation: 'portrait' },
+      fonts: layoutFonts('framed'),
+      text: { title: 'קווי דן', subtitle: 'תל אביב-יפו' },
+    });
+    /** The font stack of a text slot. */
+    const family = (p: typeof poster, id: string) => {
+      const frame = computeFrame(p, options);
+      const item = [...frame.under, ...frame.over].find((i) => i.id === id);
+      return item && 'style' in item ? item.style.family : null;
+    };
+    expect(family(poster, 'title')).toBe(
+      `'Playfair Display Variable', ${HEBREW_SERIF_FONT_FAMILY}, Georgia, 'Times New Roman', serif`,
+    );
+    expect(family(poster, 'subtitle')).toContain(HEBREW_FONT_FAMILY);
+    // Any serif role: a serif body (the user's pick) gets it too, a sans title does not.
+    const swapped = { ...poster, fonts: { title: 'inter', body: 'playfair-display' } } as const;
+    expect(family(swapped, 'subtitle')).toContain(HEBREW_SERIF_FONT_FAMILY);
+    expect(family(swapped, 'title')).toContain(HEBREW_FONT_FAMILY);
   });
 
   it('shows a placeholder title on screen only', () => {

@@ -4,8 +4,9 @@
 // Static (non-variable) families load the weights FONTS lists for them.
 
 import '@fontsource-variable/inter/index.css';
-// Hebrew fallback after every poster font (src/text/fonts.ts).
+// Hebrew fallbacks after every poster font: serif for serif stacks, else sans (src/text/fonts.ts).
 import '@fontsource-variable/noto-sans-hebrew/index.css';
+import '@fontsource-variable/noto-serif-hebrew/index.css';
 import '@fontsource-variable/space-grotesk/index.css';
 import '@fontsource-variable/archivo/index.css';
 import '@fontsource/barlow/400.css';
