@@ -3,6 +3,7 @@
   "version": "2.0.0-dev",
   "private": true,
   "description": "Make transit-line posters in the browser: pick a network, routes and stops, style, export.",
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "prepare": "lefthook install",
