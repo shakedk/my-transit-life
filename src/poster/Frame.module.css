@@ -1,0 +1,37 @@
+/* The poster frame's DOM: everything is absolutely positioned from the fitted frame. */
+
+.item {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.group {
+  display: contents;
+}
+
+.line {
+  position: absolute;
+  display: block;
+  white-space: pre;
+  overflow: visible;
+  pointer-events: none;
+  /* Text sits in its line box like the canvas painter's middle baseline. */
+  font-kerning: normal;
+  text-rendering: geometricPrecision;
+}
+
+.centered {
+  position: absolute;
+  display: block;
+  text-align: center;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.legend {
+  display: contents;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}

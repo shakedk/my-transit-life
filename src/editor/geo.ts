@@ -1,0 +1,96 @@
+// Small map maths the editor needs, without a map library: ordering a route's stops and nudging
+// a stop by poster units. Fitting the view is the renderer's fitPosterView; distances and a
+// route's longest line come from the data layer's src/data/geometry.ts. Web Mercator with
+// 512-pixel tiles, the projection deck.gl, MapLibre and Mapbox use, so "zoom" means the same
+// thing everywhere.
+
+import { longestLine } from '@/data/geometry';
+import type { LonLat, MultiLineString } from '@/domain/geo';
+import type { PosterView } from '@/domain/poster';
+
+const TILE_SIZE = 512;
+const MAX_LAT = 85.051129;
+
+/** A point in Mercator "world" units at zoom 0 (0..512 across, 0..512 down). */
+function project([lon, lat]: LonLat): [number, number] {
+  const clamped = Math.max(-MAX_LAT, Math.min(MAX_LAT, lat));
+  const sin = Math.sin((clamped * Math.PI) / 180);
+  const x = ((lon + 180) / 360) * TILE_SIZE;
+  const y = (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * TILE_SIZE;
+  return [x, y];
+}
+
+function unproject([x, y]: [number, number]): LonLat {
+  const lon = (x / TILE_SIZE) * 360 - 180;
+  const n = Math.PI - (2 * Math.PI * y) / TILE_SIZE;
+  const lat = (180 / Math.PI) * Math.atan(Math.sinh(n));
+  return [wrapLon(lon), Math.max(-MAX_LAT, Math.min(MAX_LAT, lat))];
+}
+
+function wrapLon(lon: number): number {
+  if (lon >= -180 && lon <= 180) return lon;
+  return ((((lon + 180) % 360) + 360) % 360) - 180;
+}
+
+/**
+ * How far along `line` the point lies (in world units), found by projecting it onto the nearest
+ * segment. Used to sort stops in riding order.
+ */
+function distanceAlong(line: readonly LonLat[], point: LonLat): number {
+  const p = project(point);
+  let walked = 0;
+  let bestDistance = Infinity;
+  let bestAlong = 0;
+  for (let i = 1; i < line.length; i++) {
+    const from = line[i - 1];
+    const to = line[i];
+    if (!from || !to) continue;
+    const a = project(from);
+    const b = project(to);
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const lengthSq = dx * dx + dy * dy;
+    const t =
+      lengthSq === 0
+        ? 0
+        : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / lengthSq));
+    const cx = a[0] + t * dx;
+    const cy = a[1] + t * dy;
+    const d = Math.hypot(p[0] - cx, p[1] - cy);
+    if (d < bestDistance) {
+      bestDistance = d;
+      bestAlong = walked + t * Math.sqrt(lengthSq);
+    }
+    walked += Math.sqrt(lengthSq);
+  }
+  return bestAlong;
+}
+
+/** `items` sorted in riding order along the route's longest line (stable for ties). */
+export function orderAlong<T>(
+  geometry: MultiLineString,
+  items: readonly T[],
+  position: (item: T) => LonLat,
+): T[] {
+  const line = longestLine(geometry.coordinates) ?? [];
+  if (line.length < 2) return [...items];
+  return items
+    .map((item, index) => ({ item, index, along: distanceAlong(line, position(item)) }))
+    .toSorted((a, b) => a.along - b.along || a.index - b.index)
+    .map((entry) => entry.item);
+}
+
+/**
+ * `position` moved by (dx, dy) poster units on screen (x right, y down) at the poster's view: one
+ * poster unit is one pixel at POSTER_WIDTH_UNITS wide. The view's bearing turns the screen.
+ */
+export function nudgeLonLat(position: LonLat, dx: number, dy: number, view: PosterView): LonLat {
+  // At view.zoom the poster is POSTER_WIDTH_UNITS pixels wide, so a poster unit is a pixel.
+  const scale = 2 ** view.zoom;
+  const angle = (view.bearing * Math.PI) / 180;
+  // Screen to world: undo the map's rotation (bearing turns the map counter-clockwise on screen).
+  const wx = (dx * Math.cos(angle) - dy * Math.sin(angle)) / scale;
+  const wy = (dx * Math.sin(angle) + dy * Math.cos(angle)) / scale;
+  const [x, y] = project(position);
+  return unproject([x + wx, y + wy]);
+}

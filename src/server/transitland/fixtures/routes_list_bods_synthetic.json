@@ -1,0 +1,73 @@
+{
+  "routes": [
+    {
+      "agency": {
+        "agency_id": "OP5051",
+        "agency_name": "Stagecoach London",
+        "id": 9000001,
+        "onestop_id": "o-u10-stagecoachlondon"
+      },
+      "feed_version": {
+        "feed": { "id": 1341, "onestop_id": "f-bus~dft~gov~uk" },
+        "fetched_at": "2026-12-10T04:00:00.000000Z",
+        "id": 9100001,
+        "sha1": "0000000000000000000000000000000000000001"
+      },
+      "id": 900000101,
+      "onestop_id": "r-gcpv-25",
+      "route_color": null,
+      "route_id": "SYN25",
+      "route_long_name": "",
+      "route_short_name": "25",
+      "route_text_color": null,
+      "route_type": 3,
+      "route_type_basic": 3
+    },
+    {
+      "agency": {
+        "agency_id": "OP5051",
+        "agency_name": "Stagecoach London",
+        "id": 9000001,
+        "onestop_id": "o-u10-stagecoachlondon"
+      },
+      "feed_version": {
+        "feed": { "id": 1341, "onestop_id": "f-bus~dft~gov~uk" },
+        "fetched_at": "2026-12-10T04:00:00.000000Z",
+        "id": 9100001,
+        "sha1": "0000000000000000000000000000000000000001"
+      },
+      "id": 900000102,
+      "onestop_id": "r-gcpv-86",
+      "route_color": null,
+      "route_id": "SYN86",
+      "route_long_name": "",
+      "route_short_name": "86",
+      "route_text_color": null,
+      "route_type": 3,
+      "route_type_basic": 3
+    },
+    {
+      "agency": {
+        "agency_id": "SYN",
+        "agency_name": "Stagecoach London",
+        "id": 9000002,
+        "onestop_id": "o-u10-stagecoachlondon"
+      },
+      "feed_version": {
+        "feed": { "id": 99001, "onestop_id": "f-gcpv-example~london" },
+        "fetched_at": "2026-12-10T04:00:00.000000Z",
+        "id": 9100002,
+        "sha1": "0000000000000000000000000000000000000002"
+      },
+      "id": 900000201,
+      "onestop_id": "r-gcpv-x26",
+      "route_color": "CC0000",
+      "route_id": "SYNX26",
+      "route_long_name": "Croydon - Heathrow",
+      "route_short_name": "X26",
+      "route_text_color": "FFFFFF",
+      "route_type": 3,
+      "route_type_basic": 3
+    }
+  ]
+}

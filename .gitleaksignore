@@ -1,0 +1,6 @@
+# Findings gitleaks may skip, by fingerprint (commit:file:rule:line). Each needs a reason.
+# v1's old public Mapbox token (pk.*) in components/map.tsx, in history before v2 (2023, 2024).
+# It is already public in main's history, and we never rewrite history. v2 reads the token only
+# from .env.local. The owner should rotate or URL-restrict it (docs/v2/QUESTIONS.md).
+952174d4cea427bf3a1b3954625992024a7e6476:components/map.tsx:generic-api-key:92
+b2c555ffe0ed0d6c62e760ca7ef4ab189a773dc5:components/map.tsx:generic-api-key:86

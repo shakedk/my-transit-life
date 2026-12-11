@@ -1,0 +1,38 @@
+{
+  "feeds": [
+    {
+      "authorization": {
+        "info_url": "",
+        "param_name": "",
+        "type": ""
+      },
+      "id": 1341,
+      "languages": null,
+      "license": {
+        "attribution_instructions": "",
+        "attribution_text": "",
+        "commercial_use_allowed": "yes",
+        "create_derived_product": "yes",
+        "redistribution_allowed": "yes",
+        "share_alike_optional": "yes",
+        "spdx_identifier": "",
+        "url": "https://data.bus-data.dft.gov.uk/guidance/requirements/",
+        "use_without_attribution": "yes"
+      },
+      "name": "United Kingdom Department for Transport Bus Open Data Service",
+      "onestop_id": "f-bus~dft~gov~uk",
+      "spec": "GTFS",
+      "tags": null,
+      "urls": {
+        "gbfs_auto_discovery": "",
+        "mds_provider": "",
+        "realtime_alerts": "",
+        "realtime_trip_updates": "",
+        "realtime_vehicle_positions": "",
+        "static_current": "https://data.bus-data.dft.gov.uk/timetable/download/gtfs-file/all/",
+        "static_historic": [],
+        "static_planned": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "routes": [
+    {
+      "agency": {
+        "agency_id": "OP5051",
+        "agency_name": "Stagecoach London",
+        "id": 9000001,
+        "onestop_id": "o-u10-stagecoachlondon"
+      },
+      "feed_version": {
+        "feed": { "id": 1341, "onestop_id": "f-bus~dft~gov~uk" },
+        "fetched_at": "2026-12-10T04:00:00.000000Z",
+        "id": 9100001,
+        "sha1": "0000000000000000000000000000000000000001"
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [-0.1415, 51.5152],
+            [-0.13, 51.516],
+            [-0.118, 51.517]
+          ]
+        ],
+        "type": "MultiLineString"
+      },
+      "id": 900000101,
+      "onestop_id": "r-gcpv-25",
+      "route_color": null,
+      "route_id": "SYN25",
+      "route_long_name": "",
+      "route_short_name": "25",
+      "route_stops": [
+        {
+          "stop": {
+            "geometry": { "coordinates": [-0.1415, 51.5152], "type": "Point" },
+            "id": 910000001,
+            "onestop_id": "s-gcpvj0u6yt-oxfordcircus",
+            "stop_id": "SYN1",
+            "stop_name": "Oxford Circus"
+          }
+        },
+        {
+          "stop": {
+            "geometry": { "coordinates": [-0.118, 51.517], "type": "Point" },
+            "id": 910000002,
+            "onestop_id": "s-gcpvj1z4ww-holborn",
+            "stop_id": "SYN2",
+            "stop_name": "Holborn Station"
+          }
+        }
+      ],
+      "route_text_color": null,
+      "route_type": 3,
+      "route_type_basic": 3
+    }
+  ]
+}

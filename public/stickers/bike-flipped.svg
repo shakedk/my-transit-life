@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<g transform="matrix(-1 0 0 1 64 0)">
+<g fill="none" stroke="#1b1b19" stroke-width="3.2"><circle cx="15.5" cy="41" r="10.5"/><circle cx="48.5" cy="41" r="10.5"/></g>
+<path d="M15.5 41 25 24.5h17l6.5 16.5M25 24.5 33 41H15.5M42 24.5l-2.5-7h-5.5M25 24.5 22.5 19h-5" fill="none" stroke="#00a651" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="33" cy="41" r="2.6" fill="#1b1b19"/>
+</g>
+</svg>

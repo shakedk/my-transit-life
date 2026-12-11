@@ -1,0 +1,85 @@
+.page {
+  min-height: 100vh;
+  padding: 1rem 1.25rem 2rem;
+  background: #dcd8cf;
+  color: var(--color-fg);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.toolbar h1 {
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+.toolbar nav {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.toolbar a[aria-current='page'] {
+  font-weight: 700;
+}
+
+.toolbar button {
+  font: inherit;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.log {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+  flex-basis: 100%;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.card h2 {
+  font-size: 1rem;
+  margin: 0 0 0.2rem;
+}
+
+.card p {
+  font-size: 0.85rem;
+  margin: 0 0 0.6rem;
+  color: var(--color-muted);
+}
+
+.thumb {
+  box-shadow: 0 2px 14px rgb(0 0 0 / 22%);
+}
+
+.single {
+  height: calc(100vh - 7rem);
+}
+
+.single > div,
+.shot > div {
+  box-shadow: 0 2px 18px rgb(0 0 0 / 25%);
+}
+
+.shotPage {
+  height: 100vh;
+  padding: 16px;
+  background: #dcd8cf;
+}
+
+.shot {
+  height: 100%;
+}
