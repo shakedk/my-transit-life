@@ -111,6 +111,10 @@ original (simple SVGs we draw, shipped as static files) or come from an openly l
 - `route_type` uses extended GTFS codes (700 = bus, 1000 = ferry), not only 0 to 12. Map both.
 - `GET /api/v2/rest/stops?served_by_onestop_ids=<route id>` returns the route's stops
   (58 for BVG route 61).
+- **UK Bus Open Data (BODS) is hidden** until the owner registers with the DfT (2026-12-11):
+  BODS-only operators and BODS routes never reach search, routes or stops unless
+  `TRANSITLAND_ALLOW_BODS=1`. Transitland's BODS feed is `f-bus~dft~gov~uk`
+  (`src/server/transitland/bods.ts`).
 
 ## How we work tonight (orchestration)
 

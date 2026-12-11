@@ -181,7 +181,8 @@ props/params). Placeholders compile today, so every branch builds from the start
     Transitland with the `apikey` header and a timeout, page through `meta.after`, dedupe (the
     same route in several feeds or timetables), map `route_type` (basic and extended), cache
     hard (free-tier cap), rate-limit per client, and answer `apiErrorSchema` bodies with safe
-    messages.
+    messages. UK Bus Open Data (BODS) feeds stay hidden (left out of search; a 404 notice for a
+    BODS network or route) unless `TRANSITLAND_ALLOW_BODS=1` (`src/server/transitland/bods.ts`).
   - A live provider (fetches our `/api`), a sample provider (the four networks in the scratchpad
     `ref/samples/`, BVG merged into one network, with attribution), and the merged
     `getNetworkProvider()`.
