@@ -1,0 +1,92 @@
+{
+  "feeds": [
+    {
+      "authorization": {
+        "info_url": "",
+        "param_name": "",
+        "type": ""
+      },
+      "feed_state": {
+        "feed_version": {
+          "feed_version_gtfs_import": {
+            "exception_log": "",
+            "id": 701213,
+            "in_progress": false,
+            "success": true
+          },
+          "fetched_at": "2026-12-04T14:19:00.841824Z",
+          "geometry": {
+            "coordinates": [
+              [
+                [12.931404, 50.839245],
+                [11.98429, 51.47757],
+                [10.788149, 52.428731],
+                [11.044298, 53.778734],
+                [12.304809, 54.198696],
+                [12.436965, 54.239176],
+                [12.487015, 54.251016],
+                [13.510002, 54.480965],
+                [13.564057, 54.444986],
+                [14.170371, 53.949393],
+                [17.037088, 51.098078],
+                [14.80568, 50.90393],
+                [12.931404, 50.839245]
+              ]
+            ],
+            "type": "Polygon"
+          },
+          "id": 762340,
+          "sha1": "6e0bf106dfae7eff3d3c0d02677cfec91c7f51e9",
+          "url": "https://unternehmen.vbb.de/gtfs"
+        }
+      },
+      "feed_versions": [
+        {
+          "earliest_calendar_date": "2026-12-03",
+          "fetched_at": "2026-12-04T14:19:00.841824Z",
+          "id": 762340,
+          "latest_calendar_date": "2027-12-11",
+          "sha1": "6e0bf106dfae7eff3d3c0d02677cfec91c7f51e9",
+          "url": "https://unternehmen.vbb.de/gtfs"
+        },
+        {
+          "earliest_calendar_date": "2026-12-01",
+          "fetched_at": "2026-12-02T14:17:00.718231Z",
+          "id": 761245,
+          "latest_calendar_date": "2027-12-11",
+          "sha1": "3f1c28a4db0d1585caa4a2470e760c464862265c",
+          "url": "https://unternehmen.vbb.de/gtfs"
+        }
+      ],
+      "id": 731,
+      "languages": null,
+      "license": {
+        "attribution_instructions": "",
+        "attribution_text": "",
+        "commercial_use_allowed": "",
+        "create_derived_product": "yes",
+        "redistribution_allowed": "",
+        "share_alike_optional": "",
+        "spdx_identifier": "CC-BY-4.0",
+        "url": "https://unternehmen.vbb.de/digitale-services/datensaetze/",
+        "use_without_attribution": "no"
+      },
+      "name": null,
+      "onestop_id": "f-u3-günterangergüterverkehrsgmbh~coomnibusvermietungkg~fritzbeh",
+      "spec": "GTFS",
+      "tags": null,
+      "urls": {
+        "gbfs_auto_discovery": "",
+        "mds_provider": "",
+        "realtime_alerts": "",
+        "realtime_trip_updates": "",
+        "realtime_vehicle_positions": "",
+        "static_current": "https://unternehmen.vbb.de/gtfs",
+        "static_historic": [
+          "https://www.vbb.de/fileadmin/user_upload/VBB/Dokumente/API-Datensaetze/gtfs-mastscharf/GTFS.zip"
+        ],
+        "static_planned": []
+      }
+    }
+  ]
+}

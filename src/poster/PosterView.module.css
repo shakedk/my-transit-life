@@ -1,0 +1,29 @@
+/* PosterView's own defaults have zero specificity (:where), so a className from the editor can
+   set the width, shadow and the rest without fighting them. */
+
+:where(.root) {
+  display: block;
+  position: relative;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+:where(.contain) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.paper {
+  position: relative;
+  overflow: hidden;
+  /* Text in the frame never wraps on its own: fit-frame.ts decides every line break. */
+  white-space: nowrap;
+}
+
+.map {
+  position: absolute;
+  overflow: hidden;
+}

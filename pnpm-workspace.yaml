@@ -1,0 +1,24 @@
+# One app at the repo root, no sub-packages. This file holds pnpm's settings.
+
+# Supply-chain rules, applied on every install, to the lockfile's entries too.
+# No version published less than 5 days (7200 minutes) ago: most hijacked releases are caught and
+# pulled within days. Our own packages (transit-braid) and deck.gl are excluded so we can take
+# their fixes the day they ship.
+minimumReleaseAge: 7200
+minimumReleaseAgeExclude:
+  - transit-braid
+  - transit-braid-deck
+  - deck.gl
+  - '@deck.gl/*'
+# No version published with less trust than the ones before it (for example without the
+# provenance the earlier versions had: a possible account takeover).
+trustPolicy: no-downgrade
+
+# Dependency build scripts (postinstall and friends) run only for the packages listed here as
+# true. pnpm 12 calls this allow-list `allowBuilds` (it replaced `onlyBuiltDependencies`).
+# lefthook: false because `pnpm prepare` installs the git hooks itself.
+allowBuilds:
+  lefthook: false
+
+# `pnpm add` writes exact versions (no ^ or ~), so every install gets what was reviewed.
+saveExact: true

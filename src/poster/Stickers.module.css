@@ -1,0 +1,91 @@
+/* Stickers sit over the whole poster; only the stickers themselves catch the pointer. */
+
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.sticker {
+  position: absolute;
+  transform-origin: 50% 50%;
+  pointer-events: none;
+}
+
+.interactive {
+  /* A <button>: reset its own look, the sticker is the button. */
+  appearance: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  border-radius: 4px;
+}
+
+.interactive:active {
+  cursor: grabbing;
+}
+
+.interactive:focus-visible {
+  outline: 2px solid var(--color-focus, #0b5cad);
+  outline-offset: 3px;
+}
+
+.selected {
+  outline: 1.5px dashed var(--color-focus, #0b5cad);
+  outline-offset: 3px;
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.missing {
+  display: block;
+  width: 100%;
+  background: repeating-linear-gradient(45deg, rgb(0 0 0 / 8%) 0 6px, rgb(0 0 0 / 3%) 6px 12px);
+  border: 1px dashed rgb(0 0 0 / 30%);
+}
+
+.handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--color-focus, #0b5cad);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.resize {
+  right: -10px;
+  bottom: -10px;
+  cursor: nwse-resize;
+}
+
+.rotate {
+  left: calc(50% - 7px);
+  top: -30px;
+  cursor: grab;
+}
+
+.rotate::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 12px;
+  width: 1.5px;
+  height: 14px;
+  background: var(--color-focus, #0b5cad);
+}

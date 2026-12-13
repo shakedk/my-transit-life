@@ -1,0 +1,17 @@
+{
+  "format": "transit-life-samples",
+  "version": 1,
+  "networks": [
+    {
+      "network": {
+        "id": "o-u33d-berlinerverkehrsbetriebe~sample",
+        "name": "Berliner Verkehrsbetriebe",
+        "shortName": "BVG",
+        "place": "Berlin, Germany",
+        "attribution": "Data source: DELFI e.V. (www.delfi.de), via www.opendata-oepnv.de, licensed under CC BY 4.0. Contains shapes derived from OpenStreetMap, (c) OpenStreetMap contributors, available under the Open Database License. U-Bahn line colors: Verkehrsverbund Berlin-Brandenburg (VBB), unternehmen.vbb.de, CC BY 4.0.",
+        "source": "sample"
+      },
+      "files": ["berlin-ubahn.json", "berlin-tram.json", "berlin-bus.json"]
+    }
+  ]
+}

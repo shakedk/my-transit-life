@@ -1,0 +1,17 @@
+Copyright (c) 2026 Shaked Ofek. All rights reserved.
+
+This repository's source code is proprietary. It is published for reference only. No license
+is granted to use, copy, modify, merge, publish, distribute, sublicense or sell the code, or to
+run it as a service, in whole or in part, without the copyright holder's prior written
+permission.
+
+Third-party material in this repository keeps its own license and is not covered by this notice:
+
+- Dependencies installed by pnpm are under their own licenses (see each package).
+- Fonts are open-licensed (SIL Open Font License) and come from @fontsource packages.
+- Bundled sample transit data in public/samples/ is under the licenses and attribution stated in
+  public/samples/ATTRIBUTION.md.
+- Map data and tiles shown by the app (OpenStreetMap, OpenFreeMap, Mapbox) are under their
+  providers' terms.
+
+For permission requests, contact the copyright holder through https://transitlife.co.

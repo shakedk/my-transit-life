@@ -1,0 +1,33 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 100vh;
+  padding: 1rem 1.25rem 2rem;
+  background: #dcd8cf;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.toolbar h1 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.status {
+  font-size: 0.8125rem;
+  color: #55544f;
+}
+
+.poster {
+  height: calc(100vh - 6rem);
+}
+
+.poster > div {
+  box-shadow: 0 2px 18px rgb(0 0 0 / 25%);
+}

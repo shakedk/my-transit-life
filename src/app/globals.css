@@ -1,0 +1,38 @@
+/* App-wide base styles. Components style themselves with CSS Modules (*.module.css). */
+
+:root {
+  --font-ui: 'Inter Variable', system-ui, sans-serif;
+  --color-bg: #fafaf7;
+  --color-fg: #1d1d1b;
+  --color-muted: #5c5c57;
+  --color-border: #d9d6cc;
+  --color-accent: #0b5cad;
+  --color-focus: #0b5cad;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-ui);
+  color: var(--color-fg);
+  background: var(--color-bg);
+  line-height: 1.5;
+}
+
+/* A visible keyboard focus ring everywhere (accessibility). */
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}

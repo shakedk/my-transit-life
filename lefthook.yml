@@ -1,0 +1,15 @@
+# Runs fast checks on the files you're committing. CI runs the full set (`pnpm check`) on every PR.
+glob_matcher: doublestar
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: format TS/JSON/MD/YAML
+      glob: '**/*.{ts,tsx,js,mjs,json,jsonc,md,yml,yaml}'
+      run: pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+    - name: lint TS
+      glob: '**/*.{ts,tsx,js,mjs}'
+      run: pnpm exec oxlint --type-aware --deny-warnings {staged_files}
+    - name: scan for secrets
+      run: gitleaks git --pre-commit --staged --redact --no-banner

@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No permissions by default: each job asks for what it needs, which is only to read the repo.
+permissions: {}
+
+# A new push to a pull request cancels the runs it replaces; runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  app:
+    name: Format, lint, types, tests, build and e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      # The dev pages e2e drives (/dev/poster, /dev/export) are off in production builds.
+      TRANSIT_LIFE_DEV_PAGES: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # pnpm/action-setup reads the pnpm version from package.json "packageManager".
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Chromium for the *.browser.test.* unit tests (Vitest browser mode) and the e2e tests.
+      - run: pnpm exec playwright install --with-deps chromium
+      # No secrets here: the app and every test run on the bundled sample data and the plain
+      # background, with no Transitland key and no Mapbox token.
+      - run: pnpm check:app
+      - name: Upload e2e report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: playwright-report/
+          retention-days: 7
+
+  secrets:
+    name: Secret scan (full history)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned gitleaks (SHA-256 verified)
+        run: |
+          TOOLS_BIN="$RUNNER_TEMP/bin" scripts/install-tools.sh gitleaks
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      # .gitleaksignore lists the findings in v1's history that are known and accepted.
+      - run: gitleaks git --redact --no-banner --verbose .
+
+  workflows:
+    name: Workflow lint (zizmor)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned zizmor (SHA-256 verified)
+        run: |
+          TOOLS_BIN="$RUNNER_TEMP/bin" scripts/install-tools.sh zizmor
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      # Online audits too (impostor commits, pins that don't match their version comment,
+      # known-vulnerable actions), with this job's read-only token.
+      - run: scripts/lint-workflows.sh --online
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  audit:
+    name: npm advisories
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      # Reads pnpm-lock.yaml; no install needed. Every package, dev tools included.
+      - run: pnpm audit
