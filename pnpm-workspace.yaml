@@ -1,0 +1,9 @@
+# Supply-chain rule, applied on every install and to the lockfile's entries: no version
+# published less than 7 days ago (matches Dependabot's cooldown).
+minimumReleaseAge: 10080
+
+# Install scripts we don't need: core-js-pure only prints a message; protobufjs only checks its
+# CLI version.
+allowBuilds:
+  core-js-pure: false
+  protobufjs: false

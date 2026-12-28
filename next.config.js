@@ -1,5 +1,1 @@
-module.exports = {
-  serverRuntimeConfig: {
-      PROJECT_ROOT: __dirname
-  }
-}
+module.exports = {};
