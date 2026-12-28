@@ -1,8 +1,11 @@
-/* eslint-disable react/prop-types */
 import React from 'react';
 import { Badge } from "theme-ui";
-import PropTypes from "prop-types";
-const TransitLifeCredit = (props) => {
+interface TransitLifeCreditProps {
+  creditFontSize?: number | string;
+  font?: string;
+}
+
+const TransitLifeCredit = (props: TransitLifeCreditProps) => {
   const { creditFontSize, font } = props;
   return (
     <Badge
@@ -22,8 +25,4 @@ const TransitLifeCredit = (props) => {
   );
 };
 
-TransitLifeCredit.prototype = {
-  fontSize: PropTypes.string,
-  font: PropTypes.string,
-};
 export default TransitLifeCredit;

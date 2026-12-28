@@ -18,8 +18,6 @@ import styles from "./map.module.css";
 import StopLabel from "./stopLabel";
 import axios from "axios";
 import { Icon } from "leaflet";
-import PropTypes from "prop-types";
-import { StopType } from "./stopLabel";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- typed loosely until the map rewrite (round 6) */
 interface RouteMapProps {
@@ -528,82 +526,6 @@ const RouteMap = ({
   );
 };
 
-RouteMap.prototypes = {
-  // Should be [number, number][]
-  multiPolyLine: PropTypes.arrayOf(
-    PropTypes.arrayOf(
-      PropTypes.arrayOf(function (props, propName) {
-        if (
-          !Array.isArray(props.TWO_NUMBERS) ||
-          props.TWO_NUMBERS.length != 2 ||
-          !props.TWO_NUMBERS.every(Number.isInteger)
-        ) {
-          return new Error(`${propName} needs to be an array of two numbers`);
-        }
-
-        return null;
-      })
-    )
-  ),
-  patterns: PropTypes.arrayOf(
-    PropTypes.shape({
-      type: PropTypes.string,
-      properties: PropTypes.shape({
-        route_id: PropTypes.string.isRequired,
-        agency_id: PropTypes.string,
-        route_short_name: PropTypes.string.isRequired,
-        route_long_name: PropTypes.string.isRequired,
-        route_desc: PropTypes.string,
-        route_type: PropTypes.string,
-        route_color: PropTypes.string,
-      }),
-      geometry: PropTypes.shape({
-        type: PropTypes.string,
-        coordinates: PropTypes.arrayOf(
-          PropTypes.arrayOf(function (props, propName) {
-            if (
-              !Array.isArray(props.TWO_NUMBERS) ||
-              props.TWO_NUMBERS.length != 2 ||
-              !props.TWO_NUMBERS.every(Number.isInteger)
-            ) {
-              return new Error(
-                `${propName} needs to be an array of two numbers`
-              );
-            }
-
-            return null;
-          })
-        ),
-      }),
-    })
-  ),
-  stops: PropTypes.arrayOf(StopType).isRequired,
-  backgroundColor: PropTypes.string,
-  tileLayerName: PropTypes.oneOf(["StamenToner", null]),
-  pathColor: PropTypes.string,
-  pathWeight: PropTypes.number || null,
-  mapZoom: PropTypes.number,
-  font: PropTypes.string,
-  showGeoLayer: PropTypes.bool,
-  smoothFactor: PropTypes.number,
-  showMarkers: PropTypes.bool,
-  stopFontSize: PropTypes.number,
-  stopFontColor: PropTypes.string,
-  stopIDsToDisplayFromConfig: PropTypes.array,
-  mapOpacity: PropTypes.number,
-  stopCircleSize: PropTypes.number,
-  stopBackgroundColor: PropTypes.string,
-  isSingleDot: PropTypes.bool,
-  isSimpleDot: PropTypes.bool,
-  isInEditMode: PropTypes.bool,
-  isPrintMode: PropTypes.bool,
-  stopDataFromDB: PropTypes.any,
-  posterID: PropTypes.string,
-  displsyedPatternsFromDB: PropTypes.any,
-  routeOverlayPatternNumber: PropTypes.number || null,
-  routeOverlayPatternColor: PropTypes.string,
-  showStopLabels: PropTypes.bool,
-};
 
 
 export default RouteMap;

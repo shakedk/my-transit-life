@@ -1,5 +1,4 @@
 /* eslint-disable react/react-in-jsx-scope */
-import PropTypes from "prop-types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Textarea } from "theme-ui";
 import Color from "color";
@@ -8,6 +7,41 @@ import { Marker, Tooltip } from "react-leaflet";
 import { Icon, LatLngExpression } from "leaflet";
 
 import styles from "./stopLabel.module.css";
+
+export interface IGtfsStop {
+  stop_lat: number;
+  stop_lon: number;
+  stop_id: string;
+  stop_name: string;
+}
+
+interface StopLabelProps {
+  posterID?: string;
+  showStopLabels?: boolean;
+  stopModifiedName: string;
+  stopPropetiesChanedHandler: (
+    posterID: string,
+    stopID: string,
+    labelLat: number,
+    labelLon: number,
+    labelWidth: number,
+    labelHeight: number,
+    stopOriginalName: string,
+    stopModifiedName: string
+  ) => void;
+  stop?: IGtfsStop;
+  stopOriginalName: string;
+  markerLat: number;
+  markerLon: number;
+  labelWidthFromDB?: number;
+  labelHeightFromDB?: number;
+  font: string;
+  fontSize?: number;
+  stopFontColor?: string;
+  stopBackgroundColor?: string;
+  isInEditMode: boolean;
+}
+
 const StopLabel = ({
   posterID,
   showStopLabels,
@@ -25,7 +59,7 @@ const StopLabel = ({
   stopBackgroundColor,
 
   isInEditMode,
-}) => {
+}: StopLabelProps) => {
   // CHANGE ANY!
   // CHANGE ANY!
   // CHANGE ANY!
@@ -199,27 +233,4 @@ const StopLabel = ({
   );
 };
 
-export const StopType = PropTypes.shape({
-  stop_lat: PropTypes.number.isRequired,
-  stop_lon: PropTypes.number.isRequired,
-  stop_id: PropTypes.string.isRequired,
-  stop_name: PropTypes.string.isRequired,
-});
-
-StopLabel.propTypes = {
-  stopModifiedName: PropTypes.string.isRequired,
-  stopPropetiesChanedHandler: PropTypes.func.isRequired,
-  stop: StopType,
-  posterID: PropTypes.string,
-  showStopLabels: PropTypes.bool,
-  stopOriginalName: PropTypes.string.isRequired,
-
-  markerLat: PropTypes.number.isRequired,
-  markerLon: PropTypes.number.isRequired,
-  labelWidthFromDB: PropTypes.number,
-  labelHeightFromDB: PropTypes.number,
-  font: PropTypes.string.isRequired,
-  stopBackgroundColor: PropTypes.string,
-  isInEditMode: PropTypes.bool.isRequired,
-};
 export default StopLabel;
