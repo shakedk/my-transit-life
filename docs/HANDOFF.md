@@ -14,27 +14,27 @@ ASD-STE100 style, ask before each commit/PR unless told otherwise).
 
 ## PR stack (all open, each based on the one before; merge in order)
 
-| PR    | Round                                | Branch                  |
-| ----- | ------------------------------------ | ----------------------- |
-| #7    | 1a pnpm, remove unused deps          | chore/1a-cleanup        |
-| #8    | 1a.5 green build                     | chore/1a5-green-build   |
-| #9    | 1b Next 16 + React 19                | chore/1b-next16-react19 |
-| #10   | 1c library majors                    | chore/1c-library-majors |
-| #11   | 1d Biome, Vitest, lefthook, TS 7     | chore/1d-tooling        |
-| #12   | 1e TanStack Query                    | feat/1e-tanstack-query  |
-| #13   | 1f strict TS                         | chore/1f-strict-ts      |
-| #14   | 2 App Router                         | feat/2-app-router       |
-| #15   | 3 route handlers + Zod               | fix/3-poster-api        |
-| #16   | 4 Google sign-in, `__session` cookie | feat/4-accounts         |
-| #17   | 5a ownership, poster model           | feat/5a-ownership       |
-| #18   | 5b `/posters/[id]`, My posters       | feat/5b-poster-urls     |
-| #19   | 5c migration script                  | feat/5c-migration       |
-| #20   | 7 env check at start-up              | feat/7-config           |
-| #21   | 8 emulator + e2e tests, CI           | ci/8-tests-ci           |
-| #22   | 6a A0 print test                     | lab/6a-print-test       |
-| #23   | 6b WebGL map behind `?map=gl`        | feat/6b-gl-map          |
-| #24   | 6c braided patterns                  | feat/6c-braid           |
-| (new) | 6d stops and labels, part 1          | feat/6d-stops           |
+| PR          | Round                                | Branch                  |
+| ----------- | ------------------------------------ | ----------------------- |
+| #7          | 1a pnpm, remove unused deps          | chore/1a-cleanup        |
+| #8          | 1a.5 green build                     | chore/1a5-green-build   |
+| #9          | 1b Next 16 + React 19                | chore/1b-next16-react19 |
+| #10         | 1c library majors                    | chore/1c-library-majors |
+| #11         | 1d Biome, Vitest, lefthook, TS 7     | chore/1d-tooling        |
+| #12         | 1e TanStack Query                    | feat/1e-tanstack-query  |
+| #13         | 1f strict TS                         | chore/1f-strict-ts      |
+| #14         | 2 App Router                         | feat/2-app-router       |
+| #15         | 3 route handlers + Zod               | fix/3-poster-api        |
+| #16         | 4 Google sign-in, `__session` cookie | feat/4-accounts         |
+| #17         | 5a ownership, poster model           | feat/5a-ownership       |
+| #18         | 5b `/posters/[id]`, My posters       | feat/5b-poster-urls     |
+| #19         | 5c migration script                  | feat/5c-migration       |
+| #20         | 7 env check at start-up              | feat/7-config           |
+| #21         | 8 emulator + e2e tests, CI           | ci/8-tests-ci           |
+| #22         | 6a A0 print test                     | lab/6a-print-test       |
+| #23         | 6b WebGL map behind `?map=gl`        | feat/6b-gl-map          |
+| #24         | 6c braided patterns                  | feat/6c-braid           |
+| #25 (draft) | 6d stops and labels, part 1          | feat/6d-stops           |
 
 Rounds 7 and 8 were done before 6 on purpose.
 
