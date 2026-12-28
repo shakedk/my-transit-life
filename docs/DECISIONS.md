@@ -5,57 +5,61 @@ Agreed on 2026-12-28. Each decision names the main alternative and why we chose 
 ## Product
 
 - **Users:** many users with accounts. Each poster has one owner. Only the owner can change or
-  delete it. *Alternative:* a single editor. *Why not:* the app must serve many users.
-- **Hosting:** Firebase App Hosting. *Alternative:* Vercel. *Why not:* App Hosting runs in the same
+  delete it. _Alternative:_ a single editor. _Why not:_ the app must serve many users.
+- **Hosting:** Firebase App Hosting. _Alternative:_ Vercel. _Why not:_ App Hosting runs in the same
   Google project as Auth and Firestore, so the server needs no service-account secrets.
 
 ## Architecture
 
 - **Router:** Next.js App Router, step by step. Round 1 upgrades on the Pages Router. Round 2
-  moves the poster pages to server components. *Alternative:* stay on the Pages Router. *Why
-  not:* new Next.js features target the App Router.
+  moves the poster pages to server components. _Alternative:_ stay on the Pages Router. _Why
+  not:_ new Next.js features target the App Router.
 - **Data fetch:** server components and route handlers call the data layer directly. No page
-  fetches its own API over HTTP. *Alternative:* a `BASE_URL` setting. *Why not:* it needs a value
+  fetches its own API over HTTP. _Alternative:_ a `BASE_URL` setting. _Why not:_ it needs a value
   per environment and adds a network hop.
 - **Database access:** server only, through the Firebase Admin SDK. Firestore rules deny all
-  client access. *Alternative:* the browser uses Firestore directly, with rules. *Why not:* the
+  client access. _Alternative:_ the browser uses Firestore directly, with rules. _Why not:_ the
   auth logic then lives in rules, which are harder to test.
 - **Auth:** the user signs in with the Firebase client SDK. The server swaps the ID token for an
-  httpOnly session cookie. *Alternative:* an ID token on each request. *Why not:* server-rendered
+  httpOnly session cookie. _Alternative:_ an ID token on each request. _Why not:_ server-rendered
   pages cannot see the user without extra work.
 - **Client data:** TanStack Query on top of `fetch`. Reads pass an abort signal. Saves for one
-  poster run in order (mutation scope). *Alternative:* axios. *Why not:* our calls are simple, and
+  poster run in order (mutation scope). _Alternative:_ axios. _Why not:_ our calls are simple, and
   axios adds no value over `fetch`.
 - **Validation:** Zod 4 at each API boundary and for each Firestore document. Types come from the
-  schemas. *Alternative:* Valibot. *Why not:* Zod has more integrations and examples.
+  schemas. _Alternative:_ Valibot. _Why not:_ Zod has more integrations and examples.
 
 ## Data model
 
 - `users/{uid}`: profile data.
 - `posters/{id}`: `ownerId`, `layout`, `networkId`, `routeId`, `stops{}`, `patterns{}`,
   `elements{}`, `createdAt`, `updatedAt`. The URL is `/posters/{id}`.
-- The global slug (`posterType` + `routeID`) goes away. *Alternative:* a readable slug per user.
-  *Why not:* it needs uniqueness checks and rename handling.
+- The global slug (`posterType` + `routeID`) goes away. _Alternative:_ a readable slug per user.
+  _Why not:_ it needs uniqueness checks and rename handling.
 - A one-off script moves the existing posters to the owner's account.
 
 ## Map
 
 - **Stack:** deck.gl, react-map-gl, and a mapbox-gl basemap, with the `transit-braid-deck` layer.
-  Leaflet and Stadia go away. *Alternative:* Mapbox GL layers without deck.gl. *Why not:* the braid
+  Leaflet and Stadia go away. _Alternative:_ Mapbox GL layers without deck.gl. _Why not:_ the braid
   layer and GPU speed for many routes.
 - **Risk:** WebGL prints as pixels, but Leaflet SVG did not. The first map PR is an A0 print test.
 - **Tiles:** Mapbox only. The token accepts only our domains.
 
 ## Tooling
 
-- **Package manager:** pnpm, with a 7-day minimum release age. *Alternative:* Yarn 1. *Why not:*
+- **Package manager:** pnpm, with a 7-day minimum release age. _Alternative:_ Yarn 1. _Why not:_
   Yarn 1 gets only maintenance fixes.
-- **Lint and format:** Biome. *Alternative:* ESLint and Prettier. *Why not:* two tools, slower, and
+- **Lint and format:** Biome. _Alternative:_ ESLint and Prettier. _Why not:_ two tools, slower, and
   typescript-eslint limits the TypeScript version.
-- **Types:** TypeScript `strict` and `noUncheckedIndexedAccess`. Version 6.0, unless Next 16 works
-  with TypeScript 7.
+- **Types:** TypeScript 7 (native compiler; Next 16 type-checks with it). `strict` and
+  `noUncheckedIndexedAccess` from round 1f. _Alternative:_ TypeScript 6. _Why not:_ 6 is the last
+  JS-based line, and TypeScript 7 checks much faster.
+- **Lint rules:** three React rules are warnings until rounds 2 and 6 (`useExhaustiveDependencies`,
+  `noComponentHookFactories`, `useHookAtTopLevel`). Fixing them earlier would change runtime
+  behavior in code that those rounds rewrite.
 - **Tests:** Vitest and Testing Library for units. Integration tests on the Firestore and Auth
-  emulators. Playwright for e2e and the A0 print test. *Alternative:* Jest. *Why not:* Jest needs
+  emulators. Playwright for e2e and the A0 print test. _Alternative:_ Jest. _Why not:_ Jest needs
   extra setup for ESM-only packages.
 - **Guardrails:** a lefthook pre-commit hook, GitHub Actions CI, and Dependabot with a 7-day
   cooldown.
@@ -69,6 +73,7 @@ Agreed on 2026-12-28. Each decision names the main alternative and why we chose 
    - 1c: major library upgrades.
    - 1d: tooling (Biome, TypeScript, Vitest).
    - 1e: TanStack Query in place of axios.
+   - 1f: strict TypeScript. `map.tsx` and `stopLabel.tsx` get `// @ts-nocheck` until round 6.
 2. Remove the `server` URL. Move the poster pages to the App Router.
 3. Fix the poster API (double response, 405 for unknown methods).
 4. Accounts with Firebase Auth.
