@@ -12,7 +12,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test:watch": "vitest",
     "check": "biome check . && next typegen && tsc --noEmit && vitest run",
-    "prepare": "lefthook install"
+    "prepare": "lefthook install",
+    "migrate:posters": "tsx scripts/migrate-posters.mts"
   },
   "dependencies": {
     "@emotion/cache": "^11.14.0",
@@ -46,6 +47,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^31.3.0",
     "lefthook": "^2.3.3",
+    "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },

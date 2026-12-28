@@ -7,6 +7,11 @@ describe("findPosterLayout", () => {
     expect(findPosterLayout("posterGeoLogoA0")).toBe("posterGeoLogoA0");
   });
 
+  it("accepts old names without the poster prefix", () => {
+    expect(findPosterLayout("GeoLogoA0")).toBe("posterGeoLogoA0");
+    expect(findPosterLayout("BigFrameNoLogo")).toBe("posterBigFrameNoLogo");
+  });
+
   it("returns undefined for an unknown layout", () => {
     expect(findPosterLayout("posterNope")).toBeUndefined();
   });
