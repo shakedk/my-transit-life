@@ -3,8 +3,10 @@
 minimumReleaseAge: 10080
 
 # Install scripts we don't need: core-js-pure only prints a message; protobufjs only checks its
-# CLI version; @firebase/util only writes auto-config defaults for the browser SDK.
+# CLI version; @firebase/util only writes auto-config defaults for the browser SDK; lefthook's
+# hooks are installed by our own `prepare` script instead.
 allowBuilds:
-  '@firebase/util': false
+  "@firebase/util": false
   core-js-pure: false
+  lefthook: false
   protobufjs: false
