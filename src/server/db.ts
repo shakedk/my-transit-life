@@ -1,40 +1,48 @@
 import "server-only";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
   type App,
+  applicationDefault,
   cert,
   getApps,
   initializeApp,
-  type ServiceAccount,
 } from "firebase-admin/app";
 import { type Firestore, getFirestore } from "firebase-admin/firestore";
 
-/** The service account: a local key file in development, env vars elsewhere. */
-function serviceAccount(): ServiceAccount {
-  if (process.env.NODE_ENV === "development") {
-    const keyFile = path.join(
-      process.cwd(),
-      "src/lib/db/serviceAccountKey.json",
-    );
-    const key = JSON.parse(readFileSync(keyFile, "utf8"));
-    return {
+const DEV_KEY_FILE = path.join(
+  process.cwd(),
+  "src/lib/db/serviceAccountKey.json",
+);
+
+/**
+ * How the server signs in to Google, in this order: the local key file (for
+ * development), the SERVICE_ACCOUNT_* env vars, or Application Default
+ * Credentials (Firebase App Hosting and other Google runtimes).
+ */
+function credential() {
+  if (existsSync(DEV_KEY_FILE)) {
+    const key = JSON.parse(readFileSync(DEV_KEY_FILE, "utf8"));
+    return cert({
       projectId: key.project_id,
       clientEmail: key.client_email,
       privateKey: key.private_key,
-    };
+    });
   }
-  return {
-    projectId: process.env.SERVICE_ACCOUNT_PROJECT_ID,
-    clientEmail: process.env.SERVICE_ACCOUNT_CLIENT_EMAIL,
-    // Env vars often hold the key with escaped newlines.
-    privateKey: process.env.SERVICE_ACCOUNT_PRIVATE_KEY?.replace(/\\n/g, "\n"),
-  };
+  if (process.env.SERVICE_ACCOUNT_PRIVATE_KEY) {
+    return cert({
+      projectId: process.env.SERVICE_ACCOUNT_PROJECT_ID,
+      clientEmail: process.env.SERVICE_ACCOUNT_CLIENT_EMAIL,
+      // Env vars often hold the key with escaped newlines.
+      privateKey: process.env.SERVICE_ACCOUNT_PRIVATE_KEY.replace(/\\n/g, "\n"),
+    });
+  }
+  return applicationDefault();
 }
 
 /** The Admin SDK app. Starts on first use. */
 export function getAdminApp(): App {
-  return getApps()[0] ?? initializeApp({ credential: cert(serviceAccount()) });
+  return getApps()[0] ?? initializeApp({ credential: credential() });
 }
 
 /** The Firestore database. */

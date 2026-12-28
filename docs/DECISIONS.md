@@ -90,6 +90,8 @@ Agreed on 2026-12-28. Each decision names the main alternative and why we chose 
    - 6b: Mapbox basemap.
    - 6c: braided routes.
    - 6d: stops, labels, and drag editing.
-7. `.env.example`, and fail fast when a setting is missing.
+7. `.env.example`, and fail fast when a setting is missing: `instrumentation.ts` checks the
+   environment with Zod at start-up. The server signs in to Google with the dev key file, then
+   `SERVICE_ACCOUNT_*`, then Application Default Credentials (App Hosting).
 8. Tests and CI.
 9. Deploy on Firebase App Hosting.
