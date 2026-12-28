@@ -1,7 +1,12 @@
 import React, { useState, useEffect } from "react";
 import Select from "react-select";
-import { IRoute, IRouteData } from "../../src/types";
+import { IRoute } from "../../src/types";
 import axios from "axios";
+
+interface Option {
+  value: string;
+  label: string;
+}
 
 interface RouteSelectorProps {
   networkId: string;
@@ -9,8 +14,8 @@ interface RouteSelectorProps {
 
 const RouteSelector = ({ networkId }: RouteSelectorProps) => {
   const [ptRoutes, setPtRoutes] = useState<IRoute[]>([]);
-  const [selectedRoute, setSelectedRoute] = useState<IRoute | null>(null);
-  const [routeData, setRouteData] = useState<IRouteData | null>(null);
+  const [selectedRoute, setSelectedRoute] = useState<Option | null>(null);
+  const [routeData, setRouteData] = useState<IRoute | null>(null);
 
   useEffect(() => {
     const fetchRoutes = async (networkId: string) => {
@@ -31,7 +36,7 @@ const RouteSelector = ({ networkId }: RouteSelectorProps) => {
 
   const fetchRouteData = async (routeId: string) => {
     try {
-      const res = await axios.get<IRouteData>(
+      const res = await axios.get<IRoute>(
         `/api/dataProvider/routeData?routeId=${routeId}`
       );
       
@@ -41,7 +46,7 @@ const RouteSelector = ({ networkId }: RouteSelectorProps) => {
     }
   };
 
-  const handleRouteChange = (selectedOption: any) => {
+  const handleRouteChange = (selectedOption: Option | null) => {
     setSelectedRoute(selectedOption);
     if (selectedOption) {
       fetchRouteData(selectedOption.value);
@@ -50,7 +55,7 @@ const RouteSelector = ({ networkId }: RouteSelectorProps) => {
     }
   };
 
-  const routeOptions = ptRoutes.map((route) => ({
+  const routeOptions: Option[] = ptRoutes.map((route) => ({
     value: route.routeId,
     label: route.routeName,
   }));

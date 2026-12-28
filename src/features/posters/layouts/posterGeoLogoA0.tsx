@@ -2,10 +2,10 @@
 /* eslint-disable react/prop-types */
 import { Badge, Image, Textarea } from "theme-ui";
 import styles from "./posterGeoLogoA0.module.css";
-import { useMap } from "./utils";
+import { useMap } from "../utils";
 
-import TransitLifeCredit from "../../components/tranitLifeCredit";
-import CustomDrag from "../../src/utils/CustomDrag";
+import TransitLifeCredit from "../../../../components/tranitLifeCredit";
+import CustomDrag from "../../../utils/CustomDrag";
 
 export default function Page({
   routeData,

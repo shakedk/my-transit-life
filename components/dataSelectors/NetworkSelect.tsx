@@ -3,13 +3,18 @@ import axios from "axios";
 import Select from "react-select";
 import { IPtNetwork } from "../../src/types";
 
+interface Option {
+  value: string;
+  label: string;
+}
+
 interface NetworkSelectProps {
-  onSelectChange: (selectedNetwork: IPtNetwork) => void;
+  onSelectChange: (selectedNetwork: IPtNetwork | null) => void;
 }
 
 const NetworkSelect = ({ onSelectChange }: NetworkSelectProps) => {
   const [ptNetworks, setPtNetworks] = useState<IPtNetwork[]>([]);
-  const [selectedNetwork, setSelectedNetwork] = useState<IPtNetwork | null>(null);
+  const [selectedNetwork, setSelectedNetwork] = useState<Option | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   useEffect(() => {
@@ -27,8 +32,8 @@ const NetworkSelect = ({ onSelectChange }: NetworkSelectProps) => {
     fetchData();
   }, []);
 
-  const handleSelectChange = (selectedOption: any) => {
-    const selectedNetworkId = selectedOption.value;
+  const handleSelectChange = (selectedOption: Option | null) => {
+    const selectedNetworkId = selectedOption?.value;
     const selectedNetwork = ptNetworks.find(
       (network) => network.networkId === selectedNetworkId
     );
@@ -36,7 +41,7 @@ const NetworkSelect = ({ onSelectChange }: NetworkSelectProps) => {
     onSelectChange(selectedNetwork || null);
   };
 
-  const options = ptNetworks.map((network) => ({
+  const options: Option[] = ptNetworks.map((network) => ({
     value: network.networkId,
     label: network.networkName,
   }));

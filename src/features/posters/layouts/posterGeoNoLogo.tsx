@@ -7,8 +7,8 @@ import React from 'react';
 // import styles from "./posterGeoNoLogoA0.module.module.css";
 // import styles from "./posterGeoNoLogoA0.module.module.css";
 
-import TransitLifeCredit from "../../components/tranitLifeCredit";
-import { useMap } from "./utils";
+import TransitLifeCredit from "../../../../components/tranitLifeCredit";
+import { useMap } from "../utils";
 
 export default function Page({
   routeData,

@@ -28,7 +28,7 @@ export const useMap = () => {
   const map = React.useMemo(
     () =>
       dynamic(
-        () => import("../../../components/map"), // replace '@components/map' with your component's location
+        () => import("../../../components/map"),
         {
           loading: () => <p>A map is loading</p>,
           ssr: false, // This line is important. It's what prevents server-side render

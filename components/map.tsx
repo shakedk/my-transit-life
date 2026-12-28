@@ -1,5 +1,5 @@
 /* eslint-disable react/react-in-jsx-scope */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LayerGroup,
   LayersControl,
@@ -13,13 +13,48 @@ import {
 
 import "leaflet/dist/leaflet.css";
 import { useRouter } from "next/router";
-import { getPosterIDInDB } from "../pages/posters/utils";
+import { getPosterIDInDB } from "../src/features/posters/utils";
 import styles from "./map.module.css";
 import StopLabel from "./stopLabel";
 import axios from "axios";
 import { Icon } from "leaflet";
 import PropTypes from "prop-types";
 import { StopType } from "./stopLabel";
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- typed loosely until the map rewrite (round 6) */
+interface RouteMapProps {
+  multiPolyLine?: any;
+  patterns?: any;
+  stops: any;
+  backgroundColor?: string;
+  mapOpacity?: number;
+  tileLayerName?: string;
+  pathColor?: string;
+  pathWeight?: number;
+  mapZoom?: number;
+  font?: string;
+  showGeoLayer?: boolean;
+  smoothFactor?: number;
+  showMarkers?: boolean;
+  isInEditMode?: boolean;
+  stopFontSize?: number;
+  stopFontColor?: string;
+  stopFont?: string;
+  stopIDsToDisplayFromConfig?: any;
+  stopColor?: string;
+  stopCircleSize?: number;
+  stopBackgroundColor?: string;
+  isSingleDot?: boolean;
+  isSimpleDot?: boolean;
+  isPrintMode?: boolean;
+  stopDataFromDB?: any;
+  posterID?: string;
+  displsyedPatternsFromDB?: any;
+  routeOverlayPatternNumber?: number;
+  routeOverlayPatternColor?: string;
+  showStopLabels?: boolean;
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 const RouteMap = ({
   multiPolyLine,
@@ -52,7 +87,7 @@ const RouteMap = ({
   routeOverlayPatternNumber,
   routeOverlayPatternColor,
   showStopLabels,
-}) => {
+}: RouteMapProps) => {
   /**
    * Lat Lon markers, leave here for testing lat lon vs. xy positions
    */
@@ -94,7 +129,7 @@ const RouteMap = ({
     AlidadeSmooth:
       "https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png",
     Mapbox:
-      "https://api.mapbox.com/styles/v1/shakedk/clqbhnool00ab01pj57js18y6/tiles/256/{z}/{x}/{y}@2x?access_token=pk.eyJ1Ijoic2hha2VkayIsImEiOiJjbG9qMTZjajEwMTRtMmtwN2F0Mzk0OWVwIn0.VkgbKa4iLFUFERkCOqJC9g",
+      `https://api.mapbox.com/styles/v1/shakedk/clqbhnool00ab01pj57js18y6/tiles/256/{z}/{x}/{y}@2x?access_token=${process.env.NEXT_PUBLIC_MAPBOX_TOKEN}`,
   };
   
   const getTileLayer = (tileLayerName) => (
@@ -450,10 +485,9 @@ const RouteMap = ({
           </LayersControl>
         )}
         {patterns &&
-          patterns.map((pattern) =>
-            // displsyedPatternsFromDB[pattern.properties.route_id]?.toDisplay ?
-            true ? (
-              <>
+          // TODO: filter by displsyedPatternsFromDB[pattern.properties.route_id]?.toDisplay
+          patterns.map((pattern) => (
+              <Fragment key={pattern.properties.route_id}>
                 <Polyline
                   pathOptions={{
                     color: "snow",
@@ -475,9 +509,8 @@ const RouteMap = ({
                   ])}
                   smoothFactor={smoothFactor}
                 />
-              </>
-            ) : null
-          )}
+              </Fragment>
+            ))}
         {/* Print Mode Stops */}
         {isPrintMode &&
           showStopLabels &&

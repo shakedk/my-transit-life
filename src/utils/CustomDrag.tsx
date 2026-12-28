@@ -3,7 +3,7 @@ import axios from "axios";
 import { useRouter } from "next/router";
 import React, { useEffect, useState } from "react";
 import Draggable from "react-draggable";
-import { getPosterIDInDB } from "../../pages/posters/utils";
+import { getPosterIDInDB } from "../features/posters/utils";
 
 
 const CustomDrag = (props) => {

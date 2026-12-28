@@ -2,8 +2,8 @@ import { Badge, Image } from "theme-ui";
 import React from 'react';
 import styles from "./posterFullMapLogo.module.css";
 
-import TransitLifeCredit from "../../components/tranitLifeCredit";
-import { useMap } from "./utils";
+import TransitLifeCredit from "../../../../components/tranitLifeCredit";
+import { useMap } from "../utils";
 
 export default function Page({ routeData, routeDesignConfig, isInEditMode, isPrintMode,
   stopDataFromDB,

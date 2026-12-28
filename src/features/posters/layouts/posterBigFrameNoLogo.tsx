@@ -1,8 +1,8 @@
 import { Badge } from "theme-ui";
 import styles from "./posterBigFrameNoLogo.module.css";
 import React from 'react';
-import TransitLifeCredit from "../../components/tranitLifeCredit";
-import { useMap } from "./utils";
+import TransitLifeCredit from "../../../../components/tranitLifeCredit";
+import { useMap } from "../utils";
 
 export default function Page({
   routeData,
