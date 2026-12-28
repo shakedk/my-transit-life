@@ -1,4 +1,3 @@
-import axios from "axios";
 import Head from "next/head";
 import { useRouter } from "next/router";
 import React, {
@@ -13,16 +12,18 @@ import DataSelector from "../../components/dataSelectors/DataSelector";
 import EditToggle from "../../components/editToggle";
 import OpenForPrintButton from "../../components/printButton";
 import { server } from "../../config";
+import {
+  usePoster,
+  usePosterId,
+  useSavePoster,
+} from "../../src/features/posters/api";
 import PosterBigFrameNoLogo from "../../src/features/posters/layouts/posterBigFrameNoLogo";
 import PosterFullMapLogo from "../../src/features/posters/layouts/posterFullMapLogo";
 import PosterGeoLogo from "../../src/features/posters/layouts/posterGeoLogo";
 import PosterGeoLogoA0 from "../../src/features/posters/layouts/posterGeoLogoA0";
 import PosterGeoLogoHorizontal from "../../src/features/posters/layouts/posterGeoLogoHorizontal";
 import PosterGeoNoLogo from "../../src/features/posters/layouts/posterGeoNoLogo";
-import {
-  createPosterInDB,
-  getPosterIDInDB,
-} from "../../src/features/posters/utils";
+import { readPatternSelection } from "../../src/features/posters/patterns";
 import { IPattern } from "../../src/types";
 
 export async function getServerSideProps(context) {
@@ -56,13 +57,18 @@ export default function Page(props) {
   const [isLoading, setIsLoading] = useState(true);
 
   const PosterTemaple = () => {
-    React.useEffect(() => {
-      createPosterInDB(posterType, routeID);
-    }, [routeID]);
     const isPrintMode = router.query.printMode === "true";
 
     const [isInEditMode, setIsInEditMode] = useState(!isPrintMode);
-    const [posterID, setPosterID] = useState(null);
+    const { data: posterID, error: posterIdError } = usePosterId(
+      posterType as string | undefined,
+      routeID as string | undefined,
+    );
+    const { data: poster, error: posterError } = usePoster(posterID);
+    const savePoster = useSavePoster(posterID);
+    if (posterIdError)
+      console.error("Can't find or create the poster", posterIdError);
+    if (posterError) console.error("Can't load the poster", posterError);
     const [stopDataFromDB, setStopDataFromDB] = useState({});
     // DB returneד only true/false for which pattern (route id) to display
     // Might be able to remove this down the road.
@@ -111,33 +117,17 @@ export default function Page(props) {
         {},
       );
       setDisplsyedPatternsFromDB(displayedPatterns);
-      const params = {
-        posterID: posterID,
-        patterns: {},
-      };
-      Object.entries(displayedPatterns).forEach(([routeId, toDisplay]) => {
-        params.patterns[routeId] = {
-          toDisplay,
-        };
-      });
-      axios.put(`/api/poster/${posterID}`, params);
+      // Each value is already { toDisplay: boolean }; nesting it again was a bug.
+      savePoster.mutate({ posterID, patterns: displayedPatterns });
     };
     useEffect(() => {
-      async function getData() {
-        const posterType = router.query.posterType;
-        const _routeID = router.query.routeID;
-        const id = await getPosterIDInDB(posterType, _routeID);
-
-        console.log("POSTER ID (from DB):", id);
-
-        const res = await axios.get(`/api/poster/${id}`);
-        setPosterID(id);
-        setStopDataFromDB(res.data.stops || {});
-        handlePatternsOnLoad(res.data.patterns);
-        setIsLoading(false);
-      }
-      getData();
-    }, [router.query]);
+      if (!poster) return;
+      setStopDataFromDB(poster.stops || {});
+      handlePatternsOnLoad(
+        poster.patterns ? readPatternSelection(poster.patterns) : undefined,
+      );
+      setIsLoading(false);
+    }, [poster, handlePatternsOnLoad]);
 
     const getPosterByType = useCallback(
       (

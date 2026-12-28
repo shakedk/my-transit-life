@@ -1,9 +1,8 @@
 /* eslint-disable react/prop-types */
-import axios from "axios";
 import { useRouter } from "next/router";
 import React, { useEffect, useRef, useState } from "react";
 import Draggable from "react-draggable";
-import { getPosterIDInDB } from "../features/posters/utils";
+import { usePoster, usePosterId, useSavePoster } from "../features/posters/api";
 
 const CustomDrag = (props) => {
   // React 19 has no findDOMNode, so react-draggable needs a ref to the dragged node.
@@ -11,42 +10,34 @@ const CustomDrag = (props) => {
   const child = React.Children.only(props.children) as React.ReactElement<{
     ref?: React.Ref<HTMLElement>;
   }>;
-  const [posterID, setPosterID] = useState(null);
   const [x, setX] = useState(0);
   const [y, setY] = useState(0);
 
   const router = useRouter();
-  useEffect(() => {
-    async function getData() {
-      const posterType = router.query.posterType;
-      const _routeID = router.query.routeID;
-      const id = await getPosterIDInDB(posterType, _routeID);
-      setPosterID(id);
-      const res = await axios.get(`/api/poster/${id}`);
-      if (res.data[`element_${props.id}`]) {
-        const pos = res.data[`element_${props.id}`];
-        setX(pos.x);
-        setY(pos.y);
-      }
-    }
-    getData();
-  }, [router.query]);
+  const { data: posterID } = usePosterId(
+    router.query.posterType as string | undefined,
+    router.query.routeID as string | undefined,
+  );
+  const { data: poster } = usePoster(posterID);
+  const savePoster = useSavePoster(posterID);
+  const elementKey = `element_${props.id}`;
 
-  const customDraggbleSaveData = (elementID: string, x: number, y: number) => {
-    const params = {
-      posterID: posterID,
-    };
-    params[`element_${elementID}`] = {
-      x,
-      y,
-    };
-    axios.put(`/api/poster/${posterID}`, params);
+  useEffect(() => {
+    const pos = poster?.[elementKey] as { x: number; y: number } | undefined;
+    if (pos) {
+      setX(pos.x);
+      setY(pos.y);
+    }
+  }, [poster, elementKey]);
+
+  const customDraggbleSaveData = (x: number, y: number) => {
+    savePoster.mutate({ posterID, [elementKey]: { x, y } });
   };
 
   const handleStop = (event, dragElement) => {
     setX(dragElement.x);
     setY(dragElement.y);
-    customDraggbleSaveData(props.id, dragElement.x, dragElement.y);
+    customDraggbleSaveData(dragElement.x, dragElement.y);
   };
 
   return (

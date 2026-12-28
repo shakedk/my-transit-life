@@ -1,7 +1,7 @@
-import axios from "axios";
-import React, { useEffect, useState } from "react";
+import { useState } from "react";
 import Select from "react-select";
-import { IPtNetwork } from "../../src/types";
+import { useNetworks } from "../../src/features/networks/api";
+import type { IPtNetwork } from "../../src/types";
 
 interface Option {
   value: string;
@@ -13,26 +13,10 @@ interface NetworkSelectProps {
 }
 
 const NetworkSelect = ({ onSelectChange }: NetworkSelectProps) => {
-  const [ptNetworks, setPtNetworks] = useState<IPtNetwork[]>([]);
+  const { data: ptNetworks = [], isPending, error } = useNetworks();
   const [selectedNetwork, setSelectedNetwork] = useState<Option | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        const res = await axios.get<IPtNetwork[]>(
-          "/api/dataProvider/ptNetworks",
-        );
-        setPtNetworks(res.data);
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    fetchData();
-  }, []);
+  if (error) console.error(error);
+  const isLoading = isPending;
 
   const handleSelectChange = (selectedOption: Option | null) => {
     const selectedNetworkId = selectedOption?.value;

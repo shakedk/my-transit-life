@@ -19,10 +19,8 @@ import {
 } from "react-leaflet";
 
 import "leaflet/dist/leaflet.css";
-import axios from "axios";
 import { Icon } from "leaflet";
-import { useRouter } from "next/router";
-import { getPosterIDInDB } from "../src/features/posters/utils";
+import { useSavePoster } from "../src/features/posters/api";
 import styles from "./map.module.css";
 import StopLabel from "./stopLabel";
 
@@ -93,6 +91,7 @@ const RouteMap = ({
   routeOverlayPatternColor,
   showStopLabels,
 }: RouteMapProps) => {
+  const savePoster = useSavePoster(posterID);
   /**
    * Lat Lon markers, leave here for testing lat lon vs. xy positions
    */
@@ -160,7 +159,7 @@ const RouteMap = ({
       marker_lat,
       marker_lon,
     };
-    axios.put(`/api/poster/${posterID}`, params);
+    savePoster.mutate(params);
   };
   const stopDisplayToggleHandler = (
     posterID: string,
@@ -174,7 +173,7 @@ const RouteMap = ({
     params.stops[stopID] = {
       toDisplay,
     };
-    axios.put(`/api/poster/${posterID}`, params);
+    savePoster.mutate(params);
   };
   const stopPropetiesChanedHandler = (
     posterID: string,
@@ -198,22 +197,8 @@ const RouteMap = ({
       labelWidth,
       labelHeight,
     };
-    axios.put(`/api/poster/${posterID}`, params);
+    savePoster.mutate(params);
   };
-  const router = useRouter();
-  // useEffect(() => {
-  //   async function getData() {
-  //     const posterType = router.query.posterType;
-  //     const _routeID = router.query.routeID;
-  //     const id = await getPosterIDInDB(posterType, _routeID);
-
-  //     const res = await axios.get(`/api/poster/${id}`);
-  //     setPosterID(id);
-  //     setStopDataFromDB(res.data.stops || {});
-  //     setDisplsyedPatternsFromDB(res.data.patterns || {});
-  //   }
-  //   getData();
-  // }, [router.query]);
   const labels = useMemo(() => {
     if (!stopDataFromDB) {
       return [];
