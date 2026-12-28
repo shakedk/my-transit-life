@@ -1,13 +1,18 @@
 /* eslint-disable react/prop-types */
 import axios from "axios";
 import { useRouter } from "next/router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Draggable from "react-draggable";
 import { getPosterIDInDB } from "../features/posters/utils";
 
 
 const CustomDrag = (props) => {
   
+  // React 19 has no findDOMNode, so react-draggable needs a ref to the dragged node.
+  const nodeRef = useRef<HTMLElement>(null);
+  const child = React.Children.only(props.children) as React.ReactElement<{
+    ref?: React.Ref<HTMLElement>;
+  }>;
   const [posterID, setPosterID] = useState(null);
   const [x, setX] = useState(0);
   const [y, setY] = useState(0);
@@ -51,13 +56,14 @@ const handleStop = (event, dragElement) => {
 
 return (
   <Draggable
+    nodeRef={nodeRef}
     disabled={!props.isDrggable}
     onStop={handleStop}
     position={{ x: x, y: y }}
     onMouseDown={props.onMouseDown}
     cancel={props.cancel}
   >
-    {props.children}
+    {React.cloneElement(child, { ref: nodeRef })}
   </Draggable>
 );
 }
