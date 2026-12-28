@@ -64,6 +64,7 @@ Agreed on 2026-12-28. Each decision names the main alternative and why we chose 
 
 1. Dependencies:
    - 1a: remove unused packages and switch to pnpm.
+   - 1a.5: make `next build` pass (type errors, lint errors, non-page modules in `pages/`).
    - 1b: Next 16 and React 19 on Node 24.
    - 1c: major library upgrades.
    - 1d: tooling (Biome, TypeScript, Vitest).
