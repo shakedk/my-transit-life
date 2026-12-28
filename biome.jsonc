@@ -11,11 +11,10 @@
   "linter": {
     "rules": {
       "preset": "recommended",
-      // Warnings, not errors, until the poster pages move to the App Router (round 2) and
-      // the map rewrite (round 6). Fixing them now would change runtime behavior.
+      // Warnings, not errors, until the map rewrite (round 6): only map.tsx and
+      // stopLabel.tsx break them, and fixing them now would change runtime behavior.
       "correctness": {
         "useExhaustiveDependencies": "warn",
-        "noComponentHookFactories": "warn",
         "useHookAtTopLevel": "warn"
       }
     },

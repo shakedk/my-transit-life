@@ -34,7 +34,7 @@ export default function Page({
       </Badge>
     </div>
   );
-  const PosterBigFrameNoLogo = () => (
+  return (
     <div className={styles.posterContainer}>
       <div
         className={styles.mapContainer}
@@ -124,5 +124,4 @@ export default function Page({
       </div>
     </div>
   );
-  return <PosterBigFrameNoLogo />;
 }

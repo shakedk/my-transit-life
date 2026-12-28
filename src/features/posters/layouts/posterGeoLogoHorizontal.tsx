@@ -35,7 +35,7 @@ export default function Page({
     </div>
   );
 
-  const PosterGeoLogoHorizontal = () => (
+  return (
     <div className={styles.posterContainer}>
       <div className={styles.header}>
         <div
@@ -146,6 +146,4 @@ export default function Page({
       </div>
     </div>
   );
-
-  return <PosterGeoLogoHorizontal />;
 }

@@ -33,7 +33,7 @@ export default function Page({
       </Badge>
     </div>
   );
-  const PosterFullMapLogo = () => (
+  return (
     <div className={styles.posterContainer}>
       <div
         className={styles.header}
@@ -132,5 +132,4 @@ export default function Page({
       </div>
     </div>
   );
-  return <PosterFullMapLogo />;
 }

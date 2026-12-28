@@ -40,7 +40,7 @@ export default function Page({
       </Badge>
     </div>
   );
-  const PosterGeoLogo = () => (
+  return (
     <div className={styles.posterContainer}>
       <div
         className={
@@ -218,5 +218,4 @@ export default function Page({
       </div>
     </div>
   );
-  return <PosterGeoLogo />;
 }
