@@ -1,20 +1,27 @@
+import type { GetServerSideProps } from "next";
 import Head from "next/head";
 import Link from "next/link";
 import React from "react";
 import { server } from "../config";
 import styles from "./routeSelector.module.css";
 
-export async function getServerSideProps() {
+interface RouteSelectorProps {
+  data: { routeList: string[] };
+}
+
+export const getServerSideProps: GetServerSideProps<
+  RouteSelectorProps
+> = async () => {
   const routeList = await fetch(`${server}/api/listOfRoutes`);
   return {
     props: {
       data: await routeList.json(),
     }, // will be passed to the page component as props
   };
-}
+};
 
-export default function routeSelector(props) {
-  const routeMap = {
+export default function routeSelector(props: RouteSelectorProps) {
+  const routeMap: Record<string, string> = {
     nyc2: "NYC - 2 Train",
     nycF: "NYC - F Train",
     nycN: "NYC - N Train",

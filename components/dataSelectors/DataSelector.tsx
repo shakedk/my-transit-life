@@ -6,7 +6,7 @@ import RouteSelector from "./RouteSelector";
 
 interface IDataSelector {
   routeData?: any;
-  setPatternsForSelection: React.Dispatch<React.SetStateAction<IPattern[]>>;
+  setPatternsForSelection: (selectedPatterns: IPattern[] | null) => void;
   patternsForSelection: IPattern[];
 }
 const DataSelector = ({
@@ -18,7 +18,7 @@ const DataSelector = ({
     null,
   );
 
-  const handleNetworkSelectChange = (selectedNetwork: IPtNetwork) => {
+  const handleNetworkSelectChange = (selectedNetwork: IPtNetwork | null) => {
     setSelectedNetwork(selectedNetwork);
   };
 

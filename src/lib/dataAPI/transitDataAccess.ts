@@ -4,7 +4,7 @@ import { IDataAccess } from "./dataAccess";
 
 export class TransitDataAccess implements IDataAccess {
   initialized = false;
-  API_KEY: string;
+  API_KEY: string | undefined;
   BASE_URL: string;
 
   constructor() {
@@ -23,35 +23,39 @@ export class TransitDataAccess implements IDataAccess {
   async getAvailableNetworks(): Promise<IPtNetwork[]> {
     const dbNetworks = await db.collection("ptNetworks").doc("networks").get();
     if (dbNetworks.exists) {
-      const data = dbNetworks.data();
+      const data = dbNetworks.data() as
+        | { updated: string; networks: IPtNetwork[] }
+        | undefined;
       const now = new Date();
-      const date = new Date(data.updated);
+      const date = new Date(data?.updated ?? 0);
       const diffInMs = now.getTime() - date.getTime();
       const diffInHours = diffInMs / (1000 * 60 * 60);
 
       if (diffInHours > 72) {
         await db.collection("ptNetworks").doc("networks").delete();
       } else {
-        const netowkrData = data.networks as IPtNetwork[];
-        return netowkrData;
+        return data?.networks ?? [];
       }
     }
     const url = `${this.BASE_URL}/available_networks`;
     const req = {
       method: "GET",
       headers: new Headers({
-        apiKey: this.API_KEY,
+        apiKey: this.API_KEY ?? "",
       }),
     };
     const response = await fetch(url, req);
-    const responseData = await response.json();
-    const networkData = responseData.networks.map((network) => ({
+    const responseData = (await response.json()) as {
+      networks: { network_name: string; network_id: string }[];
+    };
+    const networkData: IPtNetwork[] = responseData.networks.map((network) => ({
       networkName: network.network_name,
       networkId: network.network_id,
     }));
     const networkDataDeduped = networkData.filter(
-      (v, i, a) =>
-        a.findIndex((v2) => ["networkId"].every((k) => v2[k] === v[k])) === i,
+      (network, index, all) =>
+        all.findIndex((other) => other.networkId === network.networkId) ===
+        index,
     );
 
     await db.collection("ptNetworks").doc("networks").set(
@@ -61,7 +65,7 @@ export class TransitDataAccess implements IDataAccess {
       },
       { merge: true },
     );
-    return networkData;
+    return networkDataDeduped;
   }
 
   async getRoutesbyNetworkId(
@@ -71,11 +75,17 @@ export class TransitDataAccess implements IDataAccess {
     const req = {
       method: "GET",
       headers: new Headers({
-        apiKey: this.API_KEY,
+        apiKey: this.API_KEY ?? "",
       }),
     };
     const response = await fetch(url, req);
-    const { routes } = await response.json();
+    const { routes } = (await response.json()) as {
+      routes: {
+        route_short_name: string;
+        route_long_name: string;
+        global_route_id: string;
+      }[];
+    };
     return routes.map((route) => ({
       routeName: `${route.route_short_name} - ${route.route_long_name}`,
       routeId: route.global_route_id,

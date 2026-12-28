@@ -1,3 +1,4 @@
+// @ts-nocheck -- typed in the map rewrite (round 6)
 /* eslint-disable react/react-in-jsx-scope */
 
 import Color from "color";

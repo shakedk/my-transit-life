@@ -1,5 +1,6 @@
 import React from "react";
 import { Badge } from "theme-ui";
+import type { PosterLayoutProps } from "../types";
 // import styles from "./posterGeoNoLogo.module.css";
 import styles from "./posterGeoNoLogoA0.module.css";
 // import styles from "./posterGeoNoLogoA0.module.module.css";
@@ -18,7 +19,7 @@ export default function Page({
   stopDataFromDB,
   posterID,
   displsyedPatternsFromDB,
-}) {
+}: PosterLayoutProps) {
   const GeoMap = useMap();
 
   const getDescriptionDetailElement = (detail: string, isFirst: boolean) => (

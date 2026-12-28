@@ -1,6 +1,7 @@
 import React from "react";
 import { Badge } from "theme-ui";
 import TransitLifeCredit from "../../../../components/tranitLifeCredit";
+import type { PosterLayoutProps } from "../types";
 import { useMap } from "../utils";
 import styles from "./posterBigFrameNoLogo.module.css";
 
@@ -12,7 +13,7 @@ export default function Page({
   stopDataFromDB,
   posterID,
   displsyedPatternsFromDB,
-}) {
+}: PosterLayoutProps) {
   const GeoMap = useMap();
 
   const getDescriptionDetailElement = (detail: string) => (

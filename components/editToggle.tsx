@@ -3,7 +3,12 @@
 import React from "react";
 import { Button } from "theme-ui";
 
-const EditToggle = ({ isInEditMode, setIsInEditMode }) => {
+interface EditToggleProps {
+  isInEditMode: boolean;
+  setIsInEditMode: (isInEditMode: boolean) => void;
+}
+
+const EditToggle = ({ isInEditMode, setIsInEditMode }: EditToggleProps) => {
   return (
     <Button
       onClick={() => {

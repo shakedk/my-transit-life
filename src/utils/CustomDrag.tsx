@@ -1,10 +1,18 @@
 /* eslint-disable react/prop-types */
 import { useRouter } from "next/router";
 import React, { useEffect, useRef, useState } from "react";
-import Draggable from "react-draggable";
+import Draggable, { type DraggableEventHandler } from "react-draggable";
 import { usePoster, usePosterId, useSavePoster } from "../features/posters/api";
 
-const CustomDrag = (props) => {
+interface CustomDragProps {
+  id: string;
+  isDrggable: boolean;
+  children: React.ReactElement;
+  cancel?: string;
+  onMouseDown?: (event: MouseEvent) => void;
+}
+
+const CustomDrag = (props: CustomDragProps) => {
   // React 19 has no findDOMNode, so react-draggable needs a ref to the dragged node.
   const nodeRef = useRef<HTMLElement>(null);
   const child = React.Children.only(props.children) as React.ReactElement<{
@@ -34,7 +42,7 @@ const CustomDrag = (props) => {
     savePoster.mutate({ posterID, [elementKey]: { x, y } });
   };
 
-  const handleStop = (event, dragElement) => {
+  const handleStop: DraggableEventHandler = (_event, dragElement) => {
     setX(dragElement.x);
     setY(dragElement.y);
     customDraggbleSaveData(dragElement.x, dragElement.y);

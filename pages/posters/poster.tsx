@@ -1,3 +1,4 @@
+import type { GetServerSidePropsContext } from "next";
 import Head from "next/head";
 import { useRouter } from "next/router";
 import React, {
@@ -23,19 +24,21 @@ import PosterGeoLogo from "../../src/features/posters/layouts/posterGeoLogo";
 import PosterGeoLogoA0 from "../../src/features/posters/layouts/posterGeoLogoA0";
 import PosterGeoLogoHorizontal from "../../src/features/posters/layouts/posterGeoLogoHorizontal";
 import PosterGeoNoLogo from "../../src/features/posters/layouts/posterGeoNoLogo";
+import type { PatternSelection } from "../../src/features/posters/patterns";
 import { readPatternSelection } from "../../src/features/posters/patterns";
-import { IPattern } from "../../src/types";
+import type { StopDataFromDB } from "../../src/features/posters/types";
+import type { IPattern } from "../../src/types";
 
-export async function getServerSideProps(context) {
-  const routeData = await fetch(
-    `${server}/api/routeData?routeID=${context.query.routeID}`,
-  );
+export async function getServerSideProps(context: GetServerSidePropsContext) {
+  const routeID = String(context.query.routeID);
+  const posterType = String(context.query.posterType);
+  const routeData = await fetch(`${server}/api/routeData?routeID=${routeID}`);
 
   const routeDesignConfig = await fetch(
-    `${server}/api/routeDesignConfig${context.query.posterType.replace(
+    `${server}/api/routeDesignConfig${posterType.replace(
       "poster",
       "",
-    )}?routeID=${context.query.routeID}`,
+    )}?routeID=${routeID}`,
   );
 
   const routeDataJson = await routeData.json();
@@ -48,7 +51,12 @@ export async function getServerSideProps(context) {
   };
 }
 
-export default function Page(props) {
+interface PosterPageProps {
+  routeData: { routeData: string };
+  routeDesignConfig: { routeData: string };
+}
+
+export default function Page(props: PosterPageProps) {
   const router = useRouter();
   const { routeID } = router.query;
   const { posterType } = router.query;
@@ -69,24 +77,24 @@ export default function Page(props) {
     if (posterIdError)
       console.error("Can't find or create the poster", posterIdError);
     if (posterError) console.error("Can't load the poster", posterError);
-    const [stopDataFromDB, setStopDataFromDB] = useState({});
+    const [stopDataFromDB, setStopDataFromDB] = useState<StopDataFromDB>({});
     // DB returneד only true/false for which pattern (route id) to display
     // Might be able to remove this down the road.
-    const [displsyedPatternsFromDB, setDisplsyedPatternsFromDB] = useState({});
-    const [patternsForSelection, setPatternsForSelection] =
-      useState<IPattern[]>(null);
+    const [displsyedPatternsFromDB, setDisplsyedPatternsFromDB] =
+      useState<PatternSelection>({});
+    const [patternsForSelection, setPatternsForSelection] = useState<
+      IPattern[] | null
+    >(null);
 
     /**
      * Get pattern options from routeData and selected patterns from
      * DB and turn on respective patterns
      */
     const handlePatternsOnLoad = useCallback(
-      (selectedPatternsFromDB: {
-        [key: string]: {
-          toDisplay: boolean;
-        };
-      }) => {
-        const allPatterns = routeData.patterns;
+      (selectedPatternsFromDB: PatternSelection | undefined) => {
+        const allPatterns = routeData.patterns as {
+          properties: { route_id: string; route_long_name: string };
+        }[];
         if (!selectedPatternsFromDB) {
           return;
         }
@@ -94,7 +102,8 @@ export default function Page(props) {
           allPatterns.map((p) => ({
             patternId: p.properties.route_id,
             patternName: p.properties.route_long_name,
-            toDisplay: selectedPatternsFromDB[p.properties.route_id]?.toDisplay,
+            toDisplay:
+              selectedPatternsFromDB[p.properties.route_id]?.toDisplay === true,
           })),
         );
 
@@ -105,17 +114,16 @@ export default function Page(props) {
     //
 
     const handlePatternSelection = (
-      updatedPatternsWithSelection: IPattern[],
+      updatedPatternsWithSelection: IPattern[] | null,
     ) => {
+      if (!updatedPatternsWithSelection) return;
       setPatternsForSelection(updatedPatternsWithSelection);
 
-      const displayedPatterns = updatedPatternsWithSelection.reduce(
-        (result, p) => {
-          result[p.patternId] = { toDisplay: p.toDisplay };
+      const displayedPatterns =
+        updatedPatternsWithSelection.reduce<PatternSelection>((result, p) => {
+          result[p.patternId] = { toDisplay: p.toDisplay === true };
           return result;
-        },
-        {},
-      );
+        }, {});
       setDisplsyedPatternsFromDB(displayedPatterns);
       // Each value is already { toDisplay: boolean }; nesting it again was a bug.
       savePoster.mutate({ posterID, patterns: displayedPatterns });

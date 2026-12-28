@@ -3,6 +3,7 @@
 import { Badge, Image, Textarea } from "theme-ui";
 import TransitLifeCredit from "../../../../components/tranitLifeCredit";
 import CustomDrag from "../../../utils/CustomDrag";
+import type { PosterLayoutProps } from "../types";
 import { useMap } from "../utils";
 import styles from "./posterGeoLogoA0.module.css";
 
@@ -14,10 +15,10 @@ export default function Page({
   stopDataFromDB,
   posterID,
   displsyedPatternsFromDB,
-}) {
+}: PosterLayoutProps) {
   const GeoMap = useMap();
 
-  function contains_heb(str) {
+  function contains_heb(str: string) {
     return /[\u0590-\u05FF]/.test(str);
   }
 

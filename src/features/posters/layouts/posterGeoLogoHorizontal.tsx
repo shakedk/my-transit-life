@@ -1,6 +1,7 @@
 import React from "react";
 import { Badge, Image } from "theme-ui";
 import TransitLifeCredit from "../../../../components/tranitLifeCredit";
+import type { PosterLayoutProps } from "../types";
 import { useMap } from "../utils";
 import styles from "./posterGeoLogoHorizontal.module.css";
 
@@ -12,7 +13,7 @@ export default function Page({
   stopDataFromDB,
   posterID,
   displsyedPatternsFromDB,
-}) {
+}: PosterLayoutProps) {
   const GeoMap = useMap();
 
   const getDescriptionDetailElement = (detail: string, isFirst: boolean) => (
@@ -135,10 +136,10 @@ export default function Page({
           stopCircleSize={undefined}
           stopBackgroundColor={undefined}
           isSingleDot={undefined}
+          stopDataFromDB={stopDataFromDB}
+          posterID={posterID}
+          displsyedPatternsFromDB={displsyedPatternsFromDB}
         />
-        stopDataFromDB={stopDataFromDB}
-        posterID={posterID}
-        displsyedPatternsFromDB={displsyedPatternsFromDB}
       </div>
       <div className={styles.transitLifeCred}>
         <TransitLifeCredit creditFontSize={routeDesignConfig.creditFontSize} />
