@@ -15,18 +15,7 @@ export const CreatePosterSchema = z.object({
 });
 export type CreatePosterInput = z.infer<typeof CreatePosterSchema>;
 
-/** Fields a client may not set with PUT. */
-const PROTECTED_FIELDS = ["slug", "ownerId", "created", "updated"] as const;
-
-/**
- * PUT /api/poster/[id]: a partial update. The poster fields are free-form
- * until the data model work (round 5), but the body must be an object and
- * may not set the protected fields.
- */
-export const PosterPatchSchema = z
-  .record(z.string(), z.unknown())
-  .refine(
-    (patch) => PROTECTED_FIELDS.every((field) => !(field in patch)),
-    `may not set ${PROTECTED_FIELDS.join(", ")}`,
-  );
-export type PosterPatchInput = z.infer<typeof PosterPatchSchema>;
+export {
+  type PosterPatch,
+  PosterPatchSchema,
+} from "../../features/posters/model";

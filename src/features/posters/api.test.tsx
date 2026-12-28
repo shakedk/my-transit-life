@@ -53,8 +53,8 @@ describe("useSavePoster", () => {
     const { result } = renderHook(() => useSavePoster("p1"), { wrapper });
 
     act(() => {
-      result.current.mutate({ element_logo: { x: 1, y: 1 } });
-      result.current.mutate({ element_logo: { x: 2, y: 2 } });
+      result.current.mutate({ elements: { logo: { x: 1, y: 1 } } });
+      result.current.mutate({ elements: { logo: { x: 2, y: 2 } } });
     });
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
@@ -65,7 +65,7 @@ describe("useSavePoster", () => {
     first.resolve(new Response(null));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     expect(fetchMock.mock.calls[1]?.[1]?.body).toBe(
-      JSON.stringify({ element_logo: { x: 2, y: 2 } }),
+      JSON.stringify({ elements: { logo: { x: 2, y: 2 } } }),
     );
   });
 

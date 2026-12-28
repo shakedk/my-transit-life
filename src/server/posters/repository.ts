@@ -1,7 +1,9 @@
 import "server-only";
+import { type Poster, readPosterDoc } from "../../features/posters/model";
 import { posterSlug } from "../../features/posters/slug";
 import { getDb } from "../db";
-import type { CreatePosterInput, PosterPatchInput } from "./schemas";
+import { HttpError } from "../http";
+import type { CreatePosterInput, PosterPatch } from "./schemas";
 
 const posters = () => getDb().collection("posters");
 
@@ -29,31 +31,40 @@ export async function createPoster(
   return id;
 }
 
-export async function getPoster(
-  id: string,
-): Promise<Record<string, unknown> | null> {
+export async function getPoster(id: string): Promise<Poster | null> {
   const doc = await posters().doc(id).get();
-  return doc.exists ? (doc.data() ?? {}) : null;
+  return doc.exists ? readPosterDoc(id, doc.data()) : null;
 }
 
-/** Merges a partial update into a poster. Returns false if it doesn't exist. */
+/**
+ * Loads a poster for a change by `uid`. Throws 404 if it doesn't exist and
+ * 403 if `uid` doesn't own it (posters without an owner can't be changed).
+ */
+async function ownedPosterRef(id: string, uid: string) {
+  const ref = posters().doc(id);
+  const doc = await ref.get();
+  if (!doc.exists) throw new HttpError(404, "poster not found");
+  if (doc.get("ownerId") !== uid) {
+    throw new HttpError(403, "only the poster's owner can change it");
+  }
+  return ref;
+}
+
+/** Merges a partial update into a poster the user owns. */
 export async function updatePoster(
   id: string,
-  patch: PosterPatchInput,
-): Promise<boolean> {
-  const ref = posters().doc(id);
-  if (!(await ref.get()).exists) return false;
+  patch: PosterPatch,
+  uid: string,
+): Promise<void> {
+  const ref = await ownedPosterRef(id, uid);
   await ref.set(
     { ...patch, updated: new Date().toISOString() },
     { merge: true },
   );
-  return true;
 }
 
-/** Deletes a poster. Returns false if it doesn't exist. */
-export async function deletePoster(id: string): Promise<boolean> {
-  const ref = posters().doc(id);
-  if (!(await ref.get()).exists) return false;
+/** Deletes a poster the user owns. */
+export async function deletePoster(id: string, uid: string): Promise<void> {
+  const ref = await ownedPosterRef(id, uid);
   await ref.delete();
-  return true;
 }

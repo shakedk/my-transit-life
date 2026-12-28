@@ -124,7 +124,11 @@ describe("/api/poster/[id]", () => {
     const id = await createPoster();
     const res = await GET(new Request("http://test"), ctx(id));
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ routeID: "r1" });
+    expect(await res.json()).toMatchObject({
+      routeId: "r1",
+      layout: "posterGeoLogo",
+      ownerId: "u1",
+    });
     expect((await GET(new Request("http://test"), ctx("missing"))).status).toBe(
       404,
     );
@@ -177,6 +181,41 @@ describe("/api/poster/[id]", () => {
     expect((await DELETE(new Request("http://test"), ctx(id))).status).toBe(
       401,
     );
+  });
+
+  it("PUT and DELETE are for the owner only", async () => {
+    const id = await createPoster();
+    currentUser = { uid: "u2" };
+    const put = await PUT(
+      new Request("http://test", { method: "PUT", body: "{}" }),
+      ctx(id),
+    );
+    expect(put.status).toBe(403);
+    expect((await DELETE(new Request("http://test"), ctx(id))).status).toBe(
+      403,
+    );
+    expect(db.dump("posters")[id]).toBeDefined();
+  });
+
+  it("nobody can change a poster without an owner (until it is migrated)", async () => {
+    await db
+      .collection("posters")
+      .doc("legacy")
+      .set({ posterType: "posterGeoLogo", routeID: "r1" });
+    const put = await PUT(
+      new Request("http://test", { method: "PUT", body: "{}" }),
+      ctx("legacy"),
+    );
+    expect(put.status).toBe(403);
+  });
+
+  it("PUT accepts only stops, patterns and elements", async () => {
+    const id = await createPoster();
+    const put = (body: string) =>
+      PUT(new Request("http://test", { method: "PUT", body }), ctx(id));
+    expect((await put('{"elements":{"logo":{"x":1,"y":2}}}')).status).toBe(204);
+    expect((await put('{"posterID":"x"}')).status).toBe(400);
+    expect((await put('{"stops":{"s1":{"label_lat":"1"}}}')).status).toBe(400);
   });
 
   it("PUT may not change the owner", async () => {

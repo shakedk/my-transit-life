@@ -37,10 +37,10 @@ export function GET(_request: Request, context: Context) {
 export function PUT(request: Request, context: Context) {
   return handle(async () => {
     assertSameOrigin(request);
-    await requireUser();
+    const user = await requireUser();
     const id = await posterId(context);
     const patch = await readJson(request, PosterPatchSchema);
-    if (!(await updatePoster(id, patch))) throw notFound();
+    await updatePoster(id, patch, user.uid);
     return new Response(null, { status: 204 });
   });
 }
@@ -48,8 +48,8 @@ export function PUT(request: Request, context: Context) {
 export function DELETE(request: Request, context: Context) {
   return handle(async () => {
     assertSameOrigin(request);
-    await requireUser();
-    if (!(await deletePoster(await posterId(context)))) throw notFound();
+    const user = await requireUser();
+    await deletePoster(await posterId(context), user.uid);
     return new Response(null, { status: 204 });
   });
 }

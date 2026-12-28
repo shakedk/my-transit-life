@@ -23,6 +23,7 @@ function merge(target: Data, patch: Data): Data {
 const snapshot = (id: string, data: Data | undefined) => ({
   id,
   exists: data !== undefined,
+  get: (field: string) => data?.[field],
   data: () => (data === undefined ? undefined : structuredClone(data)),
 });
 

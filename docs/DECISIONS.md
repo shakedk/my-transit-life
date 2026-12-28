@@ -79,7 +79,12 @@ Agreed on 2026-12-28. Each decision names the main alternative and why we chose 
 4. Accounts with Firebase Auth: Google sign-in; the server sets an httpOnly `__session` cookie
    (5 days). Saving, creating and deleting need a session; finding a poster stays public. Writes
    from another site get 403.
-5. Poster ownership and Firestore rules.
+5. Poster ownership and Firestore rules:
+   - 5a: `readPosterDoc` reads old and new shapes; PUT accepts only `stops`, `patterns`,
+     `elements`; only the owner may change or delete (403); others see the poster read-only.
+     `firestore.rules` denies all client access (already deployed that way).
+   - 5b: `/posters/{id}` URLs, a "my posters" page, and a create flow.
+   - 5c: a migration script that gives existing posters an owner (run only with approval).
 6. The map rewrite:
    - 6a: A0 print test.
    - 6b: Mapbox basemap.

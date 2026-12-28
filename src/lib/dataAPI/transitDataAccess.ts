@@ -1,6 +1,6 @@
 import { getDb } from "../../server/db";
-import { IPtNetwork, IRoute } from "../../types";
-import { IDataAccess } from "./dataAccess";
+import type { IPtNetwork, IRoute } from "../../types";
+import type { IDataAccess } from "./dataAccess";
 
 export class TransitDataAccess implements IDataAccess {
   initialized = false;

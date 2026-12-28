@@ -5,16 +5,10 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { apiFetch } from "../../lib/api/apiFetch";
+import type { Poster, PosterPatch } from "./model";
 import { posterSlug } from "./slug";
 
-/** A poster document as the API returns it. Fields are loose until round 5. */
-export type PosterDoc = Record<string, unknown> & {
-  stops?: Record<string, Record<string, unknown>>;
-  patterns?: Record<string, { toDisplay?: unknown }>;
-};
-
-/** A partial poster update. The server merges it into the stored document. */
-export type PosterPatch = Record<string, unknown>;
+export type { Poster, PosterPatch } from "./model";
 
 export const posterKeys = {
   id: (posterType: string, routeID: string) =>
@@ -43,7 +37,7 @@ export function usePoster(posterID?: string | null) {
     queryKey: posterKeys.doc(posterID ?? ""),
     enabled: Boolean(posterID),
     queryFn: ({ signal }) =>
-      apiFetch<PosterDoc>(`/api/poster/${posterID}`, { signal }),
+      apiFetch<Poster>(`/api/poster/${posterID}`, { signal }),
   });
 }
 
@@ -51,11 +45,13 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Merges like Firestore's `set(..., { merge: true })`: nested maps merge. */
-export function mergePosterPatch<T extends Record<string, unknown>>(
+export function mergePosterPatch<T extends object>(
   target: T,
-  patch: PosterPatch,
+  patch: Record<string, unknown>,
 ): T {
-  const result: Record<string, unknown> = { ...target };
+  const result: Record<string, unknown> = {
+    ...(target as Record<string, unknown>),
+  };
   for (const [key, value] of Object.entries(patch)) {
     const current = result[key];
     result[key] =
@@ -73,7 +69,7 @@ function applyToCache(
   posterID: string,
   patch: PosterPatch,
 ) {
-  queryClient.setQueryData<PosterDoc>(posterKeys.doc(posterID), (old) =>
+  queryClient.setQueryData<Poster>(posterKeys.doc(posterID), (old) =>
     old ? mergePosterPatch(old, patch) : old,
   );
 }

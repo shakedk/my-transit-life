@@ -1,4 +1,4 @@
-import { IPtNetwork, IRoute } from "../../types";
+import type { IPtNetwork, IRoute } from "../../types";
 
 export interface IDataAccess {
   initialized: boolean;

@@ -8,6 +8,7 @@ import OpenForPrintButton from "../../../components/printButton";
 import SaveStatus from "../../../components/SaveStatus";
 import { ApiError } from "../../lib/api/apiFetch";
 import type { IPattern } from "../../types";
+import { useSession } from "../auth/api";
 import { usePoster, usePosterId, useSavePoster } from "./api";
 import type { PosterLayout } from "./layouts/names";
 import PosterBigFrameNoLogo from "./layouts/posterBigFrameNoLogo";
@@ -17,7 +18,7 @@ import PosterGeoLogoA0 from "./layouts/posterGeoLogoA0";
 import PosterGeoLogoHorizontal from "./layouts/posterGeoLogoHorizontal";
 import PosterGeoNoLogo from "./layouts/posterGeoNoLogo";
 import { PosterContext } from "./PosterContext";
-import { type PatternSelection, readPatternSelection } from "./patterns";
+import type { PatternSelection } from "./patterns";
 import type {
   PosterLayoutProps,
   RouteData,
@@ -68,6 +69,8 @@ export default function PosterEditor({
   const { data: posterID, error: posterIdError } = usePosterId(layout, routeID);
   const { data: poster, error: posterError } = usePoster(posterID);
   const savePoster = useSavePoster(posterID);
+  const { data: user } = useSession();
+  const canEdit = Boolean(user && poster?.ownerId === user.uid);
   if (posterIdError) {
     console.error("Can't find or create the poster", posterIdError);
   }
@@ -93,9 +96,9 @@ export default function PosterEditor({
 
   useEffect(() => {
     if (!poster) return;
-    setStopDataFromDB(poster.stops || {});
+    setStopDataFromDB(poster.stops);
     handlePatternsOnLoad(
-      poster.patterns ? readPatternSelection(poster.patterns) : undefined,
+      Object.keys(poster.patterns).length > 0 ? poster.patterns : undefined,
     );
   }, [poster, handlePatternsOnLoad]);
 
@@ -107,10 +110,10 @@ export default function PosterEditor({
       return result;
     }, {});
     setDisplsyedPatternsFromDB(displayedPatterns);
-    savePoster.mutate({ posterID, patterns: displayedPatterns });
+    savePoster.mutate({ patterns: displayedPatterns });
   };
 
-  const context = useMemo(() => ({ posterID }), [posterID]);
+  const context = useMemo(() => ({ posterID, canEdit }), [posterID, canEdit]);
 
   if (posterIdError instanceof ApiError && posterIdError.status === 401) {
     return (
@@ -127,7 +130,7 @@ export default function PosterEditor({
     <Layout
       routeData={routeData}
       routeDesignConfig={routeDesignConfig}
-      isInEditMode={isInEditMode}
+      isInEditMode={canEdit && isInEditMode}
       isPrintMode={isPrintMode}
       stopDataFromDB={stopDataFromDB}
       posterID={posterID}
@@ -141,20 +144,30 @@ export default function PosterEditor({
         posterElement
       ) : (
         <>
-          {patternsForSelection && (
+          {canEdit && patternsForSelection && (
             <DataSelector
               routeData={routeData}
               patternsForSelection={patternsForSelection}
               setPatternsForSelection={handlePatternSelection}
             />
           )}
-          <EditToggle
-            isInEditMode={isInEditMode}
-            setIsInEditMode={setIsInEditMode}
-          />
+          {canEdit && (
+            <EditToggle
+              isInEditMode={isInEditMode}
+              setIsInEditMode={setIsInEditMode}
+            />
+          )}
           <OpenForPrintButton />
           <AccountButton />
-          <SaveStatus />
+          {canEdit ? (
+            <SaveStatus />
+          ) : (
+            <p>
+              {poster.ownerId
+                ? "View only: only this poster's owner can edit it."
+                : "View only: this poster has no owner yet."}
+            </p>
+          )}
           <div>{posterElement}</div>
         </>
       )}

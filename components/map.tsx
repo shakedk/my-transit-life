@@ -153,7 +153,6 @@ const RouteMap = ({
     marker_lon: number,
   ) => {
     const params = {
-      posterID: posterID,
       stops: {},
     };
     params.stops[stopID] = {
@@ -168,7 +167,6 @@ const RouteMap = ({
     toDisplay: boolean,
   ) => {
     const params = {
-      posterID: posterID,
       stops: {},
     };
     params.stops[stopID] = {
@@ -187,7 +185,6 @@ const RouteMap = ({
     stopModifiedName: string,
   ) => {
     const params = {
-      posterID: posterID,
       stops: {},
     };
     params.stops[stopID] = {

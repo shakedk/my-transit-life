@@ -21,21 +21,20 @@ const CustomDrag = (props: CustomDragProps) => {
   const [x, setX] = useState(0);
   const [y, setY] = useState(0);
 
-  const { posterID } = usePosterContext();
+  const { posterID, canEdit } = usePosterContext();
   const { data: poster } = usePoster(posterID);
   const savePoster = useSavePoster(posterID);
-  const elementKey = `element_${props.id}`;
+  const position = poster?.elements[props.id];
 
   useEffect(() => {
-    const pos = poster?.[elementKey] as { x: number; y: number } | undefined;
-    if (pos) {
-      setX(pos.x);
-      setY(pos.y);
+    if (position) {
+      setX(position.x);
+      setY(position.y);
     }
-  }, [poster, elementKey]);
+  }, [position]);
 
   const customDraggbleSaveData = (x: number, y: number) => {
-    savePoster.mutate({ posterID, [elementKey]: { x, y } });
+    savePoster.mutate({ elements: { [props.id]: { x, y } } });
   };
 
   const handleStop: DraggableEventHandler = (_event, dragElement) => {
@@ -47,7 +46,7 @@ const CustomDrag = (props: CustomDragProps) => {
   return (
     <Draggable
       nodeRef={nodeRef}
-      disabled={!props.isDrggable}
+      disabled={!props.isDrggable || !canEdit}
       onStop={handleStop}
       position={{ x: x, y: y }}
       onMouseDown={props.onMouseDown}
