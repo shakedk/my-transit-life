@@ -13,7 +13,7 @@ export default async (req, res) => {
             ...req.body,
             updated: new Date().toISOString(),
           },
-          { merge: true }
+          { merge: true },
         );
     } else if (req.method === "GET") {
       console.log("POSTER ID (from DB):", id);

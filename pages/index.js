@@ -1,7 +1,8 @@
 /** @jsxRuntime classic */
 /** @jsx jsx */
-import { jsx } from 'theme-ui'
-import Head from 'next/head';
+
+import Head from "next/head";
+import { jsx } from "theme-ui";
 // import styles from '../styles/Home.module.css';
 
 export default function Home() {

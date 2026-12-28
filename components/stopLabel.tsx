@@ -1,10 +1,10 @@
 /* eslint-disable react/react-in-jsx-scope */
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Textarea } from "theme-ui";
-import Color from "color";
-import { Marker, Tooltip } from "react-leaflet";
 
+import Color from "color";
 import { Icon, LatLngExpression } from "leaflet";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Marker, Tooltip } from "react-leaflet";
+import { Textarea } from "theme-ui";
 
 import styles from "./stopLabel.module.css";
 
@@ -27,7 +27,7 @@ interface StopLabelProps {
     labelWidth: number,
     labelHeight: number,
     stopOriginalName: string,
-    stopModifiedName: string
+    stopModifiedName: string,
   ) => void;
   stop?: IGtfsStop;
   stopOriginalName: string;
@@ -114,7 +114,7 @@ const StopLabel = ({
               oldState.labelWidth,
               oldState.labelHeight,
               stopOriginalName,
-              oldState.label
+              oldState.label,
             );
             return {
               ...oldState,
@@ -124,7 +124,7 @@ const StopLabel = ({
         }
       },
     }),
-    [posterID]
+    [posterID],
   );
 
   return (
@@ -149,7 +149,7 @@ const StopLabel = ({
       eventHandlers={eventHandlers}
     >
       {" "}
-      {(stop.stop_name !== "OPTIBUS" && showStopLabels) ? (
+      {stop.stop_name !== "OPTIBUS" && showStopLabels ? (
         <div>
           <Tooltip
             ref={tooltipRef}
@@ -175,7 +175,7 @@ const StopLabel = ({
                     oldState.labelWidth,
                     oldState.labelHeight,
                     stopOriginalName,
-                    e.target.value
+                    e.target.value,
                   );
                   return {
                     ...oldState,
@@ -196,7 +196,7 @@ const StopLabel = ({
                       (e.target as HTMLTextAreaElement).offsetHeight ||
                         oldState.labelHeight, //tooltipRef.current.offsetHeight,
                       stopOriginalName,
-                      oldState.label
+                      oldState.label,
                     );
                     return {
                       ...oldState,

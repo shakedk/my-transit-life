@@ -1,7 +1,7 @@
+import React from "react";
 import { Badge } from "theme-ui";
 // import styles from "./posterGeoNoLogo.module.css";
 import styles from "./posterGeoNoLogoA0.module.css";
-import React from 'react';
 // import styles from "./posterGeoNoLogoA0.module.module.css";
 // import styles from "./posterGeoNoLogoA0.module.module.css";
 // import styles from "./posterGeoNoLogoA0.module.module.css";
@@ -94,16 +94,16 @@ export default function Page({
             <div className={styles.descriptionDetails}>
               {getDescriptionDetailElement(
                 routeDesignConfig.descriptionDetails?.numberOfStopsText,
-                true
+                true,
               )}
               {getDescriptionDetailElement(
                 routeDesignConfig.descriptionDetails?.locationText,
-                false
+                false,
               )}
               <br />
               {getDescriptionDetailElement(
                 routeDesignConfig.descriptionDetails?.launchDateText,
-                false
+                false,
               )}
             </div>
           )}

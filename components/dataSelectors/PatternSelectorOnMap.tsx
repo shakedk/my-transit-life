@@ -7,21 +7,29 @@ interface PatternSelectorOnMapProps {
   onSelectChange: (selectedPatterns: IPattern[] | null) => void;
 }
 
-const PatternSelectorOnMap = ({ patterns, onSelectChange }: PatternSelectorOnMapProps) => {
+const PatternSelectorOnMap = ({
+  patterns,
+  onSelectChange,
+}: PatternSelectorOnMapProps) => {
+  const getAsOptions = (ptrns: IPattern[]) =>
+    ptrns.map((p) => ({
+      value: p,
+      label: p.patternName,
+    }));
 
-  
-  const getAsOptions = (ptrns: IPattern[]) => ptrns.map((p) => ({
-    value: p,
-    label: p.patternName, 
-  }));
-  
-  const selectedPatterns = patterns.filter(p => p.toDisplay);
+  const selectedPatterns = patterns.filter((p) => p.toDisplay);
   const handleSelectChange = (selectedOptions: any) => {
-  const newSelectedPatterns = selectedOptions ? selectedOptions.map((option: any) => option.value).map((p: IPattern) => p.patternId) : [];
-  onSelectChange(  patterns.map((p) => ({
-    ...p,
-    toDisplay: newSelectedPatterns.includes(p.patternId),
-  })));
+    const newSelectedPatterns = selectedOptions
+      ? selectedOptions
+          .map((option: any) => option.value)
+          .map((p: IPattern) => p.patternId)
+      : [];
+    onSelectChange(
+      patterns.map((p) => ({
+        ...p,
+        toDisplay: newSelectedPatterns.includes(p.patternId),
+      })),
+    );
   };
 
   return (

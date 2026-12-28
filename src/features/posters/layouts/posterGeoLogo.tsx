@@ -1,12 +1,10 @@
 /* eslint-disable react/react-in-jsx-scope */
 /* eslint-disable react/prop-types */
 import { Badge, Image } from "theme-ui";
-import styles from "./posterGeoLogo.module.css";
-import { useMap } from "../utils";
-
-
 import TransitLifeCredit from "../../../../components/tranitLifeCredit";
 import CustomDrag from "../../../utils/CustomDrag";
+import { useMap } from "../utils";
+import styles from "./posterGeoLogo.module.css";
 
 export default function Page({
   routeData,
@@ -153,16 +151,16 @@ export default function Page({
             <div className={styles.descriptionDetails}>
               {getDescriptionDetailElement(
                 routeDesignConfig.descriptionDetails?.numberOfStopsText,
-                true
+                true,
               )}
               {getDescriptionDetailElement(
                 routeDesignConfig.descriptionDetails?.launchDateText,
-                false
+                false,
               )}
               <br />
               {getDescriptionDetailElement(
                 routeDesignConfig.descriptionDetails?.launchDateText,
-                false
+                false,
               )}
             </div>
           </CustomDrag>

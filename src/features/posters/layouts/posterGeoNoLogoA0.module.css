@@ -50,14 +50,14 @@
 }
 
 .lineTypeDesc {
-  margin-top: -55px; 
+  margin-top: -55px;
   padding: 0;
   color: black;
   font-weight: bolder;
 }
 
 .lineType {
-  margin-left: 25px
+  margin-left: 25px;
 }
 
 .descriptionDetails {
@@ -73,7 +73,6 @@
   align-self: center;
 }
 
-
 .agencyLogo {
   position: absolute;
 }
@@ -84,4 +83,3 @@
   transform: rotate(270deg);
   left: -42px;
 }
-

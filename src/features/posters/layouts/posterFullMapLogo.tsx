@@ -1,14 +1,18 @@
+import React from "react";
 import { Badge, Image } from "theme-ui";
-import React from 'react';
-import styles from "./posterFullMapLogo.module.css";
-
 import TransitLifeCredit from "../../../../components/tranitLifeCredit";
 import { useMap } from "../utils";
+import styles from "./posterFullMapLogo.module.css";
 
-export default function Page({ routeData, routeDesignConfig, isInEditMode, isPrintMode,
+export default function Page({
+  routeData,
+  routeDesignConfig,
+  isInEditMode,
+  isPrintMode,
   stopDataFromDB,
   posterID,
-  displsyedPatternsFromDB }) {
+  displsyedPatternsFromDB,
+}) {
   const GeoMap = useMap();
 
   const getDescriptionDetailElement = (detail: string) => (
@@ -59,15 +63,15 @@ export default function Page({ routeData, routeDesignConfig, isInEditMode, isPri
           </div>
           <div className={styles.descriptionDetails}>
             {getDescriptionDetailElement(
-              routeDesignConfig.descriptionDetails?.numberOfStopsText
+              routeDesignConfig.descriptionDetails?.numberOfStopsText,
               // true
             )}
             {getDescriptionDetailElement(
-              routeDesignConfig.descriptionDetails?.launchDateText
+              routeDesignConfig.descriptionDetails?.launchDateText,
               // false
             )}
             {getDescriptionDetailElement(
-              routeDesignConfig.descriptionDetails?.launchDateText
+              routeDesignConfig.descriptionDetails?.launchDateText,
               // false
             )}
           </div>

@@ -1,8 +1,8 @@
+import React from "react";
 import { Badge } from "theme-ui";
-import styles from "./posterBigFrameNoLogo.module.css";
-import React from 'react';
 import TransitLifeCredit from "../../../../components/tranitLifeCredit";
 import { useMap } from "../utils";
+import styles from "./posterBigFrameNoLogo.module.css";
 
 export default function Page({
   routeData,
@@ -99,19 +99,19 @@ export default function Page({
           <div className={styles.descriptionDetails}>
             {routeDesignConfig.descriptionDetails &&
               getDescriptionDetailElement(
-                routeDesignConfig.descriptionDetails?.numberOfStopsText
+                routeDesignConfig.descriptionDetails?.numberOfStopsText,
                 // false
               )}
             <div className={styles.descriptionDetailDeivider}>{"|"}</div>
             {routeDesignConfig.descriptionDetails &&
               getDescriptionDetailElement(
-                routeDesignConfig.descriptionDetails?.launchDateText
+                routeDesignConfig.descriptionDetails?.launchDateText,
                 // false
               )}
             <div className={styles.descriptionDetailDeivider}>{"|"}</div>
             {routeDesignConfig.descriptionDetails &&
               getDescriptionDetailElement(
-                routeDesignConfig.descriptionDetails?.launchDateText
+                routeDesignConfig.descriptionDetails?.launchDateText,
                 // true
               )}
           </div>

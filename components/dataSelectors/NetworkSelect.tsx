@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
 import axios from "axios";
+import React, { useEffect, useState } from "react";
 import Select from "react-select";
 import { IPtNetwork } from "../../src/types";
 
@@ -20,7 +20,9 @@ const NetworkSelect = ({ onSelectChange }: NetworkSelectProps) => {
   useEffect(() => {
     async function fetchData() {
       try {
-        const res = await axios.get<IPtNetwork[]>("/api/dataProvider/ptNetworks");
+        const res = await axios.get<IPtNetwork[]>(
+          "/api/dataProvider/ptNetworks",
+        );
         setPtNetworks(res.data);
       } catch (error) {
         console.error(error);
@@ -35,7 +37,7 @@ const NetworkSelect = ({ onSelectChange }: NetworkSelectProps) => {
   const handleSelectChange = (selectedOption: Option | null) => {
     const selectedNetworkId = selectedOption?.value;
     const selectedNetwork = ptNetworks.find(
-      (network) => network.networkId === selectedNetworkId
+      (network) => network.networkId === selectedNetworkId,
     );
     setSelectedNetwork(selectedOption || null);
     onSelectChange(selectedNetwork || null);

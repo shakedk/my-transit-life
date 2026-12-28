@@ -1,11 +1,10 @@
 /* eslint-disable react/react-in-jsx-scope */
 /* eslint-disable react/prop-types */
 import { Badge, Image, Textarea } from "theme-ui";
-import styles from "./posterGeoLogoA0.module.css";
-import { useMap } from "../utils";
-
 import TransitLifeCredit from "../../../../components/tranitLifeCredit";
 import CustomDrag from "../../../utils/CustomDrag";
+import { useMap } from "../utils";
+import styles from "./posterGeoLogoA0.module.css";
 
 export default function Page({
   routeData,
@@ -68,118 +67,35 @@ export default function Page({
           </div>
         </CustomDrag>
         {/* <div className={styles.title}> */}
+        <div
+          className={
+            routeDesignConfig.descriptionDetails
+              ? styles.lineDetails
+              : styles.lineDetailsNoDescriptionDetails
+          }
+        >
           <div
             className={
-              routeDesignConfig.descriptionDetails
-                ? styles.lineDetails
-                : styles.lineDetailsNoDescriptionDetails
+              contains_heb(routeDesignConfig.routeName)
+                ? styles.lineNameAndLogo
+                : styles.lineNameAndLogoHeb
             }
           >
-            <div
-              className={
-                contains_heb(routeDesignConfig.routeName)
-                  ? styles.lineNameAndLogo
-                  : styles.lineNameAndLogoHeb
-              }
-            >
-              {routeDesignConfig.logoPath ? (
-                <Image
-                  src={routeDesignConfig.logoPath}
-                  sx={{
-                    padding: routeDesignConfig.logoPadding || 0,
-                    width: routeDesignConfig.logoWidth || 140,
-                    height: routeDesignConfig.logoHeight || 140,
-                  }}
-                ></Image>
-              ) : (
-                routeDesignConfig.routeName && (
-                  <CustomDrag
-                    id={"lineName"}
-                    isDrggable={!isInEditMode}
-                    cancel={".textareaLineName"}
-                  >
-                    <div
-                      style={
-                        isInEditMode
-                          ? { border: "1px solid black", padding: "50px" }
-                          : {}
-                      }
-                    >
-                      <div
-                        // readOnly
-                        className="textareaLineName"
-                        // value={routeDesignConfig.routeName}
-                        style={{
-                          // position: "absolute",
-                          // resize: "both",
-                          color:
-                            routeDesignConfig.routeNameColor ||
-                            routeDesignConfig.backgroundColor,
-                          background:
-                            routeDesignConfig.routeNameBackground ||
-                            "transparent",
-                          fontFamily: routeDesignConfig.font,
-                          fontSize: routeDesignConfig.logoFontSize || 80,
-                          paddingLeft:
-                            (routeDesignConfig.routeNameBackground &&
-                              routeDesignConfig.routeNamePaddingLeft) ||
-                            15,
-                          paddingRight:
-                            (routeDesignConfig.routeNameBackground &&
-                              routeDesignConfig.routeNamePaddingRight) ||
-                            15,
-                          paddingTop:
-                            (routeDesignConfig.routeNameBackground &&
-                              routeDesignConfig.routeNamePaddingTop) ||
-                            5,
-                          paddingBottom:
-                            (routeDesignConfig.routeNameBackground &&
-                              routeDesignConfig.routeNamePaddingBottom) ||
-                            5,
-                          marginRight:
-                            (routeDesignConfig.routeNameBackground && 40) || 0,
-                          fontWeight:
-                            routeDesignConfig.routeNameFontWeight || "bolder",
-                          height:
-                            (routeDesignConfig.routeNameBackground &&
-                              `${routeDesignConfig.routeNameHeight}px`) ||
-                            "auto",
-                            width: '5000px',
-                          overflowWrap: "break-word",
-                          textAlign: "left",
-                        }}
-                      >
-                        {routeDesignConfig.routeName}
-                        </div>
-                    </div>
-                  </CustomDrag>
-                )
-              )}
-              {routeDesignConfig.routeDesc && (
+            {routeDesignConfig.logoPath ? (
+              <Image
+                src={routeDesignConfig.logoPath}
+                sx={{
+                  padding: routeDesignConfig.logoPadding || 0,
+                  width: routeDesignConfig.logoWidth || 140,
+                  height: routeDesignConfig.logoHeight || 140,
+                }}
+              ></Image>
+            ) : (
+              routeDesignConfig.routeName && (
                 <CustomDrag
-                  id={"roudeDesc"}
+                  id={"lineName"}
                   isDrggable={!isInEditMode}
-                  cancel={".textareaRouteDesc"}
-
-                  // NOTE
-                  // NOTE
-                  // NOTE
-                  // NOTE
-                  // NOTE
-                  // NOTE
-                  // Commented out so I can edit stop names, should find a way to fix this.
-
-                  // onMouseDown={(e) => {
-                  //   const { clientX, clientY, target } = e;
-                  //   const { left, top, width, height } = target.getBoundingClientRect();
-
-                  //   const bottomRightCornerX = left + width;
-                  //   const bottomRightCornerY = top + height;
-
-                  //   if (Math.abs(clientX - bottomRightCornerX) < 100 && Math.abs(clientY - bottomRightCornerY) < 100) {
-                  //     e.stopPropagation();
-                  //   }
-                  // }}
+                  cancel={".textareaLineName"}
                 >
                   <div
                     style={
@@ -190,53 +106,136 @@ export default function Page({
                   >
                     <div
                       // readOnly
-                      className="textareaRouteDesc"
+                      className="textareaLineName"
+                      // value={routeDesignConfig.routeName}
                       style={{
-                        zIndex: 100,
-                        resize: "both",
-                        fontSize: routeDesignConfig.routeTitleSize || 60,
-                        fontWeight:
-                          routeDesignConfig.routeTitleFontWeight || "auto",
-                        padding: 0,
+                        // position: "absolute",
+                        // resize: "both",
+                        color:
+                          routeDesignConfig.routeNameColor ||
+                          routeDesignConfig.backgroundColor,
+                        background:
+                          routeDesignConfig.routeNameBackground ||
+                          "transparent",
                         fontFamily: routeDesignConfig.font,
+                        fontSize: routeDesignConfig.logoFontSize || 80,
+                        paddingLeft:
+                          (routeDesignConfig.routeNameBackground &&
+                            routeDesignConfig.routeNamePaddingLeft) ||
+                          15,
+                        paddingRight:
+                          (routeDesignConfig.routeNameBackground &&
+                            routeDesignConfig.routeNamePaddingRight) ||
+                          15,
+                        paddingTop:
+                          (routeDesignConfig.routeNameBackground &&
+                            routeDesignConfig.routeNamePaddingTop) ||
+                          5,
+                        paddingBottom:
+                          (routeDesignConfig.routeNameBackground &&
+                            routeDesignConfig.routeNamePaddingBottom) ||
+                          5,
+                        marginRight:
+                          (routeDesignConfig.routeNameBackground && 40) || 0,
+                        fontWeight:
+                          routeDesignConfig.routeNameFontWeight || "bolder",
+                        height:
+                          (routeDesignConfig.routeNameBackground &&
+                            `${routeDesignConfig.routeNameHeight}px`) ||
+                          "auto",
+                        width: "5000px",
                         overflowWrap: "break-word",
-                        textAlign: "center",
-                        color: routeDesignConfig.routeDescColor,
-                        // direction: "rtl",
-                        border: isInEditMode ? "1px solid black" : "none",
-                        width: '4000px'
+                        textAlign: "left",
                       }}
-                      // p={4}
-                      color={routeDesignConfig.routeDescColor}
-                      // bg="transparent"
                     >
-                      {`${routeDesignConfig.routeType} ${routeDesignConfig.routeDesc}`}
-                      </div>
+                      {routeDesignConfig.routeName}
+                    </div>
                   </div>
                 </CustomDrag>
-              )}
-            </div>
+              )
+            )}
+            {routeDesignConfig.routeDesc && (
+              <CustomDrag
+                id={"roudeDesc"}
+                isDrggable={!isInEditMode}
+                cancel={".textareaRouteDesc"}
+
+                // NOTE
+                // NOTE
+                // NOTE
+                // NOTE
+                // NOTE
+                // NOTE
+                // Commented out so I can edit stop names, should find a way to fix this.
+
+                // onMouseDown={(e) => {
+                //   const { clientX, clientY, target } = e;
+                //   const { left, top, width, height } = target.getBoundingClientRect();
+
+                //   const bottomRightCornerX = left + width;
+                //   const bottomRightCornerY = top + height;
+
+                //   if (Math.abs(clientX - bottomRightCornerX) < 100 && Math.abs(clientY - bottomRightCornerY) < 100) {
+                //     e.stopPropagation();
+                //   }
+                // }}
+              >
+                <div
+                  style={
+                    isInEditMode
+                      ? { border: "1px solid black", padding: "50px" }
+                      : {}
+                  }
+                >
+                  <div
+                    // readOnly
+                    className="textareaRouteDesc"
+                    style={{
+                      zIndex: 100,
+                      resize: "both",
+                      fontSize: routeDesignConfig.routeTitleSize || 60,
+                      fontWeight:
+                        routeDesignConfig.routeTitleFontWeight || "auto",
+                      padding: 0,
+                      fontFamily: routeDesignConfig.font,
+                      overflowWrap: "break-word",
+                      textAlign: "center",
+                      color: routeDesignConfig.routeDescColor,
+                      // direction: "rtl",
+                      border: isInEditMode ? "1px solid black" : "none",
+                      width: "4000px",
+                    }}
+                    // p={4}
+                    color={routeDesignConfig.routeDescColor}
+                    // bg="transparent"
+                  >
+                    {`${routeDesignConfig.routeType} ${routeDesignConfig.routeDesc}`}
+                  </div>
+                </div>
+              </CustomDrag>
+            )}
           </div>
-          <CustomDrag id={"details"} isDrggable={isInEditMode}>
-            <div className={styles.descriptionDetails}>
-              {getDescriptionDetailElement(
-                routeDesignConfig.descriptionDetails?.numberOfStopsText,
-                true
-              )}
-              {getDescriptionDetailElement(
-                routeDesignConfig.descriptionDetails?.launchDateText,
-                false
-              )}
-              <br />
-              {getDescriptionDetailElement(
-                routeDesignConfig.descriptionDetails?.launchDateText,
-                false
-              )}
-            </div>
-          </CustomDrag>
-          {routeDesignConfig.descriptionDetails && (
-            <div className={styles.divider}></div>
-          )}
+        </div>
+        <CustomDrag id={"details"} isDrggable={isInEditMode}>
+          <div className={styles.descriptionDetails}>
+            {getDescriptionDetailElement(
+              routeDesignConfig.descriptionDetails?.numberOfStopsText,
+              true,
+            )}
+            {getDescriptionDetailElement(
+              routeDesignConfig.descriptionDetails?.launchDateText,
+              false,
+            )}
+            <br />
+            {getDescriptionDetailElement(
+              routeDesignConfig.descriptionDetails?.launchDateText,
+              false,
+            )}
+          </div>
+        </CustomDrag>
+        {routeDesignConfig.descriptionDetails && (
+          <div className={styles.divider}></div>
+        )}
         {/* </div> */}
       </div>
       <div

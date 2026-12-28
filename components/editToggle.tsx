@@ -1,9 +1,8 @@
 /* eslint-disable react/prop-types */
 
+import React from "react";
+import { Button } from "theme-ui";
 
-import { Button } from 'theme-ui';
-import React from 'react';
- 
 const EditToggle = ({ isInEditMode, setIsInEditMode }) => {
   return (
     <Button

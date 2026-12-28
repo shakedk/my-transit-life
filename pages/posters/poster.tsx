@@ -1,3 +1,5 @@
+import axios from "axios";
+import Head from "next/head";
 import { useRouter } from "next/router";
 import React, {
   Suspense,
@@ -6,33 +8,33 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { server } from "../../config";
-
-import Head from "next/head";
+import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
+import DataSelector from "../../components/dataSelectors/DataSelector";
 import EditToggle from "../../components/editToggle";
 import OpenForPrintButton from "../../components/printButton";
+import { server } from "../../config";
 import PosterBigFrameNoLogo from "../../src/features/posters/layouts/posterBigFrameNoLogo";
 import PosterFullMapLogo from "../../src/features/posters/layouts/posterFullMapLogo";
 import PosterGeoLogo from "../../src/features/posters/layouts/posterGeoLogo";
+import PosterGeoLogoA0 from "../../src/features/posters/layouts/posterGeoLogoA0";
 import PosterGeoLogoHorizontal from "../../src/features/posters/layouts/posterGeoLogoHorizontal";
 import PosterGeoNoLogo from "../../src/features/posters/layouts/posterGeoNoLogo";
-import { createPosterInDB, getPosterIDInDB } from "../../src/features/posters/utils";
-import PosterGeoLogoA0 from "../../src/features/posters/layouts/posterGeoLogoA0";
-import DataSelector from "../../components/dataSelectors/DataSelector";
-import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
-import axios from "axios";
+import {
+  createPosterInDB,
+  getPosterIDInDB,
+} from "../../src/features/posters/utils";
 import { IPattern } from "../../src/types";
 
 export async function getServerSideProps(context) {
   const routeData = await fetch(
-    `${server}/api/routeData?routeID=${context.query.routeID}`
+    `${server}/api/routeData?routeID=${context.query.routeID}`,
   );
 
   const routeDesignConfig = await fetch(
     `${server}/api/routeDesignConfig${context.query.posterType.replace(
       "poster",
-      ""
-    )}?routeID=${context.query.routeID}`
+      "",
+    )}?routeID=${context.query.routeID}`,
   );
 
   const routeDataJson = await routeData.json();
@@ -51,7 +53,7 @@ export default function Page(props) {
   const { posterType } = router.query;
   const routeData = JSON.parse(props.routeData.routeData);
   const routeDesignConfig = JSON.parse(props.routeDesignConfig.routeData);
-  const [isLoading,setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
 
   const PosterTemaple = () => {
     React.useEffect(() => {
@@ -80,24 +82,24 @@ export default function Page(props) {
       }) => {
         const allPatterns = routeData.patterns;
         if (!selectedPatternsFromDB) {
-          return
+          return;
         }
         setPatternsForSelection(
           allPatterns.map((p) => ({
             patternId: p.properties.route_id,
             patternName: p.properties.route_long_name,
             toDisplay: selectedPatternsFromDB[p.properties.route_id]?.toDisplay,
-          }))
+          })),
         );
 
         setDisplsyedPatternsFromDB(selectedPatternsFromDB || {});
       },
-      []
+      [],
     );
     //
 
     const handlePatternSelection = (
-      updatedPatternsWithSelection: IPattern[]
+      updatedPatternsWithSelection: IPattern[],
     ) => {
       setPatternsForSelection(updatedPatternsWithSelection);
 
@@ -106,16 +108,18 @@ export default function Page(props) {
           result[p.patternId] = { toDisplay: p.toDisplay };
           return result;
         },
-        {}
+        {},
       );
       setDisplsyedPatternsFromDB(displayedPatterns);
       const params = {
         posterID: posterID,
         patterns: {},
       };
-      Object.entries(displayedPatterns).forEach(([routeId, toDisplay]) => {params.patterns[routeId] = {
-        toDisplay,
-      };})
+      Object.entries(displayedPatterns).forEach(([routeId, toDisplay]) => {
+        params.patterns[routeId] = {
+          toDisplay,
+        };
+      });
       axios.put(`/api/poster/${posterID}`, params);
     };
     useEffect(() => {
@@ -141,7 +145,7 @@ export default function Page(props) {
         routeData: any,
         routeDesignConfig: object,
         isInEditMode: boolean,
-        isPrintMode: boolean
+        isPrintMode: boolean,
       ) => {
         switch (posterType.toLocaleLowerCase()) {
           case "PosterGeoLogoHorizontal".toLocaleLowerCase():
@@ -222,7 +226,7 @@ export default function Page(props) {
             return null;
         }
       },
-      [routeID, isInEditMode, displsyedPatternsFromDB, stopDataFromDB]
+      [routeID, isInEditMode, displsyedPatternsFromDB, stopDataFromDB],
     );
 
     const intialZoomScale = 0.2;
@@ -293,7 +297,7 @@ export default function Page(props) {
             routeData,
             routeDesignConfig,
             isInEditMode,
-            isPrintMode
+            isPrintMode,
           )}
         </div>
       </>
@@ -306,7 +310,7 @@ export default function Page(props) {
               routeData,
               routeDesignConfig,
               isInEditMode,
-              isPrintMode
+              isPrintMode,
             )
           : !isLoading && editPosterTemplate}
       </React.Fragment>

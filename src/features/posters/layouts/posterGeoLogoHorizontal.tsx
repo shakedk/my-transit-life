@@ -1,9 +1,8 @@
-import React from 'react';
+import React from "react";
 import { Badge, Image } from "theme-ui";
-import styles from "./posterGeoLogoHorizontal.module.css";
-
 import TransitLifeCredit from "../../../../components/tranitLifeCredit";
 import { useMap } from "../utils";
+import styles from "./posterGeoLogoHorizontal.module.css";
 
 export default function Page({
   routeData,
@@ -96,16 +95,16 @@ export default function Page({
           <div className={styles.descriptionDetails}>
             {getDescriptionDetailElement(
               routeDesignConfig.descriptionDetails?.numberOfStopsText,
-              true
+              true,
             )}
             {getDescriptionDetailElement(
               routeDesignConfig.descriptionDetails?.launchDateText,
-              false
+              false,
             )}
             <br />
             {getDescriptionDetailElement(
               routeDesignConfig.descriptionDetails?.launchDateText,
-              false
+              false,
             )}
           </div>
           <div className={styles.divider}></div>

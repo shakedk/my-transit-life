@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from "react";
+import axios from "axios";
+import React, { useEffect, useState } from "react";
 import Select from "react-select";
 import { IRoute } from "../../src/types";
-import axios from "axios";
 
 interface Option {
   value: string;
@@ -21,7 +21,7 @@ const RouteSelector = ({ networkId }: RouteSelectorProps) => {
     const fetchRoutes = async (networkId: string) => {
       try {
         const res = await axios.get<IRoute[]>(
-          `/api/dataProvider/ptRoutes?networkId=${networkId}`
+          `/api/dataProvider/ptRoutes?networkId=${networkId}`,
         );
         setPtRoutes(res.data);
       } catch (error) {
@@ -37,9 +37,9 @@ const RouteSelector = ({ networkId }: RouteSelectorProps) => {
   const fetchRouteData = async (routeId: string) => {
     try {
       const res = await axios.get<IRoute>(
-        `/api/dataProvider/routeData?routeId=${routeId}`
+        `/api/dataProvider/routeData?routeId=${routeId}`,
       );
-      
+
       setRouteData(res.data);
     } catch (error) {
       console.error(error);

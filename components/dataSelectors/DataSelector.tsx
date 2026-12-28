@@ -1,23 +1,27 @@
 import React, { useState } from "react";
-import NetworkSelect from "./NetworkSelect";
-import RouteSelector from "./RouteSelector";
 import { IPattern, IPtNetwork } from "../../src/types";
+import NetworkSelect from "./NetworkSelect";
 import PatternSelectorOnMap from "./PatternSelectorOnMap";
+import RouteSelector from "./RouteSelector";
 
 interface IDataSelector {
   routeData?: any;
   setPatternsForSelection: React.Dispatch<React.SetStateAction<IPattern[]>>;
   patternsForSelection: IPattern[];
 }
-const DataSelector = ({ routeData, patternsForSelection, setPatternsForSelection }: IDataSelector) => {
+const DataSelector = ({
+  routeData,
+  patternsForSelection,
+  setPatternsForSelection,
+}: IDataSelector) => {
   const [selectedNetwork, setSelectedNetwork] = useState<IPtNetwork | null>(
-    null
+    null,
   );
 
   const handleNetworkSelectChange = (selectedNetwork: IPtNetwork) => {
     setSelectedNetwork(selectedNetwork);
   };
-  
+
   return routeData ? (
     <div>
       <PatternSelectorOnMap

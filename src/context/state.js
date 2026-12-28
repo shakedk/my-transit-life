@@ -1,18 +1,15 @@
-
-import { createContext, useContext } from 'react';
+import { createContext, useContext } from "react";
 
 const AppContext = createContext();
 
 export function AppWrapper({ children }) {
   let sharedState = {
-      showStopBoxes: false
-      // updateShowStopBoxes
-  }
+    showStopBoxes: false,
+    // updateShowStopBoxes
+  };
 
   return (
-    <AppContext.Provider value={sharedState}>
-      {children}
-    </AppContext.Provider>
+    <AppContext.Provider value={sharedState}>{children}</AppContext.Provider>
   );
 }
 

@@ -1,5 +1,12 @@
 /* eslint-disable react/react-in-jsx-scope */
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   LayerGroup,
   LayersControl,
@@ -12,12 +19,12 @@ import {
 } from "react-leaflet";
 
 import "leaflet/dist/leaflet.css";
+import axios from "axios";
+import { Icon } from "leaflet";
 import { useRouter } from "next/router";
 import { getPosterIDInDB } from "../src/features/posters/utils";
 import styles from "./map.module.css";
 import StopLabel from "./stopLabel";
-import axios from "axios";
-import { Icon } from "leaflet";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- typed loosely until the map rewrite (round 6) */
 interface RouteMapProps {
@@ -110,7 +117,6 @@ const RouteMap = ({
 
   const [displayedStops, setDisplayedStops] = useState(initialDisplayedStops);
 
-
   const tileNameToUrl = {
     StamenToner:
       "https://tiles.stadiamaps.com/tiles/stamen_toner/{z}/{x}/{y}{r}.png",
@@ -126,10 +132,9 @@ const RouteMap = ({
       "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
     AlidadeSmooth:
       "https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png",
-    Mapbox:
-      `https://api.mapbox.com/styles/v1/shakedk/clqbhnool00ab01pj57js18y6/tiles/256/{z}/{x}/{y}@2x?access_token=${process.env.NEXT_PUBLIC_MAPBOX_TOKEN}`,
+    Mapbox: `https://api.mapbox.com/styles/v1/shakedk/clqbhnool00ab01pj57js18y6/tiles/256/{z}/{x}/{y}@2x?access_token=${process.env.NEXT_PUBLIC_MAPBOX_TOKEN}`,
   };
-  
+
   const getTileLayer = (tileLayerName) => (
     <TileLayer
       opacity={mapOpacity || 1}
@@ -145,7 +150,7 @@ const RouteMap = ({
     posterID: string,
     stopID: string,
     marker_lat: number,
-    marker_lon: number
+    marker_lon: number,
   ) => {
     const params = {
       posterID: posterID,
@@ -160,7 +165,7 @@ const RouteMap = ({
   const stopDisplayToggleHandler = (
     posterID: string,
     stopID: string,
-    toDisplay: boolean
+    toDisplay: boolean,
   ) => {
     const params = {
       posterID: posterID,
@@ -179,7 +184,7 @@ const RouteMap = ({
     labelWidth: number,
     labelHeight: number,
     stopOriginalName: string,
-    stopModifiedName: string
+    stopModifiedName: string,
   ) => {
     const params = {
       posterID: posterID,
@@ -213,41 +218,61 @@ const RouteMap = ({
     if (!stopDataFromDB) {
       return [];
     }
-    return stops.map((stop) => {
-      const markerLat = stopDataFromDB[stop.stop_id]?.label_lat ?? stop.stop_lat;
-      const markerLon = stopDataFromDB[stop.stop_id]?.label_lon ?? stop.stop_lon;
-      
-      // Validate coordinates are valid numbers before creating StopLabel
-      if (typeof markerLat !== 'number' || typeof markerLon !== 'number' || 
-          isNaN(markerLat) || isNaN(markerLon)) {
-        return null;
-      }
-      
-      return (
-        <StopLabel
-          showStopLabels={showStopLabels}
-          posterID={posterID}
-          key={stop.stop_id}
-          stop={stop}
-          // stopDataFromDB={stopDataFromDB}
-          markerLat={markerLat}
-          markerLon={markerLon}
-          labelWidthFromDB={stopDataFromDB[stop.stop_id]?.labelWidth}
-          labelHeightFromDB={stopDataFromDB[stop.stop_id]?.labelHeight}
-          stopModifiedName={
-            stopDataFromDB[stop.stop_id]?.stopModifiedName || stop.stop_name
-          }
-          stopPropetiesChanedHandler={stopPropetiesChanedHandler}
-          stopOriginalName={stop.stop_name}
-          font={stopFont || font}
-          fontSize={stopFontSize}
-          stopFontColor={stopFontColor}
-          isInEditMode={isInEditMode}
-          stopBackgroundColor={stopBackgroundColor}
-        />
-      );
-    }).filter(Boolean); // Remove null entries
-  }, [stopDataFromDB, posterID, stops, showStopLabels, stopPropetiesChanedHandler, stopFont, font, stopFontSize, stopFontColor, isInEditMode, stopBackgroundColor]);
+    return stops
+      .map((stop) => {
+        const markerLat =
+          stopDataFromDB[stop.stop_id]?.label_lat ?? stop.stop_lat;
+        const markerLon =
+          stopDataFromDB[stop.stop_id]?.label_lon ?? stop.stop_lon;
+
+        // Validate coordinates are valid numbers before creating StopLabel
+        if (
+          typeof markerLat !== "number" ||
+          typeof markerLon !== "number" ||
+          isNaN(markerLat) ||
+          isNaN(markerLon)
+        ) {
+          return null;
+        }
+
+        return (
+          <StopLabel
+            showStopLabels={showStopLabels}
+            posterID={posterID}
+            key={stop.stop_id}
+            stop={stop}
+            // stopDataFromDB={stopDataFromDB}
+            markerLat={markerLat}
+            markerLon={markerLon}
+            labelWidthFromDB={stopDataFromDB[stop.stop_id]?.labelWidth}
+            labelHeightFromDB={stopDataFromDB[stop.stop_id]?.labelHeight}
+            stopModifiedName={
+              stopDataFromDB[stop.stop_id]?.stopModifiedName || stop.stop_name
+            }
+            stopPropetiesChanedHandler={stopPropetiesChanedHandler}
+            stopOriginalName={stop.stop_name}
+            font={stopFont || font}
+            fontSize={stopFontSize}
+            stopFontColor={stopFontColor}
+            isInEditMode={isInEditMode}
+            stopBackgroundColor={stopBackgroundColor}
+          />
+        );
+      })
+      .filter(Boolean); // Remove null entries
+  }, [
+    stopDataFromDB,
+    posterID,
+    stops,
+    showStopLabels,
+    stopPropetiesChanedHandler,
+    stopFont,
+    font,
+    stopFontSize,
+    stopFontColor,
+    isInEditMode,
+    stopBackgroundColor,
+  ]);
   const stopCircleSvg = isSingleDot
     ? `<svg xmlns="http://www.w3.org/2000/svg" width="67" height="67">
       <g>
@@ -256,12 +281,12 @@ const RouteMap = ({
     </g>
     </svg>`
     : isSimpleDot
-    ? `<svg xmlns="http://www.w3.org/2000/svg" width="67" height="67">
+      ? `<svg xmlns="http://www.w3.org/2000/svg" width="67" height="67">
       <g>
         <circle id="2" cx="34" cy="34" r="0.5" fill="${stopColor}" />
     </g>
     </svg>`
-    : `<svg xmlns="http://www.w3.org/2000/svg" width="67" height="67">
+      : `<svg xmlns="http://www.w3.org/2000/svg" width="67" height="67">
     <g>
       <circle id="1" cx="34" cy="34" r="3.2" stroke="snow" stroke-width="1.5" fill="none"/>
       <circle id="1" cx="34" cy="34" r="3" stroke="${stopColor}" stroke-width="1.5" fill="none"/>
@@ -269,9 +294,10 @@ const RouteMap = ({
   </g>
   </svg>`;
 
-  const url = encodeURI(
-    "data:image/svg+xml," + stopCircleSvg
-  ).replaceAll("#", "%23");
+  const url = encodeURI("data:image/svg+xml," + stopCircleSvg).replaceAll(
+    "#",
+    "%23",
+  );
 
   const CustomIcon = Icon.extend({
     options: {
@@ -290,23 +316,28 @@ const RouteMap = ({
             posterID,
             stop.stop_id,
             newPosition.lat,
-            newPosition.lng
+            newPosition.lng,
           );
         }
       },
     };
-    
-    
+
     if (displayedStops[stop.stop_id] && stop.stop_id !== "OPTIBUS_background") {
-      const markerLat = stopDataFromDB?.[stop.stop_id]?.marker_lat ?? stop.stop_lat;
-      const markerLon = stopDataFromDB?.[stop.stop_id]?.marker_lon ?? stop.stop_lon;
-      
+      const markerLat =
+        stopDataFromDB?.[stop.stop_id]?.marker_lat ?? stop.stop_lat;
+      const markerLon =
+        stopDataFromDB?.[stop.stop_id]?.marker_lon ?? stop.stop_lon;
+
       // Validate coordinates are valid numbers
-      if (typeof markerLat !== 'number' || typeof markerLon !== 'number' || 
-          isNaN(markerLat) || isNaN(markerLon)) {
+      if (
+        typeof markerLat !== "number" ||
+        typeof markerLon !== "number" ||
+        isNaN(markerLat) ||
+        isNaN(markerLon)
+      ) {
         return null;
       }
-      
+
       return (
         <Marker
           key={`${stop.stop_name} (${stop.stop_id})`}
@@ -325,7 +356,6 @@ const RouteMap = ({
     }
   });
 
-
   const anyRoute = useMemo(() => {
     if (multiPolyLine) {
       return multiPolyLine;
@@ -337,7 +367,7 @@ const RouteMap = ({
   const middleOfRoute = Math.round(anyRoute[0].length / 2);
   const reverseMultiPolyLine = useCallback((path): [number, number][][] => {
     const rev = path.map((polyLine) =>
-      polyLine.map((coord) => [coord[1], coord[0]])
+      polyLine.map((coord) => [coord[1], coord[0]]),
     );
     return rev;
   }, []);
@@ -352,7 +382,7 @@ const RouteMap = ({
 
   useEffect(() => {
     const newDisplayedStops: { [key: string]: boolean } = {};
-    
+
     // First, process stops from DB
     if (stopDataFromDB && Object.keys(stopDataFromDB).length > 0) {
       Object.keys(stopDataFromDB).forEach((stop_id) => {
@@ -361,13 +391,14 @@ const RouteMap = ({
         // 2. Are in stopIDsToDisplayFromConfig (if config is provided)
         if (
           stopDataFromDB[stop_id]?.toDisplay &&
-          (!stopIDsToDisplayFromConfig || stopIDsToDisplayFromConfig.includes(stop_id))
+          (!stopIDsToDisplayFromConfig ||
+            stopIDsToDisplayFromConfig.includes(stop_id))
         ) {
           newDisplayedStops[stop_id] = true;
         }
       });
     }
-    
+
     // Also include stops from stopIDsToDisplayFromConfig that don't have DB entries yet
     // but exist in the stops array
     if (stopIDsToDisplayFromConfig) {
@@ -376,12 +407,16 @@ const RouteMap = ({
         // If stop exists in stops array and either:
         // - No DB entry exists yet, OR
         // - DB entry exists but toDisplay is not explicitly false
-        if (stopExists && (!stopDataFromDB?.[stop_id] || stopDataFromDB[stop_id]?.toDisplay !== false)) {
+        if (
+          stopExists &&
+          (!stopDataFromDB?.[stop_id] ||
+            stopDataFromDB[stop_id]?.toDisplay !== false)
+        ) {
           newDisplayedStops[stop_id] = true;
         }
       });
     }
-    
+
     setDisplayedStops(newDisplayedStops);
   }, [stopDataFromDB, stopIDsToDisplayFromConfig, stops]);
 
@@ -485,47 +520,39 @@ const RouteMap = ({
         {patterns &&
           // TODO: filter by displsyedPatternsFromDB[pattern.properties.route_id]?.toDisplay
           patterns.map((pattern) => (
-              <Fragment key={pattern.properties.route_id}>
-                <Polyline
-                  pathOptions={{
-                    color: "snow",
-                    weight: pathWeight + 10 || 10,
-                  }}
-                  positions={reverseMultiPolyLine([
-                    pattern.geometry.coordinates,
-                  ])}
-                  smoothFactor={smoothFactor}
-                />
-                <Polyline
-                  key={pattern.properties.route_id}
-                  pathOptions={{
-                    color: pathColor,
-                    weight: pathWeight || 10,
-                  }}
-                  positions={reverseMultiPolyLine([
-                    pattern.geometry.coordinates,
-                  ])}
-                  smoothFactor={smoothFactor}
-                />
-              </Fragment>
-            ))}
+            <Fragment key={pattern.properties.route_id}>
+              <Polyline
+                pathOptions={{
+                  color: "snow",
+                  weight: pathWeight + 10 || 10,
+                }}
+                positions={reverseMultiPolyLine([pattern.geometry.coordinates])}
+                smoothFactor={smoothFactor}
+              />
+              <Polyline
+                key={pattern.properties.route_id}
+                pathOptions={{
+                  color: pathColor,
+                  weight: pathWeight || 10,
+                }}
+                positions={reverseMultiPolyLine([pattern.geometry.coordinates])}
+                smoothFactor={smoothFactor}
+              />
+            </Fragment>
+          ))}
         {/* Print Mode Stops */}
         {isPrintMode &&
           showStopLabels &&
-          labels.filter((label) => displayedStops[label.props.stop.stop_id])
-        }
+          labels.filter((label) => displayedStops[label.props.stop.stop_id])}
         {/* Edit Mode Stops - show labels directly */}
         {!isPrintMode &&
           showStopLabels &&
-          labels.filter((label) => displayedStops[label.props.stop.stop_id])
-        }
+          labels.filter((label) => displayedStops[label.props.stop.stop_id])}
         {showMarkers && circleMarkers}
       </Pane>
       <MapEventer />
     </MapContainer>
   );
 };
-
-
 
 export default RouteMap;

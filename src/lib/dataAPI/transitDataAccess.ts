@@ -1,6 +1,6 @@
 import { IPtNetwork, IRoute } from "../../types";
-import { IDataAccess } from "./dataAccess";
 import db from "../db";
+import { IDataAccess } from "./dataAccess";
 
 export class TransitDataAccess implements IDataAccess {
   initialized = false;
@@ -12,7 +12,7 @@ export class TransitDataAccess implements IDataAccess {
     if (!this.initialized) {
       if (process.env.NODE_ENV === "development") {
         // this.API_KEY = require("./transitApiKey.json");
-        console.log("No transit API KEY")
+        console.log("No transit API KEY");
       } else {
         this.API_KEY = process.env.TRANSIT_API_KEY;
       }
@@ -51,7 +51,7 @@ export class TransitDataAccess implements IDataAccess {
     }));
     const networkDataDeduped = networkData.filter(
       (v, i, a) =>
-        a.findIndex((v2) => ["networkId"].every((k) => v2[k] === v[k])) === i
+        a.findIndex((v2) => ["networkId"].every((k) => v2[k] === v[k])) === i,
     );
 
     await db.collection("ptNetworks").doc("networks").set(
@@ -59,13 +59,13 @@ export class TransitDataAccess implements IDataAccess {
         networks: networkDataDeduped,
         updated: new Date().toISOString(),
       },
-      { merge: true }
+      { merge: true },
     );
     return networkData;
   }
 
   async getRoutesbyNetworkId(
-    networkId: string
+    networkId: string,
   ): Promise<{ routeName: string; routeId: string }[]> {
     const url = `${this.BASE_URL}/routes_for_network?network_id=${networkId}`;
     const req = {
@@ -84,7 +84,7 @@ export class TransitDataAccess implements IDataAccess {
 
   async getRouteDataByRouteId(routeId: string): Promise<IRoute> {
     const response = await fetch(
-      `https://api.example.com/routes/${routeId}/data`
+      `https://api.example.com/routes/${routeId}/data`,
     );
     const routeData = await response.json();
     return routeData;

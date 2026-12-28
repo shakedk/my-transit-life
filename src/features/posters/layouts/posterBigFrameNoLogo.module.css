@@ -63,15 +63,12 @@
   flex-direction: row;
   justify-content: space-around;
   width: 100%;
- 
 }
 
 .descriptionDetailDeivider {
   font-size: 40px;
   margin-top: -11px;
-  ;
 }
-
 
 .agencyLogo {
   position: absolute;

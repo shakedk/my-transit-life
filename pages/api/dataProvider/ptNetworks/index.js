@@ -1,4 +1,4 @@
-import { TransitDataAccess } from '../../../../src/lib/dataAPI/transitDataAccess';
+import { TransitDataAccess } from "../../../../src/lib/dataAPI/transitDataAccess";
 
 const transitDataAccess = new TransitDataAccess();
 export default async (req, res) => {
@@ -6,7 +6,7 @@ export default async (req, res) => {
     const data = await transitDataAccess.getAvailableNetworks();
     res.status(200).json(data);
   } catch (e) {
-    console.log(e)
+    console.log(e);
     res.status(400).end();
   }
 };
