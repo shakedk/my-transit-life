@@ -19,6 +19,10 @@
     "test:e2e": "firebase emulators:exec --project demo-transitlife \"playwright test\""
   },
   "dependencies": {
+    "@deck.gl/core": "^9.4.2",
+    "@deck.gl/layers": "^9.4.2",
+    "@deck.gl/mapbox": "^9.4.2",
+    "@deck.gl/react": "^9.4.2",
     "@emotion/cache": "^11.14.0",
     "@emotion/react": "^11.14.0",
     "@tanstack/react-query": "^5.108.9",
@@ -27,15 +31,19 @@
     "firebase": "^13.5.1",
     "firebase-admin": "^14.7.0",
     "leaflet": "^1.7.1",
+    "mapbox-gl": "^3.37.1",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-draggable": "^5.0.0",
     "react-leaflet": "^5.0.0",
+    "react-map-gl": "^8.1.3",
     "react-select": "^5.7.3",
     "react-zoom-pan-pinch": "^4.4.0",
     "server-only": "^0.0.1",
     "theme-ui": "^0.17.4",
+    "transit-braid": "0.1.2",
+    "transit-braid-deck": "0.1.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {

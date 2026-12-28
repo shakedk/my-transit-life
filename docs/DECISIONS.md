@@ -86,7 +86,8 @@ Agreed on 2026-12-28. Each decision names the main alternative and why we chose 
    - 5b: `/posters/{id}` URLs, a "my posters" page, and a create flow.
    - 5c: a migration script that gives existing posters an owner (run only with approval).
 6. The map rewrite:
-   - 6a: A0 print test.
+   - 6a: A0 print test: deck.gl interleaved in Mapbox's WebGL context gives one 300 dpi canvas;
+     two canvases give only 146 dpi for deck.gl. Details: `docs/print-test/`.
    - 6b: Mapbox basemap.
    - 6c: braided routes.
    - 6d: stops, labels, and drag editing.
