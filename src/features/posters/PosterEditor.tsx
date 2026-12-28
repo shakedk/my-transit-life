@@ -47,6 +47,7 @@ interface PosterEditorProps {
   routeData: RouteData;
   routeDesignConfig: RouteDesignConfig;
   isPrintMode: boolean;
+  mapEngine?: "leaflet" | "gl";
 }
 
 export default function PosterEditor({
@@ -55,6 +56,7 @@ export default function PosterEditor({
   routeData,
   routeDesignConfig,
   isPrintMode,
+  mapEngine = "leaflet",
 }: PosterEditorProps) {
   const [isInEditMode, setIsInEditMode] = useState(!isPrintMode);
   const [stopDataFromDB, setStopDataFromDB] = useState<StopDataFromDB>({});
@@ -108,7 +110,10 @@ export default function PosterEditor({
     savePoster.mutate({ patterns: displayedPatterns });
   };
 
-  const context = useMemo(() => ({ posterID, canEdit }), [posterID, canEdit]);
+  const context = useMemo(
+    () => ({ posterID, canEdit, mapEngine }),
+    [posterID, canEdit, mapEngine],
+  );
 
   if (!poster) return null;
 

@@ -134,6 +134,16 @@ test("another user can't edit the poster", async ({ page }) => {
   expect(response.status()).toBe(403);
 });
 
+test("the WebGL map (?map=gl) draws one canvas in the map area", async ({
+  page,
+}) => {
+  await page.goto(`/posters/${posterId}?map=gl`);
+  const map = page.locator(".mapboxgl-map");
+  await expect(map).toBeVisible();
+  await expect(map.locator("canvas")).toHaveCount(1);
+  await expect(page.locator(".leaflet-container")).toHaveCount(0);
+});
+
 test("an unknown poster is a 404", async ({ page }) => {
   const response = await page.goto("/posters/doesNotExist1");
   expect(response?.status()).toBe(404);

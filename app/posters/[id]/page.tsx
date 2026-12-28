@@ -34,6 +34,7 @@ export default async function PosterPage({
   searchParams: SearchParams;
 }) {
   const poster = await loadPoster(params);
+  const query = await searchParams;
   const files = await loadEditorFiles(
     poster.layout ?? "",
     poster.routeId ?? "",
@@ -42,7 +43,8 @@ export default async function PosterPage({
     <PosterEditor
       posterID={poster.id}
       {...files}
-      isPrintMode={(await searchParams).printMode === "true"}
+      isPrintMode={query.printMode === "true"}
+      mapEngine={query.map === "gl" ? "gl" : "leaflet"}
     />
   );
 }

@@ -9,6 +9,8 @@ import { createContext, useContext } from "react";
 export const PosterContext = createContext<{
   posterID?: string;
   canEdit: boolean;
+  /** Which map to draw: Leaflet (today) or the WebGL map (round 6). */
+  mapEngine?: "leaflet" | "gl";
 }>({ canEdit: false });
 
 export const usePosterContext = () => useContext(PosterContext);
