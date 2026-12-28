@@ -6,10 +6,9 @@ import DataSelector from "../../../components/dataSelectors/DataSelector";
 import EditToggle from "../../../components/editToggle";
 import OpenForPrintButton from "../../../components/printButton";
 import SaveStatus from "../../../components/SaveStatus";
-import { ApiError } from "../../lib/api/apiFetch";
 import type { IPattern } from "../../types";
 import { useSession } from "../auth/api";
-import { usePoster, usePosterId, useSavePoster } from "./api";
+import { usePoster, useSavePoster } from "./api";
 import type { PosterLayout } from "./layouts/names";
 import PosterBigFrameNoLogo from "./layouts/posterBigFrameNoLogo";
 import PosterFullMapLogo from "./layouts/posterFullMapLogo";
@@ -43,16 +42,16 @@ interface PatternFeature {
 }
 
 interface PosterEditorProps {
+  posterID: string;
   layout: PosterLayout;
-  routeID: string;
   routeData: RouteData;
   routeDesignConfig: RouteDesignConfig;
   isPrintMode: boolean;
 }
 
 export default function PosterEditor({
+  posterID,
   layout,
-  routeID,
   routeData,
   routeDesignConfig,
   isPrintMode,
@@ -66,14 +65,10 @@ export default function PosterEditor({
     IPattern[] | null
   >(null);
 
-  const { data: posterID, error: posterIdError } = usePosterId(layout, routeID);
   const { data: poster, error: posterError } = usePoster(posterID);
   const savePoster = useSavePoster(posterID);
   const { data: user } = useSession();
   const canEdit = Boolean(user && poster?.ownerId === user.uid);
-  if (posterIdError) {
-    console.error("Can't find or create the poster", posterIdError);
-  }
   if (posterError) console.error("Can't load the poster", posterError);
 
   /** Turns on the patterns the DB has selected, from the route's patterns. */
@@ -115,14 +110,6 @@ export default function PosterEditor({
 
   const context = useMemo(() => ({ posterID, canEdit }), [posterID, canEdit]);
 
-  if (posterIdError instanceof ApiError && posterIdError.status === 401) {
-    return (
-      <div>
-        <p>This poster doesn't exist yet. Sign in to create it.</p>
-        <AccountButton />
-      </div>
-    );
-  }
   if (!poster) return null;
 
   const Layout = LAYOUT_COMPONENTS[layout];

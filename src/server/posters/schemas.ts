@@ -1,17 +1,21 @@
 import { z } from "zod";
-import { findPosterLayout } from "../../features/posters/layouts/names";
+import {
+  findPosterLayout,
+  POSTER_LAYOUTS,
+} from "../../features/posters/layouts/names";
 
 const safeId = z.string().regex(/^[A-Za-z0-9_-]+$/, "unsafe ID");
 
 /** A Firestore document ID from a URL. */
 export const PosterIdSchema = z.string().regex(/^[A-Za-z0-9]{1,64}$/);
 
-/** POST /api/poster. Only these fields are stored; others are dropped. */
+/** POST /api/posters: a new poster for a layout and route. */
 export const CreatePosterSchema = z.object({
-  posterType: z
+  layout: z
     .string()
-    .refine((name) => findPosterLayout(name) !== undefined, "unknown layout"),
-  routeID: safeId,
+    .transform((name) => findPosterLayout(name))
+    .pipe(z.enum(POSTER_LAYOUTS, "unknown layout")),
+  routeId: safeId,
 });
 export type CreatePosterInput = z.infer<typeof CreatePosterSchema>;
 

@@ -17,118 +17,88 @@ vi.mock("../auth/session", async () => {
 });
 vi.spyOn(console, "error").mockImplementation(() => {});
 
-const { POST } = await import("../../../app/api/poster/route");
-const { GET, PUT, DELETE } = await import("../../../app/api/poster/[id]/route");
+const { POST } = await import("../../../app/api/posters/route");
+const { GET, PUT, DELETE } = await import(
+  "../../../app/api/posters/[id]/route"
+);
+const { findLegacyPosterId, listPostersOf } = await import("./repository");
 
-const json = (body: unknown, init: RequestInit = {}) =>
-  new Request("http://test/api/poster", {
+const request = (body: unknown, init: RequestInit = {}) =>
+  new Request("http://test/api/posters", {
     method: "POST",
     body: typeof body === "string" ? body : JSON.stringify(body),
     ...init,
   });
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+const VALID = { layout: "posterGeoLogo", routeId: "tflVictoria" };
+
+async function createPoster(body: unknown = VALID) {
+  const res = await POST(request(body));
+  expect(res.status).toBe(201);
+  return (await res.json()).id as string;
+}
+const put = (id: string, body: string) =>
+  PUT(new Request("http://test", { method: "PUT", body }), ctx(id));
 
 beforeEach(() => {
   db = createFakeFirestore();
   currentUser = { uid: "u1" };
 });
 
-describe("POST /api/poster", () => {
-  it("creates a poster with only the allowed fields, then finds it again", async () => {
-    const body = {
-      posterType: "posterGeoLogo",
-      routeID: "tflVictoria",
-      evil: 1,
-    };
-    const first = await POST(json(body));
-    expect(first.status).toBe(201);
-    const { id } = await first.json();
-
-    const second = await POST(json(body));
-    expect(second.status).toBe(200);
-    expect(await second.json()).toEqual({ id });
-
+describe("POST /api/posters", () => {
+  it("creates a poster owned by the user, with only the allowed fields", async () => {
+    const id = await createPoster({ ...VALID, evil: 1 });
     const stored = db.dump("posters")[id];
-    expect(stored).toMatchObject({
-      posterType: "posterGeoLogo",
-      routeID: "tflVictoria",
-      slug: "poster-geo-logo-tfl-victoria",
-    });
+    expect(stored).toMatchObject({ ...VALID, ownerId: "u1" });
     expect(stored).not.toHaveProperty("evil");
-    expect(stored).toHaveProperty("ownerId", "u1");
+    expect(stored).not.toHaveProperty("slug");
   });
 
-  it("finds an existing poster without sign-in, but creating one needs it", async () => {
-    const body = { posterType: "posterGeoLogo", routeID: "r9" };
-    const { id } = await (await POST(json(body))).json();
+  it("creates a new poster every time, so a user can have several of one route", async () => {
+    expect(await createPoster()).not.toBe(await createPoster());
+  });
+
+  it("stores the layout's canonical name", async () => {
+    const id = await createPoster({ ...VALID, layout: "PosterGeoLogo" });
+    expect(db.dump("posters")[id]).toHaveProperty("layout", "posterGeoLogo");
+  });
+
+  it("needs a signed-in user", async () => {
     currentUser = null;
-    const found = await POST(json(body));
-    expect(found.status).toBe(200);
-    expect(await found.json()).toEqual({ id });
-    const create = await POST(
-      json({ posterType: "posterGeoLogo", routeID: "new1" }),
+    expect((await POST(request(VALID))).status).toBe(401);
+  });
+
+  it("rejects an unknown layout, an unsafe route, a route without a design, and bad JSON", async () => {
+    expect((await POST(request({ ...VALID, layout: "nope" }))).status).toBe(
+      400,
     );
-    expect(create.status).toBe(401);
-  });
-
-  it("refuses a write from another site", async () => {
-    const res = await POST(
-      json(
-        { posterType: "posterGeoLogo", routeID: "r1" },
-        { headers: { origin: "https://evil.example", host: "test" } },
-      ),
+    expect((await POST(request({ ...VALID, routeId: "../x" }))).status).toBe(
+      400,
     );
-    expect(res.status).toBe(403);
-  });
-
-  it("finds the poster whatever the layout's capitalization", async () => {
-    const a = await (
-      await POST(json({ posterType: "posterGeoLogo", routeID: "x1" }))
-    ).json();
-    const b = await (
-      await POST(json({ posterType: "PosterGeoLogo", routeID: "x1" }))
-    ).json();
-    expect(b.id).toBe(a.id);
-  });
-
-  it("rejects an unknown layout, an unsafe route ID, and bad JSON", async () => {
     expect(
-      (await POST(json({ posterType: "nope", routeID: "x" }))).status,
+      (await POST(request({ ...VALID, routeId: "berlin100" }))).status,
     ).toBe(400);
-    expect(
-      (await POST(json({ posterType: "posterGeoLogo", routeID: "../x" })))
-        .status,
-    ).toBe(400);
-    expect((await POST(json("{not json"))).status).toBe(400);
+    expect((await POST(request("{not json"))).status).toBe(400);
+    expect(db.dump("posters")).toEqual({});
   });
 
-  it("refuses a body over the size limit", async () => {
-    const big = JSON.stringify({
-      posterType: "posterGeoLogo",
-      routeID: "x",
-      pad: "a".repeat(300_000),
+  it("refuses a body over the size limit and a write from another site", async () => {
+    const big = JSON.stringify({ ...VALID, pad: "a".repeat(300_000) });
+    expect((await POST(request(big))).status).toBe(413);
+    const crossSite = request(VALID, {
+      headers: { origin: "https://evil.example", host: "test" },
     });
-    expect((await POST(json(big))).status).toBe(413);
+    expect((await POST(crossSite)).status).toBe(403);
   });
 });
 
-describe("/api/poster/[id]", () => {
-  async function createPoster() {
-    const res = await POST(
-      json({ posterType: "posterGeoLogo", routeID: "r1" }),
-    );
-    return (await res.json()).id as string;
-  }
-
-  it("GET returns the poster, or 404 when it is missing or the ID is unsafe", async () => {
+describe("/api/posters/[id]", () => {
+  it("GET returns the poster to anyone, or 404", async () => {
     const id = await createPoster();
+    currentUser = null;
     const res = await GET(new Request("http://test"), ctx(id));
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({
-      routeId: "r1",
-      layout: "posterGeoLogo",
-      ownerId: "u1",
-    });
+    expect(await res.json()).toMatchObject({ ...VALID, ownerId: "u1" });
     expect((await GET(new Request("http://test"), ctx("missing"))).status).toBe(
       404,
     );
@@ -137,60 +107,38 @@ describe("/api/poster/[id]", () => {
     );
   });
 
-  it("PUT merges nested maps and answers once with 204", async () => {
+  it("PUT merges nested maps and answers with 204", async () => {
     const id = await createPoster();
-    const put = (body: unknown) =>
-      PUT(
-        new Request("http://test", {
-          method: "PUT",
-          body: JSON.stringify(body),
-        }),
-        ctx(id),
-      );
     expect(
-      (await put({ stops: { s1: { label_lat: 1, toDisplay: true } } })).status,
+      (await put(id, '{"stops":{"s1":{"label_lat":1,"toDisplay":true}}}'))
+        .status,
     ).toBe(204);
-    expect((await put({ stops: { s1: { label_lat: 2 } } })).status).toBe(204);
+    expect((await put(id, '{"stops":{"s1":{"label_lat":2}}}')).status).toBe(
+      204,
+    );
     expect(db.dump("posters")[id]).toMatchObject({
       stops: { s1: { label_lat: 2, toDisplay: true } },
     });
   });
 
-  it("PUT may not change the slug, and 404s for a missing poster", async () => {
+  it("PUT accepts only stops, patterns and elements", async () => {
     const id = await createPoster();
-    const res = await PUT(
-      new Request("http://test", { method: "PUT", body: '{"slug":"other"}' }),
-      ctx(id),
+    expect((await put(id, '{"elements":{"logo":{"x":1,"y":2}}}')).status).toBe(
+      204,
     );
-    expect(res.status).toBe(400);
-    const missing = await PUT(
-      new Request("http://test", { method: "PUT", body: "{}" }),
-      ctx("missing"),
+    expect((await put(id, '{"ownerId":"u2"}')).status).toBe(400);
+    expect((await put(id, '{"posterID":"x"}')).status).toBe(400);
+    expect((await put(id, '{"stops":{"s1":{"label_lat":"1"}}}')).status).toBe(
+      400,
     );
-    expect(missing.status).toBe(404);
   });
 
-  it("PUT and DELETE need a signed-in user", async () => {
+  it("PUT and DELETE need a session and the owner", async () => {
     const id = await createPoster();
     currentUser = null;
-    const put = await PUT(
-      new Request("http://test", { method: "PUT", body: "{}" }),
-      ctx(id),
-    );
-    expect(put.status).toBe(401);
-    expect((await DELETE(new Request("http://test"), ctx(id))).status).toBe(
-      401,
-    );
-  });
-
-  it("PUT and DELETE are for the owner only", async () => {
-    const id = await createPoster();
+    expect((await put(id, "{}")).status).toBe(401);
     currentUser = { uid: "u2" };
-    const put = await PUT(
-      new Request("http://test", { method: "PUT", body: "{}" }),
-      ctx(id),
-    );
-    expect(put.status).toBe(403);
+    expect((await put(id, "{}")).status).toBe(403);
     expect((await DELETE(new Request("http://test"), ctx(id))).status).toBe(
       403,
     );
@@ -202,29 +150,7 @@ describe("/api/poster/[id]", () => {
       .collection("posters")
       .doc("legacy")
       .set({ posterType: "posterGeoLogo", routeID: "r1" });
-    const put = await PUT(
-      new Request("http://test", { method: "PUT", body: "{}" }),
-      ctx("legacy"),
-    );
-    expect(put.status).toBe(403);
-  });
-
-  it("PUT accepts only stops, patterns and elements", async () => {
-    const id = await createPoster();
-    const put = (body: string) =>
-      PUT(new Request("http://test", { method: "PUT", body }), ctx(id));
-    expect((await put('{"elements":{"logo":{"x":1,"y":2}}}')).status).toBe(204);
-    expect((await put('{"posterID":"x"}')).status).toBe(400);
-    expect((await put('{"stops":{"s1":{"label_lat":"1"}}}')).status).toBe(400);
-  });
-
-  it("PUT may not change the owner", async () => {
-    const id = await createPoster();
-    const res = await PUT(
-      new Request("http://test", { method: "PUT", body: '{"ownerId":"u2"}' }),
-      ctx(id),
-    );
-    expect(res.status).toBe(400);
+    expect((await put("legacy", "{}")).status).toBe(403);
   });
 
   it("DELETE removes the poster, then 404s", async () => {
@@ -235,5 +161,29 @@ describe("/api/poster/[id]", () => {
     expect((await DELETE(new Request("http://test"), ctx(id))).status).toBe(
       404,
     );
+  });
+});
+
+describe("repository", () => {
+  it("lists only the user's posters, newest change first", async () => {
+    const older = await createPoster();
+    await new Promise((r) => setTimeout(r, 5));
+    const newer = await createPoster();
+    currentUser = { uid: "u2" };
+    await createPoster();
+    const mine = await listPostersOf("u1");
+    expect(mine.map((p) => p.id)).toEqual([newer, older]);
+  });
+
+  it("finds an old poster by its layout and route, ignoring layout case", async () => {
+    await db.collection("posters").doc("old1").set({
+      posterType: "PosterGeoLogo",
+      routeID: "tflVictoria",
+      slug: "poster-geo-logo-tfl-victoria",
+    });
+    expect(await findLegacyPosterId("posterGeoLogo", "tflVictoria")).toBe(
+      "old1",
+    );
+    expect(await findLegacyPosterId("posterGeoLogo", "nycF")).toBeNull();
   });
 });

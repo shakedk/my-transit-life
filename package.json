@@ -9,9 +9,9 @@
     "test": "vitest run",
     "lint": "biome lint .",
     "format": "biome check --write .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test:watch": "vitest",
-    "check": "biome check . && tsc --noEmit && vitest run",
+    "check": "biome check . && next typegen && tsc --noEmit && vitest run",
     "prepare": "lefthook install"
   },
   "dependencies": {

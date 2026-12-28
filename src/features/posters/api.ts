@@ -6,29 +6,21 @@ import {
 } from "@tanstack/react-query";
 import { apiFetch } from "../../lib/api/apiFetch";
 import type { Poster, PosterPatch } from "./model";
-import { posterSlug } from "./slug";
 
 export type { Poster, PosterPatch } from "./model";
 
 export const posterKeys = {
-  id: (posterType: string, routeID: string) =>
-    ["posterId", posterSlug(posterType, routeID)] as const,
   doc: (posterID: string) => ["poster", posterID] as const,
 };
 
-/** Finds the poster for a layout and route, and creates it if needed. */
-export function usePosterId(posterType?: string, routeID?: string) {
-  return useQuery({
-    queryKey: posterKeys.id(posterType ?? "", routeID ?? ""),
-    enabled: Boolean(posterType && routeID),
-    queryFn: async ({ signal }) => {
-      const { id } = await apiFetch<{ id: string }>("/api/poster", {
+/** Creates a poster owned by the signed-in user. Resolves to its ID. */
+export function useCreatePoster() {
+  return useMutation({
+    mutationFn: (input: { layout: string; routeId: string }) =>
+      apiFetch<{ id: string }>("/api/posters", {
         method: "POST",
-        json: { posterType, routeID },
-        signal,
-      });
-      return id;
-    },
+        json: input,
+      }).then((body) => body.id),
   });
 }
 
@@ -37,7 +29,7 @@ export function usePoster(posterID?: string | null) {
     queryKey: posterKeys.doc(posterID ?? ""),
     enabled: Boolean(posterID),
     queryFn: ({ signal }) =>
-      apiFetch<Poster>(`/api/poster/${posterID}`, { signal }),
+      apiFetch<Poster>(`/api/posters/${posterID}`, { signal }),
   });
 }
 
@@ -84,7 +76,7 @@ export function useSavePoster(posterID?: string | null) {
     mutationKey: savePosterMutationKey,
     scope: { id: `poster-${posterID}` },
     mutationFn: (patch: PosterPatch) =>
-      apiFetch(`/api/poster/${posterID}`, { method: "PUT", json: patch }),
+      apiFetch(`/api/posters/${posterID}`, { method: "PUT", json: patch }),
     onMutate: (patch) => {
       // Keep the cache in step, so a remounted component reads the new values.
       if (posterID) applyToCache(queryClient, posterID, patch);

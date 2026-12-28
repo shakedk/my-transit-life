@@ -7,7 +7,8 @@ export default function Home() {
       <h1>Transit Life</h1>
       <AccountButton />
       <p>
-        <Link href="/routeSelector">Choose a route</Link>
+        <Link href="/posters">My posters</Link> ·{" "}
+        <Link href="/routeSelector">Browse routes</Link>
       </p>
     </main>
   );

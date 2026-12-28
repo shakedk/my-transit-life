@@ -7,28 +7,41 @@ import type { CreatePosterInput, PosterPatch } from "./schemas";
 
 const posters = () => getDb().collection("posters");
 
-/** The ID of the poster for a layout and route, or null. */
-export async function findPosterId(
-  input: CreatePosterInput,
+/**
+ * The ID of the poster that an old link (`?posterType=&routeID=`) points to,
+ * or null. Old posters have a slug; new ones don't.
+ */
+export async function findLegacyPosterId(
+  posterType: string,
+  routeID: string,
 ): Promise<string | null> {
-  const slug = posterSlug(input.posterType, input.routeID);
+  const slug = posterSlug(posterType, routeID);
   const existing = await posters().where("slug", "==", slug).limit(1).get();
   return existing.docs[0]?.id ?? null;
 }
 
-/** Creates the poster for a layout and route. Returns its ID. */
+/** Creates a poster owned by `ownerId`. Returns its ID. */
 export async function createPoster(
   input: CreatePosterInput,
   ownerId: string,
 ): Promise<string> {
+  const now = new Date().toISOString();
   const { id } = await posters().add({
-    posterType: input.posterType,
-    routeID: input.routeID,
-    slug: posterSlug(input.posterType, input.routeID),
+    layout: input.layout,
+    routeId: input.routeId,
     ownerId,
-    created: new Date().toISOString(),
+    created: now,
+    updated: now,
   });
   return id;
+}
+
+/** The posters a user owns, newest change first. */
+export async function listPostersOf(ownerId: string): Promise<Poster[]> {
+  const snapshot = await posters().where("ownerId", "==", ownerId).get();
+  return snapshot.docs
+    .map((doc) => readPosterDoc(doc.id, doc.data()))
+    .sort((a, b) => (b.updated ?? "").localeCompare(a.updated ?? ""));
 }
 
 export async function getPoster(id: string): Promise<Poster | null> {

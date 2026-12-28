@@ -1,48 +1,37 @@
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { findPosterLayout } from "../../../src/features/posters/layouts/names";
-import PosterEditor from "../../../src/features/posters/PosterEditor";
-import {
-  loadDesignConfig,
-  loadRouteData,
-} from "../../../src/server/posters/loadPosterData";
+import { redirect } from "next/navigation";
+import CreatePosterButton from "../../../components/CreatePosterButton";
+import { loadEditorFiles } from "../../../src/server/posters/editorData";
+import { findLegacyPosterId } from "../../../src/server/posters/repository";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 const first = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value[0] : value;
 
-export async function generateMetadata({
-  searchParams,
-}: {
-  searchParams: SearchParams;
-}): Promise<Metadata> {
-  return { title: first((await searchParams).routeID) ?? "Poster" };
-}
-
-export default async function PosterPage({
+/**
+ * Old links: `?posterType=&routeID=`. Opens the poster if one exists for
+ * that layout and route, and otherwise offers to create one.
+ */
+export default async function LegacyPosterPage({
   searchParams,
 }: {
   searchParams: SearchParams;
 }) {
   const params = await searchParams;
+  const posterType = first(params.posterType) ?? "";
   const routeID = first(params.routeID) ?? "";
-  const layout = findPosterLayout(first(params.posterType) ?? "");
-  if (!layout) notFound();
-
-  const [routeData, routeDesignConfig] = await Promise.all([
-    loadRouteData(routeID),
-    loadDesignConfig(layout, routeID),
-  ]);
-  if (!routeData || !routeDesignConfig) notFound();
-
+  const { layout } = await loadEditorFiles(posterType, routeID);
+  const id = await findLegacyPosterId(posterType, routeID);
+  if (id) {
+    const print = first(params.printMode) === "true" ? "?printMode=true" : "";
+    redirect(`/posters/${id}${print}`);
+  }
   return (
-    <PosterEditor
-      layout={layout}
-      routeID={routeID}
-      routeData={routeData}
-      routeDesignConfig={routeDesignConfig}
-      isPrintMode={first(params.printMode) === "true"}
-    />
+    <main>
+      <h1>
+        No poster yet for {routeID} ({layout})
+      </h1>
+      <CreatePosterButton layout={layout} routeId={routeID} />
+    </main>
   );
 }
