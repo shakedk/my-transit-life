@@ -6,8 +6,8 @@ export default async function handler(req, res) {
     const fileNames = [];
     const dir = path.join(process.cwd(), "/public/data");
     const files = fs.readdirSync(dir);
-    for (var i in files) {
-      var name = dir + "/" + files[i];
+    for (const file of files) {
+      const name = dir + "/" + file;
       if (fs.statSync(name).isDirectory()) {
         fs.getFiles(name, fileNames);
       } else {

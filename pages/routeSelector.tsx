@@ -1,6 +1,6 @@
-import Link from "next/link";
-import React from 'react';
 import Head from "next/head";
+import Link from "next/link";
+import React from "react";
 import { server } from "../config";
 import styles from "./routeSelector.module.css";
 
@@ -33,7 +33,7 @@ export default function routeSelector(props) {
               href={`${link}${transitRoute}`}
               target="_blank"
             >
-              <button className={styles.button}>
+              <button type="button" className={styles.button}>
                 {Object.keys(routeMap).includes(transitRoute)
                   ? routeMap[transitRoute]
                   : transitRoute}
@@ -54,19 +54,17 @@ export default function routeSelector(props) {
       {getButtonsForLink("/posters/poster?posterType=PosterGeoLogo&routeID=")}
       <h1>Geo WITH Logo Horizontal</h1>
       {getButtonsForLink(
-        "/posters/poster?posterType=PosterGeoLogoHorizontal&routeID="
+        "/posters/poster?posterType=PosterGeoLogoHorizontal&routeID=",
       )}
       <h1>Geo WITHOUT Logo</h1>
-      {getButtonsForLink(
-        "/posters/poster?posterType=PosterGeoNoLogo&routeID="
-      )}
+      {getButtonsForLink("/posters/poster?posterType=PosterGeoNoLogo&routeID=")}
       <h1>Full Poster + Logo</h1>
       {getButtonsForLink(
-        "/posters/poster?posterType=PosterFullMapLogo&routeID="
+        "/posters/poster?posterType=PosterFullMapLogo&routeID=",
       )}
       <h1>Big border (no logo)</h1>
       {getButtonsForLink(
-        "/posters/poster?posterType=PosterBigFrameNoLogo&routeID="
+        "/posters/poster?posterType=PosterBigFrameNoLogo&routeID=",
       )}
     </>
   );
