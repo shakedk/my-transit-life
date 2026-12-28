@@ -1,5 +1,25 @@
 # Handoff (2026-12-28)
 
+> **STOP FIRST: `main` is not the app this work changed.** On 2026-12-13 PR #1 ("v2: from-scratch
+> rewrite of the transit poster editor", +94,880 / −251,312 lines, 543 files) was merged into
+> `main`. This session started from a stale local `main` (`a5d1696`) and never fetched, so the
+> whole PR stack #7–#25 upgrades the **old** app. #7 conflicts with `main`, and merging the stack
+> would undo v2. **Nothing was merged.** The owner must choose the direction before anything else
+> (see "Decision needed" below).
+>
+> v2 on `main` today: Next 16.5, React 19.3, TypeScript 7, oxlint/oxfmt, Vitest (browser mode),
+> Playwright, Zod, lefthook, deck.gl on Mapbox/MapLibre, PDF export (`@cantoo/pdf-lib`), data in
+> the browser (`idb-keyval`), **no Firebase and no accounts**. Its docs: `docs/v2/` (ARCHITECTURE,
+> BRIEF, DECISIONS, QUESTIONS, TECH-DEBT).
+>
+> **Decision needed from the owner:**
+> 1. Close the stack and port the parts v2 lacks onto `main`: accounts + ownership (rounds 4–5),
+>    start-up config check (7), emulator tests + CI (8), the hosting plan (9), the A0 print
+>    findings (6a: one interleaved canvas = 300 dpi; two canvases = 146 dpi).
+> 2. Or keep the old app as its own line (unlikely; v2 replaced it).
+> The real-data steps below (token rotation, migration of 48 posters in Firestore) are done and
+> stay valid whichever way: they changed the Firebase project and Mapbox account, not `main`.
+
 State of the production plan, for the next agent. Read `docs/DECISIONS.md` first: it lists the
 agreed decisions and the plan. Also read the owner's rules in `~/.claude/CLAUDE.md` (short answers,
 ASD-STE100 style, ask before each commit/PR unless told otherwise).
