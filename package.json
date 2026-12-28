@@ -13,7 +13,10 @@
     "test:watch": "vitest",
     "check": "biome check . && next typegen && tsc --noEmit && vitest run",
     "prepare": "lefthook install",
-    "migrate:posters": "tsx scripts/migrate-posters.mts"
+    "migrate:posters": "tsx scripts/migrate-posters.mts",
+    "emulators": "firebase emulators:start --project demo-transitlife",
+    "test:int": "firebase emulators:exec --project demo-transitlife \"vitest run -c vitest.integration.mts\"",
+    "test:e2e": "firebase emulators:exec --project demo-transitlife \"playwright test\""
   },
   "dependencies": {
     "@emotion/cache": "^11.14.0",
@@ -37,6 +40,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
+    "@playwright/test": "^1.66.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -45,6 +49,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "firebase-tools": "^16.0.1",
     "jsdom": "^31.3.0",
     "lefthook": "^2.3.3",
     "tsx": "^4.23.16",

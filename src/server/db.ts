@@ -42,7 +42,13 @@ function credential() {
 
 /** The Admin SDK app. Starts on first use. */
 export function getAdminApp(): App {
-  return getApps()[0] ?? initializeApp({ credential: credential() });
+  const existing = getApps()[0];
+  if (existing) return existing;
+  // Tests run against the local emulators, which need a project ID only.
+  if (process.env.FIRESTORE_EMULATOR_HOST) {
+    return initializeApp({ projectId: process.env.GCLOUD_PROJECT });
+  }
+  return initializeApp({ credential: credential() });
 }
 
 /** The Firestore database. */

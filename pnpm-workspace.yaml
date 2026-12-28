@@ -5,10 +5,12 @@ minimumReleaseAge: 10080
 # Install scripts we don't need: core-js-pure only prints a message; protobufjs only checks its
 # CLI version; @firebase/util only writes auto-config defaults for the browser SDK; lefthook's
 # hooks are installed by our own `prepare` script instead; esbuild only checks its binary,
-# which pnpm installs from its platform package.
+# which pnpm installs from its platform package; re2 is an optional native regex engine for
+# firebase-tools, which falls back to JavaScript regexes.
 allowBuilds:
   "@firebase/util": false
   core-js-pure: false
   esbuild: false
   lefthook: false
   protobufjs: false
+  re2: false

@@ -46,3 +46,7 @@ next-env.d.ts
 
 # data backups from scripts
 /backups
+
+# playwright
+/test-results/
+/playwright-report/

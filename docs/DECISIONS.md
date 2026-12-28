@@ -93,5 +93,7 @@ Agreed on 2026-12-28. Each decision names the main alternative and why we chose 
 7. `.env.example`, and fail fast when a setting is missing: `instrumentation.ts` checks the
    environment with Zod at start-up. The server signs in to Google with the dev key file, then
    `SERVICE_ACCOUNT_*`, then Application Default Credentials (App Hosting).
-8. Tests and CI.
+8. Tests and CI: `pnpm test` (unit), `pnpm test:int` (Firestore and Auth emulators),
+   `pnpm test:e2e` (Playwright on a production build with the emulators). The emulators need
+   Java 25 or later. GitHub Actions runs all of them; Dependabot waits 7 days per version.
 9. Deploy on Firebase App Hosting.
