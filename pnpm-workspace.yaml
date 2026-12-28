@@ -3,7 +3,8 @@
 minimumReleaseAge: 10080
 
 # Install scripts we don't need: core-js-pure only prints a message; protobufjs only checks its
-# CLI version.
+# CLI version; @firebase/util only writes auto-config defaults for the browser SDK.
 allowBuilds:
+  '@firebase/util': false
   core-js-pure: false
   protobufjs: false

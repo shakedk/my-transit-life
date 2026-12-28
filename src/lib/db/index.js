@@ -1,4 +1,5 @@
-import admin from 'firebase-admin';
+import { cert, getApps, initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 
 // Setup Google apps services account
 let serviceAccount = {};
@@ -17,13 +18,13 @@ if (process.env.NODE_ENV === "development") {
   serviceAccount.client_x509_cert_url= process.env.SERVICE_ACCOUNT_CLIENT_X509_CERT_URL;
 }
 
-if (!admin.apps.length) {
+if (!getApps().length) {
   try {
-    admin.initializeApp({
-      credential: admin.credential.cert(serviceAccount)
+    initializeApp({
+      credential: cert(serviceAccount)
     });
   } catch (error) {
     console.log('Firebase admin initialization error', error.stack);
   }
 }
-export default admin.firestore();
+export default getFirestore();

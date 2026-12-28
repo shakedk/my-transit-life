@@ -11,21 +11,21 @@
     "lint": "eslint pages components src --ext .js,.jsx,.ts,.tsx"
   },
   "dependencies": {
+    "@emotion/react": "^11.14.0",
     "axios": "^0.27.2",
-    "color": "^4.2.3",
+    "color": "^5.0.3",
     "dashify": "^2.0.0",
-    "firebase-admin": "^10.3.0",
+    "firebase-admin": "^14.7.0",
     "identity-obj-proxy": "^3.0.0",
     "leaflet": "^1.7.1",
     "next": "^16.5.3",
-    "prop-types": "^15.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-draggable": "^4.4.5",
+    "react-draggable": "^5.0.0",
     "react-leaflet": "^5.0.0",
     "react-select": "^5.7.3",
-    "react-zoom-pan-pinch": "^3.0.7",
-    "theme-ui": "^0.15.7"
+    "react-zoom-pan-pinch": "^4.4.0",
+    "theme-ui": "^0.17.4"
   },
   "devDependencies": {
     "@testing-library/dom": "^7.29.4",

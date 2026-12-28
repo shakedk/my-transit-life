@@ -137,11 +137,10 @@ export default function Page({
                     fontSize: routeDesignConfig.routeTitleSize || 60,
                     fontWeight:
                       routeDesignConfig.routeTitleFontWeight || "auto",
-                    padding: 0,
+                    padding: 4,
                     fontFamily: routeDesignConfig.font,
                     color: "black",
                   }}
-                  p={4}
                   color="black"
                   bg="transparent"
                 >

@@ -82,12 +82,10 @@ export default function Page({
                 sx={{
                   zIndex: 100,
                   fontSize: routeDesignConfig.routeTitleSize || 60,
-                  padding: 0,
-                  paddingLeft: 10,
+                  padding: 4,
                   fontFamily: routeDesignConfig.font,
                   color: "black",
                 }}
-                p={4}
                 color="black"
                 bg="transparent"
               >

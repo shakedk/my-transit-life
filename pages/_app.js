@@ -1,4 +1,4 @@
-import { ThemeProvider } from 'theme-ui'
+import { ThemeUIProvider } from "theme-ui";
 import theme from '../styles/theme'
 
 import './main.css'
@@ -41,9 +41,9 @@ function MyApp({ Component, pageProps }) {
           crossOrigin=""
         />
       </Head>
-      <ThemeProvider theme={theme}>
+      <ThemeUIProvider theme={theme}>
         <Component {...pageProps} />
-      </ThemeProvider>
+      </ThemeUIProvider>
     </AppWrapper>
   );
 }
