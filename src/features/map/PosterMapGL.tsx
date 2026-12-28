@@ -11,10 +11,13 @@ import {
   useControl,
 } from "react-map-gl/mapbox";
 import { publicEnv } from "../../config/env";
+import { useSavePoster } from "../posters/api";
+import type { StopEdit } from "../posters/model";
 import {
   basemapOpacityPaint,
   basemapStyle,
   leafletZoomToMapbox,
+  snapToLeafletZoom,
 } from "./basemap";
 import {
   boundsOf,
@@ -24,6 +27,7 @@ import {
   patternsToRoutes,
   type RoutePath,
 } from "./routes";
+import StopLayers from "./StopLayers";
 import type { PosterMapProps } from "./types";
 
 /**
@@ -32,6 +36,9 @@ import type { PosterMapProps } from "./types";
  * don't fit Chrome's GPU memory budget (see docs/print-test).
  */
 export default function PosterMapGL(props: PosterMapProps) {
+  const savePoster = useSavePoster(props.posterID);
+  const saveStop = (stopId: string, edit: StopEdit) =>
+    savePoster.mutate({ stops: { [stopId]: edit } });
   /** The map's zoom after it fits the route; braiding needs the scale. */
   const [zoom, setZoom] = useState<number>();
   const {
@@ -100,7 +107,10 @@ export default function PosterMapGL(props: PosterMapProps) {
   );
 
   const onLoad = (event: MapEvent) => {
-    setZoom(event.target.getZoom());
+    const map = event.target;
+    // Leaflet snapped the fitted zoom down to 0.1 steps; do the same.
+    map.jumpTo({ zoom: snapToLeafletZoom(map.getZoom()) });
+    setZoom(map.getZoom());
     fadeBasemap(event);
   };
 
@@ -135,6 +145,7 @@ export default function PosterMapGL(props: PosterMapProps) {
       onLoad={onLoad}
     >
       <DeckOverlay layers={layers} />
+      <StopLayers props={props} saveStop={saveStop} />
     </MapboxMap>
   );
 }

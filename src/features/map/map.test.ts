@@ -5,6 +5,7 @@ import {
   blankStyle,
   CUSTOM_STYLE,
   leafletZoomToMapbox,
+  snapToLeafletZoom,
   toRgba,
 } from "./basemap";
 import {
@@ -14,6 +15,7 @@ import {
   laneSpacing,
   patternsToRoutes,
 } from "./routes";
+import { displayedStopIds, stopPosition } from "./stops";
 
 describe("basemapStyle", () => {
   it("maps the old tile layers to Mapbox styles", () => {
@@ -32,6 +34,13 @@ describe("basemapStyle", () => {
 });
 
 describe("helpers", () => {
+  it("snaps a fitted zoom down to Leaflet's 0.1 steps", () => {
+    expect(snapToLeafletZoom(11.379)).toBe(11.3);
+    expect(snapToLeafletZoom(11.4)).toBe(11.4);
+    expect(snapToLeafletZoom(11.3999)).toBe(11.4);
+    expect(snapToLeafletZoom(11.3989)).toBe(11.3);
+  });
+
   it("converts Leaflet zoom to Mapbox zoom", () => {
     expect(leafletZoomToMapbox(13)).toBe(12);
   });
@@ -179,5 +188,51 @@ describe("braiding helpers", () => {
 
   it("leaves room between lanes for the casing", () => {
     expect([laneSpacing(4), laneSpacing(20)]).toEqual([2, 5]);
+  });
+});
+
+describe("stops", () => {
+  const stop = (id: string) => ({
+    stop_id: id,
+    stop_name: id,
+    stop_lat: 1,
+    stop_lon: 2,
+  });
+  const stops = [stop("a"), stop("b"), stop("c")];
+
+  it("shows the stops saved as shown when the design lists none", () => {
+    const shown = displayedStopIds(stops, {
+      a: { toDisplay: true },
+      b: { toDisplay: false },
+    });
+    expect([...shown]).toEqual(["a"]);
+  });
+
+  it("shows nothing for a new poster without a stop list (like Leaflet)", () => {
+    expect(displayedStopIds(stops, {}).size).toBe(0);
+  });
+
+  it("shows the design's stops unless the poster hid them", () => {
+    const shown = displayedStopIds(stops, { b: { toDisplay: false } }, [
+      "a",
+      "b",
+      "zz",
+    ]);
+    expect([...shown]).toEqual(["a"]);
+  });
+
+  it("limits saved stops to the design's list", () => {
+    const shown = displayedStopIds(stops, { c: { toDisplay: true } }, ["a"]);
+    expect([...shown].sort()).toEqual(["a"]);
+  });
+
+  it("uses a saved position, else the stop's own, and refuses bad numbers", () => {
+    expect(
+      stopPosition(stop("a"), { label_lat: 5, label_lon: 6 }, "label"),
+    ).toEqual([6, 5]);
+    expect(stopPosition(stop("a"), undefined, "marker")).toEqual([2, 1]);
+    expect(
+      stopPosition({ ...stop("a"), stop_lat: Number.NaN }, undefined, "marker"),
+    ).toBeNull();
   });
 });

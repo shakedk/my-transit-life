@@ -53,6 +53,18 @@ export function basemapStyle({
  */
 export const leafletZoomToMapbox = (zoom: number) => zoom - 1;
 
+/**
+ * The zoom Leaflet's fitBounds picked: it rounds to 0.001, then floors to a
+ * multiple of 0.1 (zoomSnap), in its own (256 px tile) units. Matching it
+ * keeps stops and labels where the Leaflet posters had them.
+ */
+export function snapToLeafletZoom(mapboxZoom: number): number {
+  const leaflet = mapboxZoom + 1;
+  const rounded = Math.round(leaflet * 1000) / 1000;
+  const floored = Math.floor(Math.round(rounded * 10 * 1000) / 1000) / 10;
+  return Math.round((floored - 1) * 10) / 10;
+}
+
 /** A CSS color as deck.gl's [r, g, b, a] (0–255). */
 export function toRgba(
   color: string | undefined,
