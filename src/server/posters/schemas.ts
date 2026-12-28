@@ -16,7 +16,7 @@ export const CreatePosterSchema = z.object({
 export type CreatePosterInput = z.infer<typeof CreatePosterSchema>;
 
 /** Fields a client may not set with PUT. */
-const PROTECTED_FIELDS = ["slug", "created", "updated"] as const;
+const PROTECTED_FIELDS = ["slug", "ownerId", "created", "updated"] as const;
 
 /**
  * PUT /api/poster/[id]: a partial update. The poster fields are free-form

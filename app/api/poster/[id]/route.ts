@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
-import { HttpError, handle, readJson } from "../../../../src/server/http";
+import { requireUser } from "../../../../src/server/auth/session";
+import {
+  assertSameOrigin,
+  HttpError,
+  handle,
+  readJson,
+} from "../../../../src/server/http";
 import {
   deletePoster,
   getPoster,
@@ -30,6 +36,8 @@ export function GET(_request: Request, context: Context) {
 
 export function PUT(request: Request, context: Context) {
   return handle(async () => {
+    assertSameOrigin(request);
+    await requireUser();
     const id = await posterId(context);
     const patch = await readJson(request, PosterPatchSchema);
     if (!(await updatePoster(id, patch))) throw notFound();
@@ -37,8 +45,10 @@ export function PUT(request: Request, context: Context) {
   });
 }
 
-export function DELETE(_request: Request, context: Context) {
+export function DELETE(request: Request, context: Context) {
   return handle(async () => {
+    assertSameOrigin(request);
+    await requireUser();
     if (!(await deletePoster(await posterId(context)))) throw notFound();
     return new Response(null, { status: 204 });
   });

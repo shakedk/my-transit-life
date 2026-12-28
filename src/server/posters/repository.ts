@@ -5,21 +5,28 @@ import type { CreatePosterInput, PosterPatchInput } from "./schemas";
 
 const posters = () => getDb().collection("posters");
 
-/** Finds the poster for a layout and route, or creates it. Returns its ID. */
-export async function findOrCreatePoster(
+/** The ID of the poster for a layout and route, or null. */
+export async function findPosterId(
   input: CreatePosterInput,
-): Promise<{ id: string; created: boolean }> {
+): Promise<string | null> {
   const slug = posterSlug(input.posterType, input.routeID);
   const existing = await posters().where("slug", "==", slug).limit(1).get();
-  const first = existing.docs[0];
-  if (first) return { id: first.id, created: false };
+  return existing.docs[0]?.id ?? null;
+}
+
+/** Creates the poster for a layout and route. Returns its ID. */
+export async function createPoster(
+  input: CreatePosterInput,
+  ownerId: string,
+): Promise<string> {
   const { id } = await posters().add({
     posterType: input.posterType,
     routeID: input.routeID,
-    slug,
+    slug: posterSlug(input.posterType, input.routeID),
+    ownerId,
     created: new Date().toISOString(),
   });
-  return { id, created: true };
+  return id;
 }
 
 export async function getPoster(

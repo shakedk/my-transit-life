@@ -17,6 +17,26 @@ export class HttpError extends Error {
 export const jsonError = (status: number, message: string) =>
   NextResponse.json({ error: message }, { status });
 
+/**
+ * Refuses a write from another site (CSRF). Browsers send Origin on every
+ * cross-site POST, PUT and DELETE; it must match the host that served us.
+ */
+export function assertSameOrigin(request: Request): void {
+  const origin = request.headers.get("origin");
+  if (!origin) return;
+  const host =
+    request.headers.get("x-forwarded-host") ??
+    request.headers.get("host") ??
+    new URL(request.url).host;
+  let originHost: string;
+  try {
+    originHost = new URL(origin).host;
+  } catch {
+    throw new HttpError(403, "bad origin");
+  }
+  if (originHost !== host) throw new HttpError(403, "cross-site request");
+}
+
 /** Reads and validates a JSON body. Throws HttpError 400/413. */
 export async function readJson<T>(
   request: Request,

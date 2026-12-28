@@ -1,9 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import AccountButton from "../../../components/AccountButton";
 import DataSelector from "../../../components/dataSelectors/DataSelector";
 import EditToggle from "../../../components/editToggle";
 import OpenForPrintButton from "../../../components/printButton";
+import SaveStatus from "../../../components/SaveStatus";
+import { ApiError } from "../../lib/api/apiFetch";
 import type { IPattern } from "../../types";
 import { usePoster, usePosterId, useSavePoster } from "./api";
 import type { PosterLayout } from "./layouts/names";
@@ -109,6 +112,14 @@ export default function PosterEditor({
 
   const context = useMemo(() => ({ posterID }), [posterID]);
 
+  if (posterIdError instanceof ApiError && posterIdError.status === 401) {
+    return (
+      <div>
+        <p>This poster doesn't exist yet. Sign in to create it.</p>
+        <AccountButton />
+      </div>
+    );
+  }
   if (!poster) return null;
 
   const Layout = LAYOUT_COMPONENTS[layout];
@@ -142,6 +153,8 @@ export default function PosterEditor({
             setIsInEditMode={setIsInEditMode}
           />
           <OpenForPrintButton />
+          <AccountButton />
+          <SaveStatus />
           <div>{posterElement}</div>
         </>
       )}

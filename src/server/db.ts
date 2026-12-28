@@ -2,6 +2,7 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
+  type App,
   cert,
   getApps,
   initializeApp,
@@ -31,10 +32,12 @@ function serviceAccount(): ServiceAccount {
   };
 }
 
-/** The Firestore database. Starts the Admin SDK on first use. */
+/** The Admin SDK app. Starts on first use. */
+export function getAdminApp(): App {
+  return getApps()[0] ?? initializeApp({ credential: cert(serviceAccount()) });
+}
+
+/** The Firestore database. */
 export function getDb(): Firestore {
-  if (getApps().length === 0) {
-    initializeApp({ credential: cert(serviceAccount()) });
-  }
-  return getFirestore();
+  return getFirestore(getAdminApp());
 }

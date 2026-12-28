@@ -76,7 +76,9 @@ Agreed on 2026-12-28. Each decision names the main alternative and why we chose 
 2. Remove the `server` URL. Move the poster pages to the App Router. Pages read route data and
    design configs from files on the server; route IDs must match `[A-Za-z0-9_-]+`.
 3. Fix the poster API (double response, 405 for unknown methods).
-4. Accounts with Firebase Auth.
+4. Accounts with Firebase Auth: Google sign-in; the server sets an httpOnly `__session` cookie
+   (5 days). Saving, creating and deleting need a session; finding a poster stays public. Writes
+   from another site get 403.
 5. Poster ownership and Firestore rules.
 6. The map rewrite:
    - 6a: A0 print test.

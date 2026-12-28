@@ -4,6 +4,17 @@ import { createFakeFirestore } from "../testing/fakeFirestore";
 vi.mock("server-only", () => ({}));
 let db = createFakeFirestore();
 vi.mock("../db", () => ({ getDb: () => db }));
+let currentUser: { uid: string } | null = { uid: "u1" };
+vi.mock("../auth/session", async () => {
+  const { HttpError } = await import("../http");
+  return {
+    getSessionUser: async () => currentUser,
+    requireUser: async () => {
+      if (!currentUser) throw new HttpError(401, "sign in first");
+      return currentUser;
+    },
+  };
+});
 vi.spyOn(console, "error").mockImplementation(() => {});
 
 const { POST } = await import("../../../app/api/poster/route");
@@ -19,6 +30,7 @@ const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 
 beforeEach(() => {
   db = createFakeFirestore();
+  currentUser = { uid: "u1" };
 });
 
 describe("POST /api/poster", () => {
@@ -43,6 +55,30 @@ describe("POST /api/poster", () => {
       slug: "poster-geo-logo-tfl-victoria",
     });
     expect(stored).not.toHaveProperty("evil");
+    expect(stored).toHaveProperty("ownerId", "u1");
+  });
+
+  it("finds an existing poster without sign-in, but creating one needs it", async () => {
+    const body = { posterType: "posterGeoLogo", routeID: "r9" };
+    const { id } = await (await POST(json(body))).json();
+    currentUser = null;
+    const found = await POST(json(body));
+    expect(found.status).toBe(200);
+    expect(await found.json()).toEqual({ id });
+    const create = await POST(
+      json({ posterType: "posterGeoLogo", routeID: "new1" }),
+    );
+    expect(create.status).toBe(401);
+  });
+
+  it("refuses a write from another site", async () => {
+    const res = await POST(
+      json(
+        { posterType: "posterGeoLogo", routeID: "r1" },
+        { headers: { origin: "https://evil.example", host: "test" } },
+      ),
+    );
+    expect(res.status).toBe(403);
   });
 
   it("finds the poster whatever the layout's capitalization", async () => {
@@ -128,6 +164,28 @@ describe("/api/poster/[id]", () => {
       ctx("missing"),
     );
     expect(missing.status).toBe(404);
+  });
+
+  it("PUT and DELETE need a signed-in user", async () => {
+    const id = await createPoster();
+    currentUser = null;
+    const put = await PUT(
+      new Request("http://test", { method: "PUT", body: "{}" }),
+      ctx(id),
+    );
+    expect(put.status).toBe(401);
+    expect((await DELETE(new Request("http://test"), ctx(id))).status).toBe(
+      401,
+    );
+  });
+
+  it("PUT may not change the owner", async () => {
+    const id = await createPoster();
+    const res = await PUT(
+      new Request("http://test", { method: "PUT", body: '{"ownerId":"u2"}' }),
+      ctx(id),
+    );
+    expect(res.status).toBe(400);
   });
 
   it("DELETE removes the poster, then 404s", async () => {
