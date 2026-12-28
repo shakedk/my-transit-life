@@ -5,7 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { apiFetch } from "../../lib/api/apiFetch";
-import { posterSlug } from "./utils";
+import { posterSlug } from "./slug";
 
 /** A poster document as the API returns it. Fields are loose until round 5. */
 export type PosterDoc = Record<string, unknown> & {
@@ -22,26 +22,18 @@ export const posterKeys = {
   doc: (posterID: string) => ["poster", posterID] as const,
 };
 
-/**
- * Finds the poster for a layout and route, and creates it first if needed.
- * (The create call is idempotent: the server skips it when the slug exists.)
- */
+/** Finds the poster for a layout and route, and creates it if needed. */
 export function usePosterId(posterType?: string, routeID?: string) {
   return useQuery({
     queryKey: posterKeys.id(posterType ?? "", routeID ?? ""),
     enabled: Boolean(posterType && routeID),
     queryFn: async ({ signal }) => {
-      const slug = posterSlug(posterType ?? "", routeID ?? "");
-      await apiFetch("/api/poster", {
+      const { id } = await apiFetch<{ id: string }>("/api/poster", {
         method: "POST",
-        json: { posterType, routeID, slug },
+        json: { posterType, routeID },
         signal,
       });
-      const { posterID } = await apiFetch<{ posterID: string }>(
-        `/api/poster/getBySlug?slug=${encodeURIComponent(slug)}`,
-        { signal },
-      );
-      return posterID;
+      return id;
     },
   });
 }

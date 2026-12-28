@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { posterSlug } from "./utils";
+import { posterSlug } from "./slug";
 
 describe("posterSlug", () => {
   it("dashes the layout and the route ID", () => {

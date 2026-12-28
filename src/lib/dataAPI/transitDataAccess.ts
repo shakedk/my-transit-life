@@ -1,5 +1,5 @@
+import { getDb } from "../../server/db";
 import { IPtNetwork, IRoute } from "../../types";
-import db from "../db";
 import { IDataAccess } from "./dataAccess";
 
 export class TransitDataAccess implements IDataAccess {
@@ -21,7 +21,10 @@ export class TransitDataAccess implements IDataAccess {
   }
 
   async getAvailableNetworks(): Promise<IPtNetwork[]> {
-    const dbNetworks = await db.collection("ptNetworks").doc("networks").get();
+    const dbNetworks = await getDb()
+      .collection("ptNetworks")
+      .doc("networks")
+      .get();
     if (dbNetworks.exists) {
       const data = dbNetworks.data() as
         | { updated: string; networks: IPtNetwork[] }
@@ -32,7 +35,7 @@ export class TransitDataAccess implements IDataAccess {
       const diffInHours = diffInMs / (1000 * 60 * 60);
 
       if (diffInHours > 72) {
-        await db.collection("ptNetworks").doc("networks").delete();
+        await getDb().collection("ptNetworks").doc("networks").delete();
       } else {
         return data?.networks ?? [];
       }
@@ -58,7 +61,7 @@ export class TransitDataAccess implements IDataAccess {
         index,
     );
 
-    await db.collection("ptNetworks").doc("networks").set(
+    await getDb().collection("ptNetworks").doc("networks").set(
       {
         networks: networkDataDeduped,
         updated: new Date().toISOString(),
