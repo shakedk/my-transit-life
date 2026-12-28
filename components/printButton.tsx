@@ -1,15 +1,15 @@
-import Link from "next/link";
-import { useRouter } from "next/router";
-import React from "react";
+"use client";
 
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Button } from "theme-ui";
-import { server } from "../config";
 
 const OpenForPrintButton = () => {
-  const router = useRouter();
-  const url = `${server}${router.asPath}&printMode=true`;
+  const pathname = usePathname();
+  const params = new URLSearchParams(useSearchParams()?.toString());
+  params.set("printMode", "true");
   return (
-    <Link href={url} target="_blank">
+    <Link href={`${pathname}?${params}`} target="_blank">
       <Button>Open for Print</Button>
     </Link>
   );

@@ -55,9 +55,8 @@ Agreed on 2026-12-28. Each decision names the main alternative and why we chose 
 - **Types:** TypeScript 7 (native compiler; Next 16 type-checks with it). `strict` and
   `noUncheckedIndexedAccess` from round 1f. _Alternative:_ TypeScript 6. _Why not:_ 6 is the last
   JS-based line, and TypeScript 7 checks much faster.
-- **Lint rules:** three React rules are warnings until rounds 2 and 6 (`useExhaustiveDependencies`,
-  `noComponentHookFactories`, `useHookAtTopLevel`). Fixing them earlier would change runtime
-  behavior in code that those rounds rewrite.
+- **Lint rules:** `useExhaustiveDependencies` and `useHookAtTopLevel` are warnings until the map
+  rewrite (round 6). Only `map.tsx` and `stopLabel.tsx` break them.
 - **Tests:** Vitest and Testing Library for units. Integration tests on the Firestore and Auth
   emulators. Playwright for e2e and the A0 print test. _Alternative:_ Jest. _Why not:_ Jest needs
   extra setup for ESM-only packages.
@@ -74,7 +73,8 @@ Agreed on 2026-12-28. Each decision names the main alternative and why we chose 
    - 1d: tooling (Biome, TypeScript, Vitest).
    - 1e: TanStack Query in place of axios.
    - 1f: strict TypeScript. `map.tsx` and `stopLabel.tsx` get `// @ts-nocheck` until round 6.
-2. Remove the `server` URL. Move the poster pages to the App Router.
+2. Remove the `server` URL. Move the poster pages to the App Router. Pages read route data and
+   design configs from files on the server; route IDs must match `[A-Za-z0-9_-]+`.
 3. Fix the poster API (double response, 405 for unknown methods).
 4. Accounts with Firebase Auth.
 5. Poster ownership and Firestore rules.

@@ -1,8 +1,8 @@
 /* eslint-disable react/prop-types */
-import { useRouter } from "next/router";
 import React, { useEffect, useRef, useState } from "react";
 import Draggable, { type DraggableEventHandler } from "react-draggable";
-import { usePoster, usePosterId, useSavePoster } from "../features/posters/api";
+import { usePoster, useSavePoster } from "../features/posters/api";
+import { usePosterContext } from "../features/posters/PosterContext";
 
 interface CustomDragProps {
   id: string;
@@ -21,11 +21,7 @@ const CustomDrag = (props: CustomDragProps) => {
   const [x, setX] = useState(0);
   const [y, setY] = useState(0);
 
-  const router = useRouter();
-  const { data: posterID } = usePosterId(
-    router.query.posterType as string | undefined,
-    router.query.routeID as string | undefined,
-  );
+  const { posterID } = usePosterContext();
   const { data: poster } = usePoster(posterID);
   const savePoster = useSavePoster(posterID);
   const elementKey = `element_${props.id}`;
