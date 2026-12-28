@@ -4,7 +4,7 @@ import type { Layer } from "@deck.gl/core";
 import { PathLayer } from "@deck.gl/layers";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import "mapbox-gl/dist/mapbox-gl.css";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Map as MapboxMap,
   type MapEvent,
@@ -16,7 +16,14 @@ import {
   basemapStyle,
   leafletZoomToMapbox,
 } from "./basemap";
-import { boundsOf, buildRoutePaths, type RoutePath } from "./routes";
+import {
+  boundsOf,
+  braidedPaths,
+  buildRoutePaths,
+  laneSpacing,
+  patternsToRoutes,
+  type RoutePath,
+} from "./routes";
 import type { PosterMapProps } from "./types";
 
 /**
@@ -25,6 +32,8 @@ import type { PosterMapProps } from "./types";
  * don't fit Chrome's GPU memory budget (see docs/print-test).
  */
 export default function PosterMapGL(props: PosterMapProps) {
+  /** The map's zoom after it fits the route; braiding needs the scale. */
+  const [zoom, setZoom] = useState<number>();
   const {
     multiPolyLine,
     patterns,
@@ -39,7 +48,7 @@ export default function PosterMapGL(props: PosterMapProps) {
     routeOverlayPatternColor,
   } = props;
 
-  const { casings, lines } = useMemo(
+  const plain = useMemo(
     () =>
       buildRoutePaths({
         multiPolyLine,
@@ -59,15 +68,27 @@ export default function PosterMapGL(props: PosterMapProps) {
     ],
   );
 
+  const braided = useBraidedPatterns({
+    patterns,
+    // Like the Leaflet map, draw every pattern: saved selections date from a
+    // save bug and would hide routes that posters showed until now.
+    selection: undefined,
+    pathColor,
+    pathWeight,
+    zoom,
+  });
+  // Plain lines until the braid is ready (or when there is nothing to braid).
+  const { casings, lines } = braided ?? plain;
+
   const initialViewState = useMemo(
     () => ({
-      bounds: boundsOf(lines.map((line) => line.path)),
+      bounds: boundsOf(plain.lines.map((line) => line.path)),
       fitBoundsOptions: {
         padding: 0,
         maxZoom: mapZoom ? leafletZoomToMapbox(mapZoom) : undefined,
       },
     }),
-    [lines, mapZoom],
+    [plain, mapZoom],
   );
 
   const layers = useMemo(
@@ -77,6 +98,11 @@ export default function PosterMapGL(props: PosterMapProps) {
     ],
     [casings, lines],
   );
+
+  const onLoad = (event: MapEvent) => {
+    setZoom(event.target.getZoom());
+    fadeBasemap(event);
+  };
 
   const fadeBasemap = (event: MapEvent) => {
     if (mapOpacity === undefined || mapOpacity >= 1) return;
@@ -106,11 +132,66 @@ export default function PosterMapGL(props: PosterMapProps) {
       }}
       interactive={false}
       preserveDrawingBuffer
-      onLoad={fadeBasemap}
+      onLoad={onLoad}
     >
       <DeckOverlay layers={layers} />
     </MapboxMap>
   );
+}
+
+/**
+ * Routes that share a street, drawn side by side (transit-braid), each with
+ * its own white casing. Null until the result is ready, or when there are
+ * fewer than two patterns to braid.
+ */
+function useBraidedPatterns({
+  patterns,
+  selection,
+  pathColor,
+  pathWeight,
+  zoom,
+}: {
+  patterns?: PosterMapProps["patterns"];
+  selection?: PosterMapProps["displsyedPatternsFromDB"];
+  pathColor?: string;
+  pathWeight?: number;
+  zoom?: number;
+}) {
+  const [result, setResult] = useState<{
+    casings: RoutePath[];
+    lines: RoutePath[];
+  } | null>(null);
+  useEffect(() => {
+    if (!patterns || zoom === undefined) return;
+    const routes = patternsToRoutes(patterns, selection);
+    if (routes.features.length < 2) {
+      setResult(null);
+      return;
+    }
+    let cancelled = false;
+    const width = pathWeight || 10;
+    import("transit-braid")
+      .then(({ sideBySide }) =>
+        sideBySide(routes, {
+          zoom,
+          lineWidth: width,
+          spacing: laneSpacing(width),
+        }),
+      )
+      .then(({ lines }) => {
+        if (!cancelled) {
+          setResult(braidedPaths(lines.features, { pathColor, pathWeight }));
+        }
+      })
+      .catch((error: unknown) => {
+        // Keep the plain lines; braiding is a nicety.
+        console.error("Braiding the routes failed", error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [patterns, selection, pathColor, pathWeight, zoom]);
+  return result;
 }
 
 function routeLayer(id: string, data: RoutePath[]) {

@@ -7,7 +7,13 @@ import {
   leafletZoomToMapbox,
   toRgba,
 } from "./basemap";
-import { boundsOf, buildRoutePaths } from "./routes";
+import {
+  boundsOf,
+  braidedPaths,
+  buildRoutePaths,
+  laneSpacing,
+  patternsToRoutes,
+} from "./routes";
 
 describe("basemapStyle", () => {
   it("maps the old tile layers to Mapbox styles", () => {
@@ -114,5 +120,64 @@ describe("buildRoutePaths", () => {
       [0, 0],
       [3, 3],
     ]);
+  });
+});
+
+describe("braiding helpers", () => {
+  const p = (id: string, coordinates: [number, number][]) => ({
+    properties: { route_id: id },
+    geometry: { coordinates },
+  });
+  const patterns = [
+    p("a", [
+      [0, 0],
+      [1, 1],
+    ]),
+    p("b", [
+      [0, 0],
+      [2, 2],
+    ]),
+  ];
+
+  it("draws all patterns when nothing was selected", () => {
+    expect(patternsToRoutes(patterns).features.map((f) => f.id)).toEqual([
+      "a",
+      "b",
+    ]);
+  });
+
+  it("draws only the patterns marked shown when a selection exists", () => {
+    const routes = patternsToRoutes(patterns, {
+      a: { toDisplay: false },
+      b: { toDisplay: true },
+    });
+    expect(routes.features.map((f) => f.id)).toEqual(["b"]);
+  });
+
+  it("gives every lane a casing and a line in the path color", () => {
+    const { casings, lines } = braidedPaths(
+      [
+        {
+          id: "a",
+          geometry: {
+            coordinates: [
+              [0, 0],
+              [1, 1],
+            ],
+          },
+        },
+      ],
+      { pathColor: "#00ff00", pathWeight: 12 },
+    );
+    expect(casings[0]).toMatchObject({ id: "a-casing", width: 22 });
+    expect(lines[0]).toMatchObject({
+      id: "a",
+      width: 12,
+      color: [0, 255, 0, 255],
+    });
+  });
+
+  it("leaves room between lanes for the casing", () => {
+    expect([laneSpacing(4), laneSpacing(20)]).toEqual([2, 5]);
   });
 });

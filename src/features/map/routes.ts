@@ -87,3 +87,65 @@ export function boundsOf(
     [east, north],
   ];
 }
+
+/** A GeoJSON line per route, the input of transit-braid's sideBySide(). */
+export interface BraidRoutes {
+  type: "FeatureCollection";
+  features: {
+    type: "Feature";
+    id: string;
+    properties: null;
+    geometry: { type: "LineString"; coordinates: [number, number][] };
+  }[];
+}
+
+/**
+ * The patterns to draw. When the poster saved a selection, only patterns
+ * marked shown; otherwise all of them.
+ */
+export function patternsToRoutes(
+  patterns: RoutePattern[],
+  selection: Record<string, { toDisplay: boolean }> = {},
+): BraidRoutes {
+  const hasSelection = Object.keys(selection).length > 0;
+  return {
+    type: "FeatureCollection",
+    features: patterns
+      .filter(
+        (p) => !hasSelection || selection[p.properties.route_id]?.toDisplay,
+      )
+      .map((p) => ({
+        type: "Feature",
+        id: p.properties.route_id,
+        properties: null,
+        geometry: { type: "LineString", coordinates: p.geometry.coordinates },
+      })),
+  };
+}
+
+/** Space between side-by-side lanes: room for the white casing to show. */
+export const laneSpacing = (width: number) =>
+  Math.max(2, Math.round(width / 4));
+
+/** Casing and line paths for braided lanes, in one color. */
+export function braidedPaths(
+  lanes: { id: string | number; geometry: { coordinates: number[][] } }[],
+  { pathColor, pathWeight }: { pathColor?: string; pathWeight?: number },
+): { casings: RoutePath[]; lines: RoutePath[] } {
+  const width = pathWeight || 10;
+  const casingWidth = pathWeight ? pathWeight + 10 : 10;
+  const color = toRgba(pathColor);
+  const paths = lanes.map((lane) => ({
+    id: String(lane.id),
+    path: lane.geometry.coordinates as [number, number][],
+  }));
+  return {
+    casings: paths.map((p) => ({
+      ...p,
+      id: `${p.id}-casing`,
+      color: SNOW,
+      width: casingWidth,
+    })),
+    lines: paths.map((p) => ({ ...p, color, width })),
+  };
+}
