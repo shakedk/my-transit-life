@@ -8,8 +8,8 @@ import theme from '@/editor/ui/theme.module.css';
 import styles from './page.module.css';
 
 const STEPS = [
-  { title: 'Pick a network', body: 'Any operator on Transitland, or a bundled sample.' },
-  { title: 'Choose routes and stops', body: 'Lines that share track run side by side.' },
+  { title: 'Find your place', body: 'A city, a borough or a neighbourhood.' },
+  { title: 'Pick lines and stops', body: 'Mix systems. Lines that share track run side by side.' },
   { title: 'Make it yours', body: 'Layout, colors, fonts, labels and stickers.' },
   { title: 'Print it', body: 'High-resolution export, from A4 up to A0.' },
 ];
@@ -40,8 +40,8 @@ export default function Home() {
               <span className={styles.headline}>Your everyday line, made into a poster.</span>
             </h1>
             <p className={styles.lead}>
-              Pick a network, choose the routes and stops that matter to you, style it, and print
-              it: from A4 to A0, right in your browser.
+              Find your place, pick the lines and stops that matter to you, style it, and print it:
+              from A4 to A0, right in your browser.
             </p>
             <div className={styles.ctas}>
               <Link href="/editor?new=1" className={styles.cta}>
