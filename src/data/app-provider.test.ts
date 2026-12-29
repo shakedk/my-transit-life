@@ -11,7 +11,7 @@ const liveBvg: NetworkSummary = {
   shortName: 'BVG',
   place: 'Berlin, Germany',
   source: 'transitland',
-  attribution: 'Via Transitland (transit.land).',
+  attribution: 'Via Transitland (transit.land/terms).',
 };
 const liveRoute: RouteSummary = {
   id: '174089541',

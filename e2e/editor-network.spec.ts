@@ -34,7 +34,7 @@ const live = {
   shortName: null,
   place: 'London, United Kingdom',
   source: 'transitland',
-  attribution: 'Test data. Via Transitland (transit.land).',
+  attribution: 'Test data. Via Transitland (transit.land/terms).',
 };
 const line = {
   id: '171698108',

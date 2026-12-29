@@ -151,7 +151,7 @@ describe('the configured limits', () => {
     expect(CLIENT_REQUEST_LIMIT.capacity).toBeGreaterThanOrEqual(CLIENT_UPSTREAM_LIMIT.capacity);
   });
 
-  it('default the daily budget to under the free plan (10,000 a month)', () => {
+  it('defaults the daily budget to under the 10,000 calls a month the plan includes', () => {
     expect(DEFAULT_DAILY_BUDGET * 31).toBeLessThan(10_000);
   });
 });

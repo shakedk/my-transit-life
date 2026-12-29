@@ -35,11 +35,11 @@ export const LIVE_NETWORK: NetworkSummary = {
   shortName: null,
   place: 'Elsewhere',
   source: 'transitland',
-  attribution: 'Data: Live Lines open data, CC-BY-4.0. Via Transitland (transit.land).',
+  attribution: 'Data: Live Lines open data, CC-BY-4.0. Via Transitland (transit.land/terms).',
 };
 
 /** The generic credit live search results carry (the poster must use LIVE_NETWORK's). */
-export const LIVE_SEARCH_CREDIT = 'Via Transitland (transit.land).';
+export const LIVE_SEARCH_CREDIT = 'Via Transitland (transit.land/terms).';
 
 const line = (from: LonLat, to: LonLat, steps: number): LonLat[] =>
   Array.from({ length: steps + 1 }, (_, i) => [

@@ -11,7 +11,7 @@ const network: NetworkSummary = {
   shortName: 'BVG',
   place: 'Berlin, Germany',
   source: 'transitland',
-  attribution: 'Data source: DELFI e.V. Via Transitland (transit.land).',
+  attribution: 'Data source: DELFI e.V. Via Transitland (transit.land/terms).',
 };
 const route: RouteSummary = {
   id: '174089541',
