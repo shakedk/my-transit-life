@@ -342,3 +342,9 @@ Decision, then why. How each was built is in the sections below.
 - `TRUST_PROXY=none` on App Hosting for now. Why: the number of proxies in front of Cloud Run is not documented, and a wrong hop count lets a client pick its own rate-limit bucket.
 - `pnpm prepare` skips `lefthook install` outside a git checkout. Why: lefthook exits 1 there, which would fail `pnpm install` in a build from a source copy.
 
+## Mapbox dropped · 2026-12-29
+
+- Production has no Mapbox backgrounds: no `NEXT_PUBLIC_MAPBOX_TOKEN` in `apphosting.yaml`, so the app offers only OpenFreeMap and plain backgrounds (`basemapChoices` needs an accepted token). Why: Mapbox wrote (2026-12-29) that its self-serve terms allow only interactive display in the app: no PNG or PDF export, no print, no sale of physical products. Those rights need a custom agreement from five figures a year. This answers the questions "Selling prints with a Mapbox basemap" and "New Mapbox token".
+- The Mapbox code, the `mapbox-gl` package and saved Mapbox posters are removed or moved to OpenFreeMap in the next round. Why: small PRs; go-live does not wait.
+- OpenFreeMap: commercial use is allowed (openfreemap.org FAQ). Prints carry "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" (OpenMapTiles and OpenStreetMap parts required). One A0 export at 300 dpi loads about 10–16 vector tiles (about 1 MB), far under the terms' 3,000 tiles and 50 MB per download. The terms do not mention selling prints; the owner chose not to ask.
+
