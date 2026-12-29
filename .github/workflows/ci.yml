@@ -38,7 +38,7 @@ jobs:
       # Chromium for the *.browser.test.* unit tests (Vitest browser mode) and the e2e tests.
       - run: pnpm exec playwright install --with-deps chromium
       # No secrets here: the app and every test run on the bundled sample data and the plain
-      # background, with no Transitland key and no Mapbox token.
+      # background, with no Transitland key.
       - run: pnpm check:app
       - name: Upload e2e report
         if: ${{ !cancelled() }}

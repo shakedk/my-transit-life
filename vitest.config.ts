@@ -35,7 +35,6 @@ const config: ViteUserConfig = defineConfig({
             '@deck.gl/react',
             'bidi-js',
             'idb-keyval',
-            'mapbox-gl',
             'maplibre-gl',
             'next/dynamic',
             'next/link',

@@ -24,7 +24,6 @@ import {
 import type { LonLat } from '@/domain/geo';
 import { paperMm, posterUnits } from '@/domain/paper';
 import type { PosterView as MapView, Poster, Sticker, StopLabel } from '@/domain/poster';
-import { mapboxToken } from '@/map/basemaps';
 import { MIN_LABEL_PX } from '@/map/labels';
 import {
   PosterView,
@@ -85,7 +84,6 @@ export function PosterCanvas({ readOnly = false }: { readOnly?: boolean } = {}) 
   const setAutoFit = useEditorStore((s) => s.setAutoFit);
   const fit = useEditorStore((s) => s.fit);
   const autoFit = useEditorStore((s) => s.autoFit);
-  const token = useMemo(() => mapboxToken(), []);
 
   // Uploaded stickers: blob: URLs made from the checked bytes in IndexedDB (revoked on cleanup).
   const images = useStickerImages(poster);
@@ -206,7 +204,6 @@ export function PosterCanvas({ readOnly = false }: { readOnly?: boolean } = {}) 
           >
             <PosterView
               poster={poster}
-              mapboxToken={token}
               interactive={!readOnly}
               selection={readOnly ? null : selection}
               stickerImages={stickerImages}

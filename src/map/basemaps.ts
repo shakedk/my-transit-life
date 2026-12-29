@@ -1,14 +1,12 @@
-// The map backgrounds: the choices the style panel offers (agent C), whether Mapbox is available,
-// and per-background facts the renderer needs (style URL, tone, the color behind the routes,
-// the credit line). Three kinds (src/domain/poster.ts):
+// The map backgrounds: the choices the style panel offers (agent C) and per-background facts the
+// renderer needs (style URL, tone, the color behind the routes, the credit line). Two kinds
+// (src/domain/poster.ts):
 //   plain        a solid color, deck.gl only, no tiles (tests and offline)
 //   openfreemap  MapLibre GL + OpenFreeMap vector tiles, keyless (OpenStreetMap data)
-//   mapbox       Mapbox GL v3, only with NEXT_PUBLIC_MAPBOX_TOKEN
 
 import { DEFAULT_BASEMAP_LABELS, OPENFREEMAP_STYLES, type Basemap } from '@/domain/poster';
 import { toneColor, type BasemapLabels, type BasemapTone } from './basemap-style';
 import { formatColor, parseColor } from './color';
-import { mapboxStatusNow, type MapboxStatus } from './mapbox-token';
 
 export interface BasemapChoice {
   /** Shown in the style panel. */
@@ -38,24 +36,9 @@ export const OPENFREEMAP_INFO: Readonly<Record<OpenFreeMapStyle, OpenFreeMapStyl
   fiord: { label: 'Night blue streets', tone: 'natural', background: '#45516e', curated: false },
 };
 
-/** Mapbox styles offered with a token. */
-const MAPBOX_STYLES: readonly { styleId: string; label: string; background: string }[] = [
-  { styleId: 'mapbox/light-v11', label: 'Mapbox light', background: '#f6f6f4' },
-  { styleId: 'mapbox/dark-v11', label: 'Mapbox dark', background: '#1f1f1f' },
-  { styleId: 'mapbox/streets-v12', label: 'Mapbox streets', background: '#f1efe9' },
-];
-
 /** The credit OpenFreeMap's tiles require (from its TileJSON). */
 export const OPENFREEMAP_ATTRIBUTION =
   'OpenFreeMap © OpenMapTiles · Data © OpenStreetMap contributors';
-/** The credit Mapbox requires on printed maps (besides its logo). */
-export const MAPBOX_ATTRIBUTION = '© Mapbox © OpenStreetMap';
-
-/** The Mapbox token baked in at build time (NEXT_PUBLIC_), or null. Public by design. */
-export function mapboxToken(): string | null {
-  const token = process.env['NEXT_PUBLIC_MAPBOX_TOKEN']?.trim();
-  return token ? token : null;
-}
 
 /** A plain background in a color. */
 export function plainBasemap(color: string): Basemap {
@@ -68,15 +51,10 @@ function openFreeMapBasemap(style: OpenFreeMapStyle): Basemap {
 }
 
 /**
- * Background choices: two plain colors and the curated OpenFreeMap styles always, Mapbox styles
- * only with a token Mapbox accepted (mapbox-token.ts: `status` from useMapboxStatus(token); by
- * default what is known so far, so nothing until the check answered yes). The editor may offer
- * its own plain colors too (any #rrggbb). mapboxNote(status) says why Mapbox is missing.
+ * Background choices: two plain colors and the curated OpenFreeMap styles. The editor may offer
+ * its own plain colors too (any #rrggbb).
  */
-export function basemapChoices(
-  token: string | null,
-  status: MapboxStatus = mapboxStatusNow(token),
-): BasemapChoice[] {
+export function basemapChoices(): BasemapChoice[] {
   const choices: BasemapChoice[] = [
     { label: 'Plain paper', basemap: plainBasemap('#e9e5dc') },
     { label: 'Plain night', basemap: plainBasemap('#1c2230') },
@@ -84,11 +62,6 @@ export function basemapChoices(
   for (const style of OPENFREEMAP_STYLES) {
     const info = OPENFREEMAP_INFO[style];
     if (info.curated) choices.push({ label: info.label, basemap: openFreeMapBasemap(style) });
-  }
-  if (token && status.state === 'valid') {
-    for (const { styleId, label, background } of MAPBOX_STYLES) {
-      choices.push({ label, basemap: { kind: 'mapbox', styleId, fallbackColor: background } });
-    }
   }
   return choices;
 }
@@ -116,7 +89,6 @@ export function basemapLabels(basemap: Basemap): BasemapLabels {
  */
 export function basemapBackground(basemap: Basemap, paper: string): string {
   if (basemap.kind === 'plain') return basemap.color;
-  if (basemap.kind === 'mapbox') return basemap.fallbackColor;
   const info = OPENFREEMAP_INFO[basemap.style];
   const change = toneColor(
     basemapTone(basemap),
@@ -129,6 +101,5 @@ export function basemapBackground(basemap: Basemap, paper: string): string {
 /** The map credit the poster must print, or null for a plain background. */
 export function basemapAttribution(basemap: Basemap): string | null {
   if (basemap.kind === 'openfreemap') return OPENFREEMAP_ATTRIBUTION;
-  if (basemap.kind === 'mapbox') return MAPBOX_ATTRIBUTION;
   return null;
 }

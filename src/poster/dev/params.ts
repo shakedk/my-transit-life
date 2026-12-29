@@ -43,7 +43,7 @@ export function parsePreviewParams(
   return {
     layout: pick(one('layout'), RENDER_LAYOUT_IDS),
     sample: pick(one('sample'), SAMPLE_IDS),
-    basemap: pick(one('basemap'), ['plain', ...OPENFREEMAP_STYLES, 'mapbox']),
+    basemap: pick(one('basemap'), ['plain', ...OPENFREEMAP_STYLES]),
     paper: pick(one('paper'), PAPER_SIZES),
     orientation: pick(one('orientation'), ORIENTATIONS),
     shot: one('shot') === '1',

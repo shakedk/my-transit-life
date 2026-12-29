@@ -23,8 +23,8 @@ import {
 
 const poster = () => useEditorStore.getState().poster;
 
-// Next's <Link> and the Mapbox token lookup read `process.env`, which Next inlines at build time
-// and Vite does not define: give the browser an empty one, then load the editor.
+// Next's <Link> reads `process.env`, which Next inlines at build time and Vite does not define:
+// give the browser an empty one, then load the editor.
 if (!('process' in globalThis)) Object.assign(globalThis, { process: { env: {} } });
 const { Editor } = await import('./Editor');
 

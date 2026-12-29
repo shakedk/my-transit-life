@@ -6,15 +6,14 @@
 //
 // Interaction (when `interactive`): pan/zoom the map, click to select, drag labels, stops and
 // stickers. Every change is reported through a callback; PosterView never edits the document.
-// The map loads on the client only (next/dynamic, ssr: false): deck.gl, MapLibre and Mapbox
-// need the browser.
+// The map loads on the client only (next/dynamic, ssr: false): deck.gl and MapLibre need the
+// browser.
 
 import dynamic from 'next/dynamic';
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { posterUnits } from '@/domain/paper';
 import type { Poster } from '@/domain/poster';
 import { basemapAttribution, basemapBackground } from '@/map/basemaps';
-import { mapboxNote, useMapboxStatus, usableMapboxToken } from '@/map/mapbox-token';
 import { computeFrame } from './compute-frame';
 import { fitFrame } from './fit-frame';
 import { FrameItems } from './Frame';
@@ -35,8 +34,6 @@ const PosterMap = dynamic(() => import('@/map/PosterMap'), { ssr: false });
 
 export interface PosterViewProps extends PosterCallbacks {
   poster: Poster;
-  /** NEXT_PUBLIC_MAPBOX_TOKEN when set; without it Mapbox backgrounds draw their fallback color. */
-  mapboxToken?: string | null | undefined;
   /** True in the editor (pan, zoom, select, drag); false for thumbnails and export. */
   interactive?: boolean | undefined;
   /** What is selected: a stop or label gets a ring, a sticker its handles. */
@@ -81,7 +78,6 @@ function useSize(): [React.RefObject<HTMLElement | null>, { width: number; heigh
 export function PosterView(props: PosterViewProps) {
   const {
     poster,
-    mapboxToken = null,
     interactive = false,
     selection = null,
     stickerImages,
@@ -109,16 +105,7 @@ export function PosterView(props: PosterViewProps) {
 
   const { basemap } = poster;
   const mapBackground = basemapBackground(basemap, poster.palette.paper);
-  // A Mapbox map only with a token Mapbox accepted (one style request, cached): a revoked token
-  // draws the fallback color, never a broken map.
-  const mapbox = useMapboxStatus(mapboxToken, { enabled: basemap.kind === 'mapbox' });
-  const usableToken = usableMapboxToken(mapboxToken, mapbox);
-  const mapboxPending = basemap.kind === 'mapbox' && mapbox.state === 'checking';
-  const mapboxProblem =
-    mapboxNote(mapbox) ??
-    (mapbox.state === 'missing' ? 'No Mapbox token: showing the fallback color' : null);
-  // Mapbox draws nothing without a usable token, so it needs no credit then.
-  const mapCredit = basemap.kind === 'mapbox' && !usableToken ? null : basemapAttribution(basemap);
+  const mapCredit = basemapAttribution(basemap);
   const frame = useMemo(
     () =>
       computeFrame(poster, {
@@ -179,9 +166,6 @@ export function PosterView(props: PosterViewProps) {
               height={mapRect.height * scale}
               posterWidth={paperWidth}
               mapBackground={mapBackground}
-              mapboxToken={usableToken}
-              mapboxPending={mapboxPending}
-              mapboxProblem={mapboxProblem}
               interactive={interactive}
               selection={selection}
               fontsReady={fontsReady}

@@ -11,7 +11,7 @@ Third-party material in this repository keeps its own license and is not covered
 - Fonts are open-licensed (SIL Open Font License) and come from @fontsource packages.
 - Bundled sample transit data in public/samples/ is under the licenses and attribution stated in
   public/samples/ATTRIBUTION.md.
-- Map data and tiles shown by the app (OpenStreetMap, OpenFreeMap, Mapbox) are under their
-  providers' terms.
+- Map data and tiles shown by the app (OpenStreetMap, OpenFreeMap) are under their providers'
+  terms.
 
 For permission requests, contact the copyright holder through https://transitlife.co.

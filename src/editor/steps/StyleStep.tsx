@@ -19,8 +19,7 @@ import {
   type Palette,
   type Poster,
 } from '@/domain/poster';
-import { basemapChoices, basemapLabels, basemapTone, mapboxToken } from '@/map/basemaps';
-import { mapboxNote, useMapboxStatus } from '@/map/mapbox-token';
+import { basemapChoices, basemapLabels, basemapTone } from '@/map/basemaps';
 import { autoBadgeText } from '@/poster/content';
 import { layoutFonts } from '@/poster/layouts';
 import {
@@ -200,12 +199,7 @@ function BackgroundSection() {
   const basemap = useEditorStore((s) => s.poster.basemap);
   const edit = useEdit();
   const name = useId();
-  // Mapbox styles only once Mapbox accepted the token (one style request per page, cached): a
-  // revoked or missing token offers the keyless styles and says why.
-  const token = useMemo(() => mapboxToken(), []);
-  const mapbox = useMapboxStatus(token);
-  const choices = basemapChoices(token, mapbox);
-  const mapboxProblem = mapboxNote(mapbox);
+  const choices = basemapChoices();
   const plain = choices.filter((c) => c.basemap.kind === 'plain');
   const tiled = choices.filter((c) => c.basemap.kind !== 'plain');
 
@@ -254,11 +248,6 @@ function BackgroundSection() {
         <div className={styles.mapGrid}>{plain.map(card)}</div>
         <p className={styles.groupLabel}>Streets</p>
         <div className={styles.mapGrid}>{tiled.map(card)}</div>
-        {mapboxProblem ? (
-          <p className={styles.tip} data-testid="mapbox-note">
-            {mapboxProblem}
-          </p>
-        ) : null}
       </fieldset>
       {basemap.kind === 'plain' ? (
         <ColorField
@@ -270,19 +259,17 @@ function BackgroundSection() {
         />
       ) : (
         <>
-          {basemap.kind === 'openfreemap' ? (
-            <Segmented
-              label="Map tone"
-              value={basemapTone(basemap)}
-              size="sm"
-              options={BASEMAP_TONES.map((tone) => ({ value: tone, label: TONE_LABELS[tone] }))}
-              onChange={(tone) =>
-                edit((p) =>
-                  p.basemap.kind === 'openfreemap' ? setBasemap(p, { ...p.basemap, tone }) : p,
-                )
-              }
-            />
-          ) : null}
+          <Segmented
+            label="Map tone"
+            value={basemapTone(basemap)}
+            size="sm"
+            options={BASEMAP_TONES.map((tone) => ({ value: tone, label: TONE_LABELS[tone] }))}
+            onChange={(tone) =>
+              edit((p) =>
+                p.basemap.kind === 'openfreemap' ? setBasemap(p, { ...p.basemap, tone }) : p,
+              )
+            }
+          />
           <Segmented
             label="Place names"
             value={basemapLabels(basemap)}
@@ -299,8 +286,7 @@ function BackgroundSection() {
           />
           <p className={styles.tip}>
             “Few” keeps district and water names, quietly. Map names always sit under the lines.
-            Street maps © OpenStreetMap contributors
-            {basemap.kind === 'openfreemap' ? ', via OpenFreeMap' : ', © Mapbox'}.
+            Street maps © OpenStreetMap contributors, via OpenFreeMap.
           </p>
         </>
       )}

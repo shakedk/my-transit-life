@@ -49,7 +49,6 @@ export interface MapRendererInput {
   plan: ExportPlan;
   /** The color behind the routes (basemaps.ts basemapBackground). */
   mapBackground: string;
-  mapboxToken: string | null;
   /** labelObstacles() of the poster's frame at the export's CSS width (as the screen passes). */
   labelObstacles?: readonly LabelObstacle[] | undefined;
   /** The lanes the screen drew (ExportOptions.lanes): drawn as they are when they fit. */
@@ -161,23 +160,19 @@ export class MapRenderer {
   }
 
   private async startBasemap(): Promise<void> {
-    const { poster, plan, mapboxToken, signal } = this.input;
+    const { poster, plan, signal } = this.input;
     const basemap = poster.basemap;
     if (basemap.kind === 'plain') return;
     const box = document.createElement('div');
     Object.assign(box.style, { position: 'absolute', inset: '0' });
     this.host.prepend(box);
     this.basemap = await createExportBasemap(box, basemap, {
-      token: mapboxToken,
       paper: poster.palette.paper,
       pixelRatio: plan.ratio,
       cssSize: plan.tile.cssSize,
       view: this.viewStateFor([0, 0]),
       signal,
     });
-    if (!this.basemap && basemap.kind === 'mapbox') {
-      this.input.onWarning?.('No Mapbox token: the map shows its background color only.');
-    }
   }
 
   private buildLayers(problem: string | null): Layer[] {
@@ -322,11 +317,6 @@ export class MapRenderer {
       copy.height,
     );
     target.restore();
-  }
-
-  /** The Mapbox wordmark, when the map is Mapbox. */
-  logo(): HTMLImageElement | null {
-    return this.basemap?.logo() ?? null;
   }
 
   /** The street map's last error, if any. */

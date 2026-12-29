@@ -37,8 +37,9 @@ import {
  *   1: the first. A hidden stop was a `none` dot with its label off; a flipped sticker was a
  *      mirrored copy of its image.
  *   2: `stop.visible`, `stop.offLine`, `sticker.flipX`, `text.badgeText`, `fontsChosenByUser`.
+ *   3: no `mapbox` basemap. Its terms forbid print, so a Mapbox map becomes an OpenFreeMap one.
  */
-export const POSTER_SCHEMA_VERSION = 2;
+export const POSTER_SCHEMA_VERSION = 3;
 
 /** Size caps, so a hostile or broken file can't exhaust memory or hang the renderer. */
 export const POSTER_LIMITS = {
@@ -139,12 +140,6 @@ export function isStopVisible(stop: Pick<PosterStop, 'visible'>): boolean {
   return stop.visible !== false;
 }
 
-/** A Mapbox style id, `owner/style`, such as `mapbox/light-v11`. Drawn only with a token. */
-export const mapboxStyleIdSchema = z
-  .string()
-  .max(130)
-  .regex(/^[a-z0-9_-]{1,64}\/[a-zA-Z0-9_-]{1,64}$/, 'Not a valid Mapbox style id');
-
 /** OpenFreeMap styles (https://tiles.openfreemap.org/styles/<name>; all answered 2026-12-08). */
 export const OPENFREEMAP_STYLES = ['positron', 'liberty', 'bright', 'dark', 'fiord'] as const;
 
@@ -162,12 +157,11 @@ export const BASEMAP_LABELS = ['none', 'minimal', 'all'] as const;
 export const DEFAULT_BASEMAP_LABELS = 'minimal';
 
 /**
- * The map's background, three kinds:
+ * The map's background, two kinds:
  *   - `plain`: a solid color, no tiles. Needs no key and no network: every test uses it.
  *   - `openfreemap`: street map from MapLibre GL + OpenFreeMap, keyless (OSM attribution).
  *     The default for new posters.
- *   - `mapbox`: Mapbox GL v3 styles, offered only when a valid NEXT_PUBLIC_MAPBOX_TOKEN is set.
- * The tiled kinds draw `fallbackColor` while tiles load, offline, or (Mapbox) with no token.
+ * The street map draws `fallbackColor` while tiles load or when it is offline.
  */
 export const basemapSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('plain'), color: hexColorSchema }),
@@ -176,12 +170,6 @@ export const basemapSchema = z.discriminatedUnion('kind', [
     style: z.enum(OPENFREEMAP_STYLES),
     fallbackColor: hexColorSchema,
     tone: z.enum(BASEMAP_TONES).optional(),
-    labels: z.enum(BASEMAP_LABELS).optional(),
-  }),
-  z.object({
-    kind: z.literal('mapbox'),
-    styleId: mapboxStyleIdSchema,
-    fallbackColor: hexColorSchema,
     labels: z.enum(BASEMAP_LABELS).optional(),
   }),
 ]);
@@ -381,8 +369,30 @@ function migrateV1(doc: Json): Json {
   return { ...doc, schemaVersion: 2, stops, stickers, fontsChosenByUser };
 }
 
+/** The OpenFreeMap style closest to each Mapbox style that version 2 offered. */
+const V2_MAPBOX_STYLES: ReadonlyMap<unknown, (typeof OPENFREEMAP_STYLES)[number]> = new Map([
+  ['mapbox/light-v11', 'positron'],
+  ['mapbox/dark-v11', 'dark'],
+  ['mapbox/streets-v12', 'liberty'],
+]);
+
+/**
+ * Version 2 → 3. A `mapbox` basemap becomes an `openfreemap` one with the closest style
+ * (`positron` for a style we do not know). It keeps its fallback color and labels. It gets no
+ * tone, so the style's default applies. Other basemaps do not change.
+ */
+function migrateV2(doc: Json): Json {
+  const basemap = doc['basemap'];
+  if (!isRecord(basemap) || basemap['kind'] !== 'mapbox') return { ...doc, schemaVersion: 3 };
+  const { styleId, fallbackColor, labels } = basemap;
+  const style = V2_MAPBOX_STYLES.get(styleId) ?? 'positron';
+  const next: Json = { kind: 'openfreemap', style, fallbackColor };
+  if (labels !== undefined) next['labels'] = labels;
+  return { ...doc, schemaVersion: 3, basemap: next };
+}
+
 /** One step per version: MIGRATIONS[v] moves a version-v document to v + 1. */
-const MIGRATIONS: Readonly<Record<number, (doc: Json) => Json>> = { 1: migrateV1 };
+const MIGRATIONS: Readonly<Record<number, (doc: Json) => Json>> = { 1: migrateV1, 2: migrateV2 };
 
 /**
  * Moves an older document forward to the current version, one step at a time. Input is

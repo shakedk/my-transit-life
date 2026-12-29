@@ -1,11 +1,7 @@
 // What the map tells the editor, shown to the user: the other paper orientation when it prints
-// the routes notably larger (one click, one undo step), and Mapbox styles only for a token Mapbox
-// accepts (a revoked one offers the keyless styles and says why).
+// the routes notably larger (one click, one undo step).
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-
-const step = (page: Page, n: number) =>
-  page.getByRole('button', { name: new RegExp(`^Step ${n}:`) });
 
 /** True when the poster preview is wider than tall. */
 async function landscape(page: Page): Promise<boolean> {
@@ -43,32 +39,4 @@ test('a wide line on portrait paper offers landscape, in one undo step', async (
   await expect(advice).toBeVisible();
   await advice.getByRole('button', { name: 'Dismiss the orientation hint' }).click();
   await expect(advice).toBeHidden();
-});
-
-test('Mapbox styles are offered only for a token Mapbox accepts', async ({ page }) => {
-  // Mapbox answers as it does for the old, revoked token. (Registered after the fixture's
-  // catch-all, so it wins for this host.)
-  let checks = 0;
-  await page.route('https://api.mapbox.com/**', (route) => {
-    checks += 1;
-    return route.fulfill({
-      status: 401,
-      contentType: 'application/json',
-      body: '{"message":"Not Authorized - Invalid Token"}',
-    });
-  });
-  await sampleWithRoute(page, /Metro U2$/);
-  await step(page, 4).click();
-  const background = page.getByRole('group', { name: 'Map background' });
-  await expect(background.getByRole('radio').first()).toBeVisible();
-  // A configured token is checked as soon as the picker shows; without one nothing is asked.
-  await page.waitForLoadState('networkidle');
-  await expect(background.getByRole('radio', { name: /Mapbox/ })).toHaveCount(0);
-  const note = page.getByTestId('mapbox-note');
-  if (checks > 0) {
-    await expect(note).toContainText('Mapbox refused the token (401)');
-    expect(checks).toBe(1);
-  } else {
-    await expect(note).toHaveCount(0);
-  }
 });

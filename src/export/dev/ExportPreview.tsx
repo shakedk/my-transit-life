@@ -10,7 +10,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { OPENFREEMAP_STYLES, type Basemap, type Poster } from '@/domain/poster';
 import { Button } from '@/editor/ui/controls';
 import theme from '@/editor/ui/theme.module.css';
-import { mapboxToken } from '@/map/basemaps';
 import type { PreviewParams } from '@/poster/dev/params';
 import { showcase } from '@/poster/dev/showcases';
 import { fitPosterView } from '@/poster/fit';
@@ -269,7 +268,6 @@ export function ExportPreview({ params }: { params: PreviewParams }) {
         layoutOverride={layout}
         fit="contain"
         className={styles.poster}
-        mapboxToken={mapboxToken()}
         stickerImages={stickerImages ?? undefined}
         onMapStatus={setStatus}
         onLanes={rememberLanes}
@@ -278,7 +276,6 @@ export function ExportPreview({ params }: { params: PreviewParams }) {
         open={open}
         onClose={() => setOpen(false)}
         poster={poster}
-        mapboxToken={mapboxToken()}
         stickerImages={stickerImages ?? undefined}
         layoutOverride={layout}
         lanes={readLanes}
