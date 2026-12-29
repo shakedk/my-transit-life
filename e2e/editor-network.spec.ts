@@ -152,7 +152,9 @@ test('a second network keeps the routes of the first, and both are credited', as
   const onPoster = page.getByRole('list', { name: 'Routes on this poster' });
   await expect(onPoster).toContainText('Bakerloo');
   // Only London has routes: only its credit is on the poster.
-  await expect(poster).toContainText('Test data. Via Transitland');
+  // Each credit once; the Transitland credit once, at the end (networkCredit).
+  await expect(poster).toContainText('Test data. · ');
+  await expect(poster).toContainText('Via Transitland (transit.land/terms).');
   await expect(poster).not.toContainText('DELFI');
 
   const u2 = page
@@ -163,6 +165,8 @@ test('a second network keeps the routes of the first, and both are credited', as
   await u2.click();
   await expect(u2).toBeChecked({ timeout: 15_000 });
   await expect(onPoster).toContainText('Bakerloo');
-  await expect(poster).toContainText('Test data. Via Transitland');
+  // Each credit once; the Transitland credit once, at the end (networkCredit).
+  await expect(poster).toContainText('Test data. · ');
+  await expect(poster).toContainText('Via Transitland (transit.land/terms).');
   await expect(poster).toContainText('DELFI');
 });
