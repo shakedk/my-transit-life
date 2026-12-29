@@ -4,35 +4,39 @@ Production runs on Firebase App Hosting, project `transitlife-67250`. App Hostin
 repo from GitHub with Cloud Build and runs it on Cloud Run. `apphosting.yaml` holds the run
 settings and the environment. Values set in the Firebase console win over that file.
 
-## Before the first rollout (owner)
+## Set-up (done 2026-12-29)
 
-App Hosting needs the Blaze (pay as you go) plan. With `minInstances: 0` there is no cost
-while nobody uses the app.
+The backend exists: ID `transit-life`, region `europe-west4` (the closest App Hosting region to
+Israel; there is no `me-west1`), runtime `nodejs24`, repo `shakedk/my-transit-life`, root `/`,
+live branch `main`, automatic rollouts on. URL:
+`https://transit-life--transitlife-67250.europe-west4.hosted.app`. The project is on the Blaze
+plan; with `minInstances: 0` there is no cost while nobody uses the app.
 
-1. **Names.** Backend ID `transit-life`, region `me-west1` (Tel Aviv). The backend's URL will
-   be `https://transit-life--transitlife-67250.me-west1.hosted.app`.
+To set it up again (Firebase CLI signed in as the project owner, `npx -y firebase-tools@latest`):
 
-2. **Secret.** Run this in the repo, signed in to the Firebase CLI, and paste the Transitland key:
-
-   ```sh
-   firebase apphosting:secrets:set transitland-api-key
-   ```
-
-3. **Backend.** Firebase console → App Hosting → Create backend, with the names from step 1:
-   - Repository `shakedk/my-transit-life`, root directory `/`, live branch `main`.
-   - Automatic rollouts: on (every merge to `main` deploys).
-   - Node.js 24 (`package.json` requires 24 or newer).
-
-4. **Access.** Let the backend read the secret, then start a rollout from the console (the first
-   one fails without access):
+1. Store the Transitland key: `firebase apphosting:secrets:set transitland-api-key` → choose
+   Production; answer No to adding it to `apphosting.yaml` (it is already there).
+2. Create the backend: `firebase apphosting:backends:create` (region, name, root `/`, GitHub
+   repo, runtime `nodejs24`). Answer No to "deploy now". The console wizard hung on the GitHub
+   step; the CLI works. Sign in to the Google account that owns the project, install the Firebase
+   App Hosting GitHub app on this repo only, and select the repo (not "Missing a repo?").
+3. Let the backend read the secret, then roll out:
 
    ```sh
-   firebase apphosting:secrets:grantaccess transitland-api-key --backend transit-life
+   firebase apphosting:secrets:grantaccess transitland-api-key --backend transit-life --location europe-west4
+   firebase apphosting:rollouts:create transit-life --git-branch main
    ```
 
 No Mapbox token: production has no Mapbox backgrounds (DECISIONS, "Mapbox dropped").
 
-## Check after the first rollout
+## Check after a rollout
+
+First rollout (2026-12-29): all passed. `/`, `/editor`, `/api/status` and a live network search
+answer 200; the page has a nonce CSP and no CSP errors; the street map loads from OpenFreeMap and
+no Mapbox request or option appears. The only console error is a 404 for `/favicon.ico` (the app
+has no icon yet).
+
+What to check
 
 - `/`, `/editor` and `/api/status` answer 200. The logs have no "invalid values" message from
   the start-up check (`src/server/env.ts`).
