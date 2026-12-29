@@ -84,8 +84,11 @@ export const MAX_LICENSE_FEEDS = 5;
 
 /** Who asked, so the upstream calls a question causes are charged to them. */
 export interface UpstreamCall {
-  /** The client's rate-limit key (client-address.ts). */
-  client: string;
+  /**
+   * The client's rate-limit key (client-address.ts). Null when the server cannot tell clients
+   * apart: only everyone's limits apply (upstream-budget.ts).
+   */
+  client: string | null;
 }
 
 /** One network, and whether its credit is complete (see networkCredit). */

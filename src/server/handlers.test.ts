@@ -7,7 +7,7 @@ import {
   stopListSchema,
 } from '@/domain/network';
 import { NO_KEY_MESSAGE, type ApiContext } from './api';
-import { SHARED_CLIENT } from './client-address';
+import { SHARED_CLIENT, type TrustProxy } from './client-address';
 import { CLIENT_REQUEST_LIMIT, CLIENT_UPSTREAM_LIMIT, createApiContext } from './context';
 import {
   handleNetwork,
@@ -54,6 +54,7 @@ function liveContext(
     dailyBudget?: number;
     answer?: (url: URL) => Response;
     clientLimits?: boolean;
+    trustProxy?: TrustProxy;
   } = {},
 ): {
   context: ApiContext;
@@ -78,7 +79,7 @@ function liveContext(
     apiKey: KEY,
     fetch: fetchMock,
     log: (m) => logs.push(m),
-    trustProxy: ONE_PROXY,
+    trustProxy: options.trustProxy ?? ONE_PROXY,
     now: () => time,
     ...(options.dailyBudget === undefined ? {} : { dailyBudget: options.dailyBudget }),
     ...(clientLimits === undefined ? {} : { clientLimits }),
@@ -287,6 +288,46 @@ describe('with a key (fake Transitland)', () => {
   });
 });
 
+describe('requests from other sites', () => {
+  it('refuses cross-site and same-site requests before any limit or upstream call', async () => {
+    const { context, calls } = liveContext();
+    for (const site of ['cross-site', 'same-site']) {
+      // oxlint-disable-next-line no-await-in-loop -- one after the other, like a script would
+      const response = await handleNetworks(
+        get('/api/networks?search=BVG', { 'sec-fetch-site': site }),
+        context,
+      );
+      // oxlint-disable-next-line no-await-in-loop -- part of the same step
+      const message = await expectError(response, 403, 'invalid-input');
+      expect(message).toBe('Only this site can use this API.');
+      expect(response.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    }
+    expect(calls()).toBe(0);
+  });
+
+  it('answers our own pages, typed URLs and clients that send no Sec-Fetch-Site', async () => {
+    const { context } = liveContext();
+    for (const headers of [{ 'sec-fetch-site': 'same-origin' }, { 'sec-fetch-site': 'none' }, {}]) {
+      // oxlint-disable-next-line no-await-in-loop -- one after the other, like a script would
+      const response = await handleNetworks(get('/api/networks?search=BVG', headers), context);
+      expect(response.status).toBe(200);
+    }
+  });
+
+  it('marks every answer same-origin only (Cross-Origin-Resource-Policy)', async () => {
+    const { context } = liveContext();
+    const answers = [
+      await handleNetworks(get('/api/networks?search=BVG'), context),
+      await handleNetworks(get('/api/networks?search=x'), context),
+      handleStatus(context),
+    ];
+    expect(answers.map((r) => r.status)).toEqual([200, 400, 200]);
+    for (const response of answers) {
+      expect(response.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    }
+  });
+});
+
 describe('rate limit per client', () => {
   it('answers 429 with Retry-After after a burst, per address', async () => {
     const context = noKey();
@@ -329,18 +370,23 @@ describe('rate limit per client', () => {
     expect((await handleNetworks(via('2001:db8:1:3::1'), context)).status).toBe(400);
   });
 
-  it('without a trusted proxy, puts everyone in one bucket', async () => {
+  it('without a trusted proxy, applies no per-client limit (one script cannot block everyone)', async () => {
     const context = createApiContext({
       apiKey: null,
       log: () => undefined,
       trustProxy: { kind: 'none' },
     });
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < CLIENT_REQUEST_LIMIT.capacity * 2; i++) {
       // oxlint-disable-next-line no-await-in-loop -- one after the other, like a script would
-      await handleNetworks(via(`10.0.0.${i}`), context);
+      expect((await handleNetworks(via('10.0.0.1'), context)).status).toBe(400);
     }
-    await expectError(await handleNetworks(via('10.1.1.1'), context), 429, 'rate-limited');
     expect(SHARED_CLIENT).toBe('shared');
+  });
+
+  it("without a trusted proxy, skips the client's upstream limits, but not the daily budget", async () => {
+    const shared = liveContext({ dailyBudget: 10, trustProxy: { kind: 'none' } });
+    expect(await sixRouteLists(shared.context)).toEqual([200, 200, 200, 200, 200, 503]);
+    expect(shared.calls()).toBe(10);
   });
 });
 

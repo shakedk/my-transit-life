@@ -43,12 +43,12 @@ describe('addressKey', () => {
 });
 
 describe('trustProxyFromEnv', () => {
-  it('trusts Vercel on Vercel, nothing elsewhere, and hop counts when asked', () => {
+  it('trusts nothing by default, and hop counts when asked', () => {
     expect(trustProxyFromEnv({})).toEqual({ kind: 'none' });
-    expect(trustProxyFromEnv({ VERCEL: '1' })).toEqual({ kind: 'vercel' });
-    expect(trustProxyFromEnv({ TRUST_PROXY: 'vercel' })).toEqual({ kind: 'vercel' });
+    expect(trustProxyFromEnv({ TRUST_PROXY: 'none' })).toEqual({ kind: 'none' });
     expect(trustProxyFromEnv({ TRUST_PROXY: '2' })).toEqual({ kind: 'hops', hops: 2 });
-    expect(trustProxyFromEnv({ TRUST_PROXY: 'none', VERCEL: '1' })).toEqual({ kind: 'none' });
+    // The Vercel mode is gone (the app left Vercel): its headers are trusted nowhere.
+    expect(trustProxyFromEnv({ TRUST_PROXY: 'vercel', VERCEL: '1' })).toEqual({ kind: 'none' });
   });
 
   it('falls back to no trust for values it does not understand', () => {
@@ -64,18 +64,6 @@ describe('clientKey', () => {
     expect(clientKey(request({}), none)).toBe(SHARED_CLIENT);
     expect(clientKey(request({ 'x-forwarded-for': '1.1.1.1' }), none)).toBe(SHARED_CLIENT);
     expect(clientKey(request({ 'x-real-ip': '2.2.2.2' }), none)).toBe(SHARED_CLIENT);
-  });
-
-  it('on Vercel, uses the edge-set headers, never a client-sent X-Forwarded-For hop', () => {
-    const vercel = { kind: 'vercel' } as const;
-    const spoofed = request({
-      'x-forwarded-for': '6.6.6.6, 203.0.113.7',
-      'x-vercel-forwarded-for': '203.0.113.7',
-      'x-real-ip': '203.0.113.7',
-    });
-    expect(clientKey(spoofed, vercel)).toBe('203.0.113.7');
-    expect(clientKey(request({ 'x-real-ip': '198.51.100.1' }), vercel)).toBe('198.51.100.1');
-    expect(clientKey(request({ 'x-forwarded-for': '6.6.6.6' }), vercel)).toBe(SHARED_CLIENT);
   });
 
   it('behind N proxies, takes the hop our outermost proxy appended', () => {
@@ -107,9 +95,7 @@ describe('clientKey', () => {
   });
 
   it('puts a garbage trusted header in the shared bucket, not a bucket of its own', () => {
-    const vercel = { kind: 'vercel' } as const;
-    expect(clientKey(request({ 'x-vercel-forwarded-for': 'not-an-ip' }), vercel)).toBe(
-      SHARED_CLIENT,
-    );
+    const one = { kind: 'hops', hops: 1 } as const;
+    expect(clientKey(request({ 'x-forwarded-for': 'not-an-ip' }), one)).toBe(SHARED_CLIENT);
   });
 });

@@ -340,6 +340,9 @@ Decision, then why. How each was built is in the sections below.
 - One instance (`maxInstances: 1`), scale to zero, 1 CPU, 1 GiB. Why: the rate limits and the daily budget are per process; the caches need room.
 - The Transitland key is a runtime-only secret; the Mapbox token is a secret available to the build and the runtime. Why: the key never reaches a bundle; no token is in git (Next inlines the public token at build time).
 - `TRUST_PROXY=none` on App Hosting for now. Why: the number of proxies in front of Cloud Run is not documented, and a wrong hop count lets a client pick its own rate-limit bucket.
+- No `TRUST_PROXY=vercel` mode (removed 2026-12-29). Why: the app left Vercel, and the mode trusted headers that only Vercel's edge writes; set anywhere else, clients could fake their address. A stale `vercel` value now fails the start-up check.
+- A client the server cannot tell apart (`none`, or a missing or bad header) gets no per-client limits; only everyone's bucket and the daily budget apply. Why: one shared bucket let one script block every user and capped the site at the per-client daily share (security check, 2026-12-29).
+- `/api` refuses requests that browsers mark cross-site or same-site (403), and sends `Cross-Origin-Resource-Policy: same-origin`. Why: another site could otherwise make its visitors spend the Transitland budget, each under a fresh address.
 - `pnpm prepare` skips `lefthook install` outside a git checkout. Why: lefthook exits 1 there, which would fail `pnpm install` in a build from a source copy.
 
 ## Mapbox dropped · 2026-12-29

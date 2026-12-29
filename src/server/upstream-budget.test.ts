@@ -61,6 +61,18 @@ describe('UpstreamBudget', () => {
     expect(budget.usedToday).toBe(4);
   });
 
+  it('charges an unknown client (null) to the global meters only', () => {
+    const { budget, advance } = setup();
+    for (let i = 0; i < 5; i++) budget.charge(null);
+    expect(refusal(() => budget.charge(null)).meter).toBe('global');
+    advance(3000);
+    for (let i = 0; i < 3; i++) budget.charge(null);
+    expect(budget.usedToday).toBe(8);
+    expect(refusal(() => budget.charge(null)).meter).toBe('daily');
+    // Known clients' own meters are untouched.
+    expect(refusal(() => budget.charge('a')).meter).toBe('daily');
+  });
+
   it('refuses everyone when the global bucket is empty, and charges nothing when it refuses', () => {
     const { budget } = setup();
     budget.charge('a');

@@ -7,7 +7,8 @@
 //   4. everyone's daily budget             TRANSITLAND_DAILY_BUDGET, under the monthly cap
 //
 // The development server (`pnpm dev`) passes null for the first two: no per-client limits, while
-// everyone's bucket and the daily budget still count (context.ts).
+// everyone's bucket and the daily budget still count (context.ts). A call with no known client
+// (null: the server cannot tell clients apart) also skips the first two.
 //
 // When the daily budget is spent, cached answers still work (they cost nothing) and the sample
 // networks still work; fresh questions answer 503 with a notice until midnight UTC.
@@ -92,20 +93,23 @@ export class UpstreamBudget {
     return this.#usedToday;
   }
 
-  /** Charges one upstream call to `client`, or throws a BudgetError (and charges nothing). */
-  charge(client: string): void {
+  /**
+   * Charges one upstream call to `client`, or throws a BudgetError (and charges nothing). A null
+   * client is one the server cannot tell apart from the others: only everyone's meters apply.
+   */
+  charge(client: string | null): void {
     this.#rollOver();
     const now = this.#now();
     const untilMidnight = Math.max(1, Math.ceil((DAY_MS - (now % DAY_MS)) / 1000));
     if (this.#usedToday >= this.options.daily) {
       throw new BudgetError('daily', 'unavailable', BUDGET_MESSAGES.daily, untilMidnight);
     }
-    const clientToday = this.#clientDaily.get(client) ?? 0;
+    const clientToday = client === null ? 0 : (this.#clientDaily.get(client) ?? 0);
     const { clientDaily } = this.options;
-    if (clientDaily !== null && clientToday >= clientDaily) {
+    if (client !== null && clientDaily !== null && clientToday >= clientDaily) {
       throw new BudgetError('client', 'rate-limited', BUDGET_MESSAGES.client, untilMidnight);
     }
-    if (this.#client && this.#client.available(client) < 1) {
+    if (client !== null && this.#client && this.#client.available(client) < 1) {
       throw new BudgetError(
         'client',
         'rate-limited',
@@ -121,9 +125,11 @@ export class UpstreamBudget {
         this.#global.retryAfter('all'),
       );
     }
-    this.#client?.take(client);
     this.#global.take('all');
-    this.#clientDaily.set(client, clientToday + 1, DAY_MS - (now % DAY_MS));
+    if (client !== null) {
+      this.#client?.take(client);
+      this.#clientDaily.set(client, clientToday + 1, DAY_MS - (now % DAY_MS));
+    }
     this.#usedToday += 1;
   }
 

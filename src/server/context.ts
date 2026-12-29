@@ -43,7 +43,7 @@ export interface ApiContextOptions {
   log?: (message: string) => void;
   /** Upstream calls per UTC day (default: TRANSITLAND_DAILY_BUDGET, else DEFAULT_DAILY_BUDGET). */
   dailyBudget?: number;
-  /** Which proxy headers to trust for client addresses (default: TRUST_PROXY / VERCEL). */
+  /** Which proxy headers to trust for client addresses (default: TRUST_PROXY). */
   trustProxy?: TrustProxy;
   /**
    * False skips the per-client limits: requests (CLIENT_REQUEST_LIMIT), upstream calls
@@ -106,9 +106,7 @@ export function apiContext(): ApiContext {
     shared = createApiContext({ apiKey: transitlandKey(), clientLimits: !dev });
     if (dev) shared.log(DEV_LIMITS_NOTICE);
     if (shared.trustProxy.kind === 'none' && process.env['NODE_ENV'] === 'production') {
-      shared.log(
-        'TRUST_PROXY is not set: every client shares one rate-limit bucket. Set it behind a proxy.',
-      );
+      shared.log('TRUST_PROXY is not set: per-client rate limits are off. Set it behind a proxy.');
     }
   }
   return shared;

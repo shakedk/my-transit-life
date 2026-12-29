@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 import { NetworkError, type ApiError, type NetworkErrorCode } from '@/domain/network';
-import { clientKey, type TrustProxy } from './client-address';
+import { clientKey, SHARED_CLIENT, type TrustProxy } from './client-address';
 import type { RateLimiter } from './rate-limit';
 import type { TransitlandService, UpstreamCall } from './transitland/service';
 import { BudgetError } from './upstream-budget';
@@ -34,14 +34,35 @@ const STATUS: Readonly<Record<NetworkErrorCode, number>> = {
 export const NO_KEY_MESSAGE =
   'Live data is unavailable: this server has no Transitland key. The sample networks still work.';
 
-/** An error body with the right status. Never cached. */
-export function errorResponse(error: NetworkError, retryAfterSeconds?: number): Response {
+/**
+ * Sent with every API answer: browsers give it only to our own pages, so another site cannot
+ * load it as an image, script or other resource.
+ */
+export const RESOURCE_POLICY = { 'cross-origin-resource-policy': 'same-origin' } as const;
+
+/** An error body with the right status (or `status`). Never cached. */
+export function errorResponse(
+  error: NetworkError,
+  retryAfterSeconds?: number,
+  status: number = STATUS[error.code],
+): Response {
   const body: ApiError = { error: { code: error.code, message: error.message.slice(0, 300) } };
-  const headers: Record<string, string> = { 'cache-control': 'no-store' };
+  const headers: Record<string, string> = { 'cache-control': 'no-store', ...RESOURCE_POLICY };
   const retry =
     retryAfterSeconds ?? (error instanceof BudgetError ? error.retryAfterSeconds : null);
   if (retry !== null) headers['retry-after'] = String(retry);
-  return Response.json(body, { status: STATUS[error.code], headers });
+  return Response.json(body, { status, headers });
+}
+
+/**
+ * True when a browser says that another site sent this request (Sec-Fetch-Site). Such a site
+ * could make each of its visitors' browsers spend our Transitland budget, every one under its
+ * own address, so the per-client limits would not stop it. A request without the header (an
+ * old browser, a script) passes: the rate limits still apply to it.
+ */
+export function isCrossSite(request: Request): boolean {
+  const site = request.headers.get('sec-fetch-site');
+  return site === 'cross-site' || site === 'same-site';
 }
 
 /**
@@ -57,7 +78,11 @@ export function cacheControl(maxAgeSeconds: number): string {
 /** A 200 JSON body (already serialized) with cacheControl(maxAgeSeconds). */
 export function jsonResponse(json: string, maxAgeSeconds: number): Response {
   return new Response(json, {
-    headers: { 'content-type': 'application/json', 'cache-control': cacheControl(maxAgeSeconds) },
+    headers: {
+      'content-type': 'application/json',
+      'cache-control': cacheControl(maxAgeSeconds),
+      ...RESOURCE_POLICY,
+    },
   });
 }
 
@@ -100,17 +125,29 @@ export interface ApiRoute<Q, V extends object, B> {
 const serialized = new WeakMap<object, string>();
 
 /**
- * Runs one live API request: rate limit, then input check (so bad input is a 400 even without a
+ * Runs one live API request: refuse other sites (isCrossSite), rate limit, then input check (so bad input is a 400 even without a
  * key), then the key check, then the work, charged to this client. Every failure becomes a safe
  * error body.
+ *
+ * A request from SHARED_CLIENT (the server cannot tell who sent it) skips the per-client limits:
+ * one bucket for everyone would let one script block every user. Everyone's upstream bucket and
+ * the daily budget still apply.
  */
 export async function runApiRoute<Q, V extends object, B>(
   request: Request,
   context: ApiContext,
   route: ApiRoute<Q, V, B>,
 ): Promise<Response> {
-  const client = clientKey(request, context.trustProxy);
-  const limit = context.limiter?.take(client);
+  if (isCrossSite(request)) {
+    return errorResponse(
+      new NetworkError('invalid-input', 'Only this site can use this API.'),
+      undefined,
+      403,
+    );
+  }
+  const key = clientKey(request, context.trustProxy);
+  const client = key === SHARED_CLIENT ? null : key;
+  const limit = client === null ? undefined : context.limiter?.take(client);
   if (limit && !limit.ok) {
     return errorResponse(
       new NetworkError('rate-limited', 'Too many requests. Try again in a moment.'),

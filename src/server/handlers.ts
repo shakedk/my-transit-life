@@ -17,7 +17,7 @@ import {
   routeListSchema,
   stopListSchema,
 } from '@/domain/network';
-import { runApiRoute, type ApiContext } from './api';
+import { RESOURCE_POLICY, runApiRoute, type ApiContext } from './api';
 import type { NetworkDetail } from './transitland/service';
 
 /** Live route keys are Transitland's numeric ids. */
@@ -56,7 +56,7 @@ export const CACHE_SECONDS = {
 export function handleStatus(context: ApiContext): Response {
   return Response.json(
     { live: context.service !== null, clientLimits: context.limiter !== null },
-    { headers: { 'cache-control': 'no-store' } },
+    { headers: { 'cache-control': 'no-store', ...RESOURCE_POLICY } },
   );
 }
 
