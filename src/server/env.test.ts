@@ -33,6 +33,14 @@ describe('findEnvProblems', () => {
     expect(problem).toMatch(/^NEXT_PUBLIC_MAPBOX_TOKEN must be a public Mapbox token/u);
   });
 
+  it('rejects a Mapbox token with a comment joined to it', () => {
+    for (const value of ['pk.eyJ1abc# Firebase web app config', 'pk.eyJ1abc next']) {
+      const problems = findEnvProblems({ NEXT_PUBLIC_MAPBOX_TOKEN: value });
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(/^NEXT_PUBLIC_MAPBOX_TOKEN has characters/u);
+    }
+  });
+
   it.each([
     ['TRANSITLAND_DAILY_BUDGET', '3OO'],
     ['TRANSITLAND_DAILY_BUDGET', '-1'],

@@ -20,10 +20,16 @@ const flag = z.enum(['0', '1'], { error: 'must be 0 or 1' });
 export const ServerEnvSchema = z.object({
   TRANSITLAND_API_KEY: optional(z.string()),
   NEXT_PUBLIC_MAPBOX_TOKEN: optional(
-    z.string().startsWith('pk.', {
-      error:
-        'must be a public Mapbox token (pk.…). Next sends NEXT_PUBLIC_ values to every browser, so never use a secret token (sk.…) here',
-    }),
+    z
+      .string()
+      .startsWith('pk.', {
+        error:
+          'must be a public Mapbox token (pk.…). Next sends NEXT_PUBLIC_ values to every browser, so never use a secret token (sk.…) here',
+      })
+      .regex(/^[A-Za-z0-9._-]+$/u, {
+        error:
+          'has characters a Mapbox token never has (a space or #): is a comment or the next line joined to it?',
+      }),
   ),
   TRANSITLAND_DAILY_BUDGET: optional(
     z.string().regex(/^[0-9]{1,9}$/u, { error: 'must be a whole number of calls per day' }),
