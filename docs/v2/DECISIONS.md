@@ -334,3 +334,11 @@ Decision, then why. How each was built is in the sections below.
 - Text stays raster in the PDF (labels by deck.gl, frame text painted on canvas, the title with an invisible text layer). The old test advised HTML text over the map so text stays vector; v2's export does not use HTML. Why kept: at 300 dpi text is sharp; vector text is the existing tech-debt item "PDF title as vector text".
 - Software WebGL (SwiftShader, no GPU) allows 8192 px per side; v2's device limits (`src/export/limits.ts`) already measure this and lower the DPI.
 
+## Hosting · 2026-12-29
+
+- Production runs on Firebase App Hosting (`apphosting.yaml`, steps in `DEPLOY.md`). Why: owner's choice (2026-12-28); the Vercel integration will be disconnected.
+- One instance (`maxInstances: 1`), scale to zero, 1 CPU, 1 GiB. Why: the rate limits and the daily budget are per process; the caches need room.
+- The Transitland key is a runtime-only secret; the Mapbox token is a secret available to the build and the runtime. Why: the key never reaches a bundle; no token is in git (Next inlines the public token at build time).
+- `TRUST_PROXY=none` on App Hosting for now. Why: the number of proxies in front of Cloud Run is not documented, and a wrong hop count lets a client pick its own rate-limit bucket.
+- `pnpm prepare` skips `lefthook install` outside a git checkout. Why: lefthook exits 1 there, which would fail `pnpm install` in a build from a source copy.
+
