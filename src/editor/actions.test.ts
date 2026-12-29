@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { parsePoster, POSTER_LIMITS, type Poster } from '@/domain/poster';
+import { currentNetwork, parsePoster, POSTER_LIMITS, type Poster } from '@/domain/poster';
 import { fitPosterView } from '@/poster/fit';
 import {
+  addNetworkProblem,
   addRoute,
   addRouteProblem,
   addSticker,
@@ -20,7 +21,7 @@ import {
   resetLabelPlacement,
   setLabel,
   setLabelText,
-  setNetwork,
+  addNetwork,
   networkText,
   frameNetwork,
   NETWORK_FRAME_MAX_ZOOM,
@@ -51,8 +52,15 @@ import {
   testPoster,
 } from './testing/fixtures';
 
+/** A route of LIVE_NETWORK (or of `networkId`), shaped like fixture route 3. */
+const liveRoute = (id: string, networkId = LIVE_NETWORK.id) => ({
+  ...fixturePosterRoute(3),
+  id,
+  networkId,
+});
+
 function withRoutes(...indexes: number[]): Poster {
-  let poster = setNetwork(testPoster(), SAMPLE_NETWORK);
+  let poster = addNetwork(testPoster(), SAMPLE_NETWORK);
   for (const i of indexes) poster = addRoute(poster, fixturePosterRoute(i), fixturePosterStops(i));
   return poster;
 }
@@ -85,40 +93,105 @@ describe('network', () => {
     expect(poster.text.title).toBe('Testville');
     expect(poster.text.subtitle).toBe('Test Transit');
     expect(poster.name).toBe('Test Transit');
-    expect(setNetwork(poster, SAMPLE_NETWORK).routes).toHaveLength(1);
+    expect(addNetwork(poster, SAMPLE_NETWORK).routes).toHaveLength(1);
   });
 
-  it('clears routes and stops when the network changes', () => {
-    const poster = setNetwork(withRoutes(0, 1), LIVE_NETWORK);
-    expect(poster.routes).toEqual([]);
-    expect(poster.stops).toEqual([]);
-    expect(poster.networks.map((n) => n.source)).toEqual(['transitland']);
+  it('adds another network and keeps the routes and stops of the first', () => {
+    const before = withRoutes(0, 1);
+    const poster = addNetwork(before, LIVE_NETWORK);
+    expect(poster.networks.map((n) => n.id)).toEqual([SAMPLE_NETWORK.id, LIVE_NETWORK.id]);
+    expect(currentNetwork(poster)?.id).toBe(LIVE_NETWORK.id);
+    expect(poster.routes).toBe(before.routes);
+    expect(poster.stops).toBe(before.stops);
+    const mixed = addRoute(poster, liveRoute('live-1'), []);
+    expect(mixed.routes.map((r) => r.networkId)).toEqual([
+      SAMPLE_NETWORK.id,
+      SAMPLE_NETWORK.id,
+      LIVE_NETWORK.id,
+    ]);
+    expectValid(mixed);
+  });
+
+  it('drops a picked network that got no routes when another one is picked', () => {
+    const empty = addNetwork(testPoster(), SAMPLE_NETWORK);
+    const poster = addNetwork(empty, LIVE_NETWORK);
+    expect(poster.networks.map((n) => n.id)).toEqual([LIVE_NETWORK.id]);
+    expectValid(poster);
+  });
+
+  it('moves a network picked again to the end, with its fresh credit', () => {
+    const both = addRoute(addNetwork(withRoutes(0), LIVE_NETWORK), liveRoute('live-1'), []);
+    const again = addNetwork(both, { ...SAMPLE_NETWORK, attribution: 'New credit.' });
+    expect(again.networks.map((n) => n.id)).toEqual([LIVE_NETWORK.id, SAMPLE_NETWORK.id]);
+    expect(again.networks[1]?.attribution).toBe('New credit.');
+    expect(again.routes).toBe(both.routes);
+    expect(addNetworkProblem(again, SAMPLE_NETWORK)).toBeNull();
+  });
+
+  it(`refuses a network past ${POSTER_LIMITS.networks}, but not one already there`, () => {
+    let poster = testPoster();
+    for (let i = 0; i < POSTER_LIMITS.networks; i++) {
+      const network = { ...LIVE_NETWORK, id: `o-9q9-net${i}`, name: `Net ${i}` };
+      poster = addRoute(addNetwork(poster, network), liveRoute(`r-${i}`, network.id), []);
+    }
+    expect(poster.networks).toHaveLength(POSTER_LIMITS.networks);
+    expectValid(poster);
+    expect(addNetworkProblem(poster, LIVE_NETWORK)).toMatch(/at most 6 networks/);
+    expect(addNetwork(poster, LIVE_NETWORK)).toBe(poster);
+    const first = { ...LIVE_NETWORK, id: 'o-9q9-net0', name: 'Net 0' };
+    expect(addNetworkProblem(poster, first)).toBeNull();
+    expect(currentNetwork(addNetwork(poster, first))?.id).toBe(first.id);
+  });
+
+  it('refuses a route whose network is not on the poster', () => {
+    expect(addRouteProblem(withRoutes(0), liveRoute('live-1'), [])).toMatch(/Pick the network/);
+    expect(addRoute(testPoster(), fixturePosterRoute(0), fixturePosterStops(0)).routes).toEqual([]);
+  });
+
+  it('removes a network with its last route, but never the current one', () => {
+    const mixed = addRoute(addNetwork(withRoutes(0, 1), LIVE_NETWORK), liveRoute('live-1'), []);
+    // The live network is the current one: it stays without routes, so more can be added.
+    const noLive = removeRoute(mixed, 'live-1');
+    expect(noLive.networks.map((n) => n.id)).toEqual([SAMPLE_NETWORK.id, LIVE_NETWORK.id]);
+    expectValid(noLive);
+    // The sample network goes with its last route; one route left keeps it.
+    const oneSample = removeRoute(mixed, 'r1');
+    expect(oneSample.networks).toHaveLength(2);
+    const noSample = removeRoute(oneSample, 'r2');
+    expect(noSample.networks.map((n) => n.id)).toEqual([LIVE_NETWORK.id]);
+    expect(noSample.routes.map((r) => r.id)).toEqual(['live-1']);
+    expectValid(noSample);
+    // The only network stays when its last route goes (as before several networks).
+    const single = removeRoute(removeRoute(withRoutes(0, 1), 'r1'), 'r2');
+    expect(single.networks.map((n) => n.id)).toEqual([SAMPLE_NETWORK.id]);
+    // Delete on a selected route uses the same rule.
+    expect(deleteSelection(oneSample, { kind: 'route', id: 'r2' })).toEqual(noSample);
   });
 
   it('moves text the old network gave to the new one, and keeps text the user wrote', () => {
-    const first = setNetwork(testPoster(), SAMPLE_NETWORK);
+    const first = addNetwork(testPoster(), SAMPLE_NETWORK);
     expect(networkText(SAMPLE_NETWORK)).toEqual({
       title: 'Testville',
       subtitle: 'Test Transit',
       name: 'Test Transit',
     });
     // Still the old network's text: all of it follows the new network.
-    const switched = setNetwork(first, LIVE_NETWORK, SAMPLE_NETWORK);
+    const switched = addNetwork(first, LIVE_NETWORK, SAMPLE_NETWORK);
     expect(switched.text).toEqual({ title: 'Elsewhere', subtitle: 'Live Lines' });
     expect(switched.name).toBe('Live Lines');
     // Without the old network's summary, its name still marks the subtitle and name as its own.
-    const unknown = setNetwork(first, LIVE_NETWORK);
+    const unknown = addNetwork(first, LIVE_NETWORK);
     expect(unknown.text.subtitle).toBe('Live Lines');
     expect(unknown.name).toBe('Live Lines');
     // Edited text stays; an emptied field is filled.
     const edited = setTitle(setSubtitle(setName(first, 'For Ana'), ''), 'My lines');
-    const kept = setNetwork(edited, LIVE_NETWORK, SAMPLE_NETWORK);
+    const kept = addNetwork(edited, LIVE_NETWORK, SAMPLE_NETWORK);
     expect(kept.text).toEqual({ title: 'My lines', subtitle: 'Live Lines' });
     expect(kept.name).toBe('For Ana');
   });
 
   it('frames a picked network on its places, but never a poster with routes', () => {
-    const blank = setNetwork(testPoster(), LIVE_NETWORK);
+    const blank = addNetwork(testPoster(), LIVE_NETWORK);
     const places: [number, number][] = [
       [-74.01, 40.7],
       [-73.95, 40.8],
@@ -137,7 +210,7 @@ describe('network', () => {
 
 describe('routes', () => {
   it('adds a route with its stops and frames the map on the first one', () => {
-    const blank = setNetwork(testPoster(), SAMPLE_NETWORK);
+    const blank = addNetwork(testPoster(), SAMPLE_NETWORK);
     const poster = addRoute(blank, fixturePosterRoute(0), fixturePosterStops(0));
     expect(poster.routes.map((r) => r.id)).toEqual(['r1']);
     expect(poster.stops).toHaveLength(5);
@@ -264,7 +337,7 @@ describe('stops', () => {
     const branch = stops[1];
     if (!branch) throw new Error('no second stop');
     stops[1] = { ...branch, offLine: true };
-    const poster = addRoute(setNetwork(testPoster(), SAMPLE_NETWORK), fixturePosterRoute(0), stops);
+    const poster = addRoute(addNetwork(testPoster(), SAMPLE_NETWORK), fixturePosterRoute(0), stops);
     const off = poster.stops.find((s) => s.id === stops[1]?.id);
     expect(off && isStopShown(off)).toBe(false);
     expect(poster.stops.filter(isStopShown)).toHaveLength(stops.length - 1);
@@ -279,7 +352,7 @@ describe('stops', () => {
     expect(showOffLineStops(shown)).toBe(shown);
     // The data layer's way: the ids of the stops off the line, beside the stops.
     const byIds = addRoute(
-      setNetwork(testPoster(), SAMPLE_NETWORK),
+      addNetwork(testPoster(), SAMPLE_NETWORK),
       fixturePosterRoute(0),
       fixturePosterStops(0),
       [stops[2]?.id ?? ''],

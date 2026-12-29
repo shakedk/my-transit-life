@@ -1,14 +1,15 @@
 'use client';
-// Step 2: choose the routes on the poster. The network's routes (useRoutes) in a filterable list
-// with type chips; ticking a route loads its shape and stops (loadPosterRoute) and adds them (one
-// undo step). The routes already on the poster are listed on top, even when the network list is
-// unavailable (offline, or an imported poster).
+// Step 2: choose the routes on the poster. The current network's routes (currentNetwork: the one
+// picked last; useRoutes) in a filterable list with type chips; ticking a route loads its shape
+// and stops (loadPosterRoute) and adds them (one undo step). The routes already on the poster,
+// from every network, are listed on top, even when the network list is unavailable (offline, or
+// an imported poster).
 
 import { useId, useMemo, useState } from 'react';
 import { errorMessage, useRoutes } from '@/data/hooks';
 import { loadPosterRoute } from '@/data/provider';
 import type { RouteMode, RouteSummary } from '@/domain/network';
-import { currentNetwork, POSTER_LIMITS } from '@/domain/poster';
+import { currentNetwork, POSTER_LIMITS, type Poster } from '@/domain/poster';
 import { addRoute, addRouteProblem, removeRoute } from '../actions';
 import { useNetworkProvider } from '../data/network-data';
 import { MODE_LABELS, MODE_ORDER } from '../modes';
@@ -174,10 +175,13 @@ export function RoutesStep() {
       return;
     }
     setBusy(route.id, true);
-    // Loading goes on when the user moves to another step, but stops if they switch networks.
+    // Loading goes on when the user moves to another step, but stops if the route's network
+    // leaves the poster (another network was picked before any of its routes was in).
     const controller = new AbortController();
+    const networkOnPoster = (p: Pick<Poster, 'networks'>) =>
+      p.networks.some((n) => n.id === route.networkId);
     const stopIfSwitched = useEditorStore.subscribe((s) => {
-      if (currentNetwork(s.poster)?.id !== route.networkId) controller.abort();
+      if (!networkOnPoster(s.poster)) controller.abort();
     });
     try {
       const taken = useEditorStore.getState().poster.routes.map((r) => r.color);
@@ -186,7 +190,7 @@ export function RoutesStep() {
         signal: controller.signal,
       });
       const current = useEditorStore.getState().poster;
-      if (controller.signal.aborted || currentNetwork(current)?.id !== route.networkId) return;
+      if (controller.signal.aborted || !networkOnPoster(current)) return;
       // Pick the color again: other routes may have been added while this one loaded.
       const color = autoRouteColor(
         route,

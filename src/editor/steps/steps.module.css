@@ -264,27 +264,6 @@
   color: var(--text-3);
 }
 
-.confirm {
-  margin: 0.75rem 1.125rem 0;
-  padding: 0.875rem;
-  border: 1px solid var(--warn-border);
-  border-radius: var(--radius-lg);
-  background: var(--warn-bg);
-  color: var(--warn-text);
-  font-size: var(--text-sm);
-  line-height: 1.45;
-}
-
-.confirm p {
-  margin: 0 0 0.75rem;
-}
-
-.confirmActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
 /* --- Routes --- */
 
 .pill {

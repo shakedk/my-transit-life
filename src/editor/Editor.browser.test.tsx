@@ -166,7 +166,7 @@ describe('the editor', () => {
     await expect.element(screen.getByTestId('off-line-stops')).not.toBeInTheDocument();
   });
 
-  it('searches networks after the typing stops, and asks before switching away', async () => {
+  it('searches networks after the typing stops, and adds a second network', async () => {
     const screen = await renderEditor();
     await screen
       .getByTestId('sample-networks')
@@ -182,15 +182,17 @@ describe('the editor', () => {
     await expect.element(result.getByText('Live')).toBeVisible();
 
     await result.click();
-    await expect.element(screen.getByRole('alertdialog')).toBeVisible();
-    await screen.getByRole('button', { name: 'Cancel' }).click();
-    expect(poster().networks.map((n) => n.id)).toEqual([SAMPLE_NETWORK.id]);
-    await result.click();
-    await screen.getByRole('button', { name: 'Switch network' }).click();
     // The network is loaded first, for its full credit (search results carry a generic one).
-    await expect.poll(() => poster().networks.map((n) => n.id)).toEqual([LIVE_NETWORK.id]);
-    expect(poster().networks[0]?.attribution).toBe(LIVE_NETWORK.attribution);
-    expect(poster().routes).toEqual([]);
+    await expect
+      .poll(() => poster().networks.map((n) => n.id))
+      .toEqual([SAMPLE_NETWORK.id, LIVE_NETWORK.id]);
+    expect(poster().networks[1]?.attribution).toBe(LIVE_NETWORK.attribution);
+    // The first network's route stays on the poster.
+    expect(poster().routes.map((r) => r.networkId)).toEqual([SAMPLE_NETWORK.id]);
+    await screen.getByRole('button', { name: /^Step 1:/ }).click();
+    await expect
+      .element(screen.getByTestId('other-networks'))
+      .toMatchTextContent(/Also on this poster: Test Transit/);
   });
 
   it('says when live data is off, and still offers the sample networks', async () => {

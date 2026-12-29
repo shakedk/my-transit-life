@@ -1,6 +1,7 @@
-// Picking and switching networks in the editor (plain background): the map moves to the
-// network's city, the poster's text follows the network unless the user wrote their own, and the
-// route list shows each route in the color it has on the poster. The one bundled sample is
+// Picking networks in the editor (plain background): the map moves to the network's city, the
+// poster's text follows the network unless the user wrote their own, a second network keeps the
+// first one's routes (one poster, several systems, both credited), and the route list shows each
+// route in the color it has on the poster. The one bundled sample is
 // Berlin, so the other network is a live one: our /api answers are stubbed in the page (a tiny
 // made-up Bakerloo line), which also checks that a live network (here London) still works.
 import type { Page } from '@playwright/test';
@@ -18,12 +19,6 @@ async function pick(page: Page, name: RegExp, search?: string) {
     list = page.getByTestId('search-results');
   }
   await list.getByRole('button', { name }).click();
-  const confirm = page.getByRole('button', { name: 'Switch network' });
-  // Switching away from a network with routes on the poster asks first.
-  await Promise.race([
-    confirm.waitFor({ timeout: 3000 }).then(() => confirm.click()),
-    page.getByRole('heading', { name: 'Pick routes' }).waitFor({ timeout: 3000 }),
-  ]).catch(() => undefined);
   await expect(page.getByRole('heading', { name: 'Pick routes' })).toBeVisible();
 }
 
@@ -101,13 +96,10 @@ test('a picked network frames its city, and the text follows the network', async
   // The facts line shows the map's center: London, before any route is on the poster.
   await expect(poster).toContainText(/51\.\d{4}°\sN/, { timeout: 15_000 });
   await expect(page.getByRole('banner')).toContainText('London Underground (TfL)');
-  const routes = page.getByRole('list', { name: /^Routes of London/ });
-  const first = routes.getByRole('checkbox').first();
-  await first.click();
-  await expect(first).toBeChecked({ timeout: 15_000 });
 
-  // Switching networks: the text the old network gave follows the new one.
+  // Another network before any route: the first one goes, the text it gave follows the new one.
   await pick(page, /Berliner Verkehrsbetriebe/);
+  await expect(page.getByRole('banner')).not.toContainText('London');
   await expect(poster).toContainText(/52\.\d{4}°\sN/, { timeout: 15_000 });
   await step(page, 4).click();
   const title = page.getByRole('textbox', { name: 'Title', exact: true });
@@ -141,4 +133,36 @@ test('the route list shows the color a route has on the poster', async ({ page }
   const color = await onPoster.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(color).not.toBe('rgb(255, 255, 255)');
   await expect(badge).toHaveCSS('background-color', color);
+});
+
+test('a second network keeps the routes of the first, and both are credited', async ({ page }) => {
+  await stubLiveApi(page);
+  await page.goto('/editor?new=1&background=plain');
+  const poster = page.getByTestId('poster-view');
+
+  await pick(page, /London Underground/, 'London');
+  const bakerloo = page.getByRole('list', { name: /^Routes of London/ }).getByRole('checkbox');
+  await bakerloo.first().click();
+  await expect(bakerloo.first()).toBeChecked({ timeout: 15_000 });
+
+  await pick(page, /Berliner Verkehrsbetriebe/);
+  await expect(page.getByRole('banner')).toContainText(
+    'London Underground (TfL) + Berliner Verkehrsbetriebe',
+  );
+  const onPoster = page.getByRole('list', { name: 'Routes on this poster' });
+  await expect(onPoster).toContainText('Bakerloo');
+  // Only London has routes: only its credit is on the poster.
+  await expect(poster).toContainText('Test data. Via Transitland');
+  await expect(poster).not.toContainText('DELFI');
+
+  const u2 = page
+    .getByRole('list', { name: 'Routes of Berliner Verkehrsbetriebe' })
+    .getByRole('listitem')
+    .filter({ hasText: /^U2/ })
+    .getByRole('checkbox');
+  await u2.click();
+  await expect(u2).toBeChecked({ timeout: 15_000 });
+  await expect(onPoster).toContainText('Bakerloo');
+  await expect(poster).toContainText('Test data. Via Transitland');
+  await expect(poster).toContainText('DELFI');
 });

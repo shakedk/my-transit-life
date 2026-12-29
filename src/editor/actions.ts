@@ -9,6 +9,7 @@ import type { NetworkSummary } from '@/domain/network';
 import { posterUnits, type Orientation, type PaperSize } from '@/domain/paper';
 import {
   currentNetwork,
+  hasRoutesOf,
   isStopVisible,
   POSTER_LIMITS,
   type Basemap,
@@ -17,6 +18,7 @@ import {
   type Palette,
   type Poster,
   type PosterFonts,
+  type PosterNetwork,
   type PosterRoute,
   type PosterStop,
   type PosterStyle,
@@ -74,7 +76,7 @@ export interface NetworkText {
   name: string;
 }
 
-/** What setNetwork writes for `network` ("Berlin, Germany" → title "Berlin"). */
+/** What addNetwork writes for `network` ("Berlin, Germany" → title "Berlin"). */
 export function networkText(network: NetworkSummary): NetworkText {
   const city = network.place?.split(',')[0]?.trim();
   const title = city || network.shortName || network.name;
@@ -93,20 +95,44 @@ const auto = (value: string, ...given: (string | null | undefined)[]): boolean =
   value.trim() === '' || given.some((g) => sameText(value, g));
 
 /**
- * Picks the poster's network. Pass the network with its full credit (the data layer's
- * getNetwork/useNetwork; search results carry a generic one), and the poster's current network
- * as a summary when known (`previous`). A different network removes the routes and stops (they
- * belong to the old one). The title, subtitle and name follow the network (networkText) while
- * they are empty or still what the previous network gave them; text the user wrote stays.
+ * The networks that stay when `networkId` is picked: those with routes on the poster, except
+ * `networkId` itself (addNetwork puts it last). A network picked earlier with no routes goes:
+ * the user moved on from it.
  */
-export function setNetwork(
+function keptNetworks(poster: Poster, networkId: string): PosterNetwork[] {
+  return poster.networks.filter((n) => n.id !== networkId && hasRoutesOf(poster, n.id));
+}
+
+/** Why `network` can't be picked, or null when it can. */
+export function addNetworkProblem(
+  poster: Poster,
+  network: Pick<NetworkSummary, 'id'>,
+): string | null {
+  if (keptNetworks(poster, network.id).length >= POSTER_LIMITS.networks) {
+    return `A poster can mix at most ${POSTER_LIMITS.networks} networks. Remove the routes of one first.`;
+  }
+  return null;
+}
+
+/**
+ * Picks a network: the Network and Routes steps show it from now on (currentNetwork). Pass the
+ * network with its full credit (the data layer's getNetwork/useNetwork; search results carry a
+ * generic one), and the current network as a summary when known (`previous`). The rule:
+ *   - the network goes last in `networks`; one already there moves last, with the fresh credit;
+ *   - networks with no routes on the poster go (keptNetworks);
+ *   - routes and stops of the other networks stay: a poster can mix up to
+ *     POSTER_LIMITS.networks systems. Over the limit nothing changes (addNetworkProblem).
+ * The title, subtitle and name follow the network (networkText) while they are empty or still
+ * what the current network gave them; text the user wrote stays.
+ */
+export function addNetwork(
   poster: Poster,
   network: NetworkSummary,
   previous?: NetworkSummary | null,
 ): Poster {
+  if (addNetworkProblem(poster, network) !== null) return poster;
   const next = { ...toPosterNetwork(network), name: network.name.slice(0, POSTER_LIMITS.name) };
   const current = currentNetwork(poster);
-  const same = current?.id === network.id;
   const fresh = networkText(network);
   // What the current network gave the poster: from its summary, or (unknown) its stored name.
   const known = previous && previous.id === current?.id ? networkText(previous) : null;
@@ -121,9 +147,7 @@ export function setNetwork(
   return {
     ...poster,
     name: name.slice(0, POSTER_LIMITS.name),
-    networks: same ? poster.networks.map((n) => (n.id === network.id ? next : n)) : [next],
-    routes: same ? poster.routes : [],
-    stops: same ? poster.stops : [],
+    networks: [...keptNetworks(poster, network.id), next],
     text: {
       title: title.slice(0, POSTER_LIMITS.title),
       subtitle: subtitle.slice(0, POSTER_LIMITS.subtitle),
@@ -207,12 +231,21 @@ export function addRoute(
   return poster.routes.length === 0 ? fitToRoutes(next) : next;
 }
 
-/** Removes a route, and the stops only it served (removeRouteStops). */
+/**
+ * Removes a route, and the stops only it served (removeRouteStops). When it was the last route
+ * of its network, that network goes too, unless it is the current network (currentNetwork): the
+ * Routes step still shows its routes, and a poster with no routes keeps its credit.
+ */
 export function removeRoute(poster: Poster, routeId: string): Poster {
-  if (!poster.routes.some((r) => r.id === routeId)) return poster;
+  const route = poster.routes.find((r) => r.id === routeId);
+  if (!route) return poster;
+  const routes = poster.routes.filter((r) => r.id !== routeId);
+  const unused =
+    route.networkId !== currentNetwork(poster)?.id && !hasRoutesOf({ routes }, route.networkId);
   return {
     ...poster,
-    routes: poster.routes.filter((r) => r.id !== routeId),
+    networks: unused ? poster.networks.filter((n) => n.id !== route.networkId) : poster.networks,
+    routes,
     stops: removeRouteStops(poster.stops, routeId),
   };
 }

@@ -302,7 +302,8 @@ function ColorsSection() {
   const edit = useEdit();
   const name = useId();
   const provider = useNetworkProvider();
-  // The feed's own colors, for "Network colors" (the provider caches the route list).
+  // The feed's own colors, for "Network colors" (the provider caches the route list). Only the
+  // current network's list is read: routes of other networks keep their colors.
   const networkRoutes = useRoutes(routes.length > 0 ? (network?.id ?? null) : null, { provider });
 
   const feedColors = useMemo(() => {
