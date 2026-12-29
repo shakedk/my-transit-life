@@ -1,0 +1,36 @@
+# Firebase App Hosting: how the production backend builds and runs (docs/v2/DEPLOY.md).
+# Values set in the Firebase console win over this file.
+
+runConfig:
+  minInstances: 0
+  # One instance: the rate limits and the daily Transitland budget live in each server
+  # process's memory, so N instances would allow N × the budget (TECH-DEBT: shared store).
+  maxInstances: 1
+  concurrency: 80
+  cpu: 1
+  # The API's caches hold up to about 100 MB of JSON beside Node and Next.
+  memoryMiB: 1024
+
+env:
+  # Server only: never available to the build, so it cannot end up in a browser bundle.
+  - variable: TRANSITLAND_API_KEY
+    secret: transitland-api-key
+    availability:
+      - RUNTIME
+
+  # Public by design (pk.…, restricted to the production domains in Mapbox), but kept in
+  # Secret Manager so no token is in git. Next inlines it at build time; the start-up check
+  # (src/server/env.ts) reads it at run time.
+  - variable: NEXT_PUBLIC_MAPBOX_TOKEN
+    secret: mapbox-public-token
+    availability:
+      - BUILD
+      - RUNTIME
+
+  # App Hosting puts a CDN and Google load balancers in front of Cloud Run; their number is not
+  # documented, so no X-Forwarded-For hop count is trusted yet and every client shares one
+  # rate-limit bucket. Check the headers after the first rollout (DEPLOY.md).
+  - variable: TRUST_PROXY
+    value: none
+    availability:
+      - RUNTIME
