@@ -24,7 +24,7 @@ export type TrustProxy = { kind: 'vercel' } | { kind: 'hops'; hops: number } | {
 export const SHARED_CLIENT = 'shared';
 
 /** Most hops a TRUST_PROXY number may name. */
-const MAX_HOPS = 10;
+export const MAX_HOPS = 10;
 
 /** TRUST_PROXY (and VERCEL) from the environment; unknown values fall back to `none`. */
 export function trustProxyFromEnv(env: Record<string, string | undefined>): TrustProxy {
