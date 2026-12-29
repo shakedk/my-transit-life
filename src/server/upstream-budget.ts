@@ -13,6 +13,9 @@
 // When the daily budget is spent, cached answers still work (they cost nothing) and the sample
 // networks still work; fresh questions answer 503 with a notice until midnight UTC.
 //
+// Place search (Geoapify) has a budget of its own, with its own numbers and messages
+// (context.ts, geoapify/service.ts).
+//
 // In memory, per server process: several instances each count on their own (see
 // docs/v2/notes/fix-security.md).
 
@@ -34,6 +37,8 @@ export interface UpstreamBudgetOptions {
   daily: number;
   /** Upstream calls per UTC day one client may cause. Null: no limit. */
   clientDaily: number | null;
+  /** What each refusal says (default BUDGET_MESSAGES, for live transit data). */
+  messages?: Readonly<Record<BudgetError['meter'], string>>;
   now?: () => number;
 }
 
@@ -73,6 +78,7 @@ export class UpstreamBudget {
   readonly #global: RateLimiter;
   readonly #clientDaily: LruCache<number>;
   readonly #now: () => number;
+  readonly #messages: Readonly<Record<BudgetError['meter'], string>>;
   #day: number;
   #usedToday = 0;
 
@@ -80,6 +86,7 @@ export class UpstreamBudget {
     const now = options.now ?? Date.now;
     this.options = options;
     this.#now = now;
+    this.#messages = options.messages ?? BUDGET_MESSAGES;
     this.#client = options.client ? new RateLimiter({ ...options.client, now }) : null;
     this.#global = new RateLimiter({ ...options.global, now });
     // A client's count for today; kept a day, bounded like every other map here.
@@ -102,18 +109,18 @@ export class UpstreamBudget {
     const now = this.#now();
     const untilMidnight = Math.max(1, Math.ceil((DAY_MS - (now % DAY_MS)) / 1000));
     if (this.#usedToday >= this.options.daily) {
-      throw new BudgetError('daily', 'unavailable', BUDGET_MESSAGES.daily, untilMidnight);
+      throw new BudgetError('daily', 'unavailable', this.#messages.daily, untilMidnight);
     }
     const clientToday = client === null ? 0 : (this.#clientDaily.get(client) ?? 0);
     const { clientDaily } = this.options;
     if (client !== null && clientDaily !== null && clientToday >= clientDaily) {
-      throw new BudgetError('client', 'rate-limited', BUDGET_MESSAGES.client, untilMidnight);
+      throw new BudgetError('client', 'rate-limited', this.#messages.client, untilMidnight);
     }
     if (client !== null && this.#client && this.#client.available(client) < 1) {
       throw new BudgetError(
         'client',
         'rate-limited',
-        BUDGET_MESSAGES.client,
+        this.#messages.client,
         this.#client.retryAfter(client),
       );
     }
@@ -121,7 +128,7 @@ export class UpstreamBudget {
       throw new BudgetError(
         'global',
         'rate-limited',
-        BUDGET_MESSAGES.global,
+        this.#messages.global,
         this.#global.retryAfter('all'),
       );
     }
@@ -143,12 +150,16 @@ export class UpstreamBudget {
   }
 }
 
-/** The daily budget from TRANSITLAND_DAILY_BUDGET, else `fallback`; a bad value is `fallback`. */
+/**
+ * A daily budget from the variable `name` (default TRANSITLAND_DAILY_BUDGET), else `fallback`;
+ * a bad value is `fallback`.
+ */
 export function dailyBudgetFromEnv(
   env: Record<string, string | undefined>,
   fallback: number,
+  name: 'TRANSITLAND_DAILY_BUDGET' | 'GEOAPIFY_DAILY_BUDGET' = 'TRANSITLAND_DAILY_BUDGET',
 ): number {
-  const raw = env['TRANSITLAND_DAILY_BUDGET']?.trim();
+  const raw = env[name]?.trim();
   if (!raw || !/^[0-9]{1,9}$/u.test(raw)) return fallback;
   return Number(raw);
 }

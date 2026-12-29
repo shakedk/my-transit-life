@@ -4,7 +4,10 @@ import {
   CLIENT_REQUEST_LIMIT,
   CLIENT_UPSTREAM_LIMIT,
   DEFAULT_DAILY_BUDGET,
+  DEFAULT_PLACES_DAILY_BUDGET,
   GLOBAL_UPSTREAM_LIMIT,
+  PLACES_BUDGET_MESSAGES,
+  PLACES_GLOBAL_LIMIT,
 } from './context';
 import { DEFAULT_MAX_PAGES } from './transitland/service';
 import {
@@ -156,7 +159,30 @@ describe('the configured limits', () => {
   });
 });
 
+describe('the place-search budget', () => {
+  it('says its own messages', () => {
+    const { budget } = setup({ messages: PLACES_BUDGET_MESSAGES, daily: 1, clientDaily: null });
+    budget.charge('a');
+    expect(refusal(() => budget.charge('b')).message).toBe(PLACES_BUDGET_MESSAGES.daily);
+  });
+
+  it("stays under Geoapify's free plan: 3,000 a day, 5 a second", () => {
+    expect(DEFAULT_PLACES_DAILY_BUDGET).toBeLessThan(3000);
+    expect(PLACES_GLOBAL_LIMIT.refillPerSecond).toBeLessThanOrEqual(5);
+    expect(PLACES_GLOBAL_LIMIT.capacity).toBeLessThanOrEqual(5);
+  });
+});
+
 describe('dailyBudgetFromEnv', () => {
+  it('reads GEOAPIFY_DAILY_BUDGET when asked, and only then', () => {
+    const env = { GEOAPIFY_DAILY_BUDGET: '100', TRANSITLAND_DAILY_BUDGET: '7' };
+    expect(dailyBudgetFromEnv(env, 2500, 'GEOAPIFY_DAILY_BUDGET')).toBe(100);
+    expect(dailyBudgetFromEnv(env, 300)).toBe(7);
+    expect(dailyBudgetFromEnv({ GEOAPIFY_DAILY_BUDGET: 'x' }, 2500, 'GEOAPIFY_DAILY_BUDGET')).toBe(
+      2500,
+    );
+  });
+
   it('reads TRANSITLAND_DAILY_BUDGET and ignores bad values', () => {
     expect(dailyBudgetFromEnv({}, 300)).toBe(300);
     expect(dailyBudgetFromEnv({ TRANSITLAND_DAILY_BUDGET: '1000' }, 300)).toBe(1000);

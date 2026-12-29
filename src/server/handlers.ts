@@ -1,5 +1,5 @@
 // The /api route handlers' logic (src/app/api/*/route.ts only wire these to the shared context).
-// Query parameters, all required, nothing else accepted:
+// Query parameters, all required unless in [brackets], nothing else accepted:
 //   GET /api/status                    → { live, clientLimits } (a Transitland key? per-client
 //                                         limits? false only on the development server)
 //   GET /api/networks?search=<text>    → networkListSchema  (2 to 64 characters)
@@ -8,9 +8,16 @@
 //   GET /api/route-geometry?route=<n>  → routeGeometrySchema (n: Transitland's numeric id)
 //   GET /api/stops?route=<n>           → stopListSchema      (in order along the route)
 //   GET /api/area?bbox=<w,s,e,n>       → areaSystemListSchema (degrees, at most 1° each way)
+//   GET /api/places?text=<t>[&lang=<l>] → placeListSchema    (2 to 80 characters; Geoapify)
 
 import { z } from 'zod';
-import { areaBboxSchema, areaSystemListSchema, roundBboxOutward } from '@/domain/area';
+import {
+  areaBboxSchema,
+  areaSystemListSchema,
+  placeListSchema,
+  PLACES_ATTRIBUTION,
+  roundBboxOutward,
+} from '@/domain/area';
 import { networkIdSchema } from '@/domain/ids';
 import {
   networkListSchema,
@@ -19,7 +26,7 @@ import {
   routeListSchema,
   stopListSchema,
 } from '@/domain/network';
-import { RESOURCE_POLICY, runApiRoute, type ApiContext } from './api';
+import { GEOAPIFY, RESOURCE_POLICY, runApiRoute, TRANSITLAND, type ApiContext } from './api';
 import type { NetworkDetail } from './transitland/service';
 
 /** Live route keys are Transitland's numeric ids. */
@@ -52,6 +59,25 @@ export const bboxParamSchema = z
   .pipe(areaBboxSchema)
   .transform(roundBboxOutward);
 
+/** A place search: 2 to 80 characters once trimmed and spaces collapsed (as searchSchema). */
+export const placeTextSchema = z
+  .string()
+  .max(400, 'Search for at most 80 characters')
+  .transform((text) => text.replaceAll(/\s+/gu, ' ').trim())
+  .pipe(
+    z
+      .string()
+      .min(2, 'Type at least 2 characters')
+      .max(80, 'Search for at most 80 characters')
+      .regex(
+        /^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]+$/u,
+        'Search contains characters we do not accept',
+      ),
+  );
+
+/** The language for place names: a 2-letter ISO 639-1 code in lower case. */
+export const langSchema = z.string().regex(/^[a-z]{2}$/u, 'Expected a 2-letter language code');
+
 export const statusSchema = z.object({ live: z.boolean(), clientLimits: z.boolean() });
 
 /**
@@ -71,6 +97,7 @@ export const CACHE_SECONDS = {
   routes: 6 * 3600,
   route: 86_400,
   area: 86_400,
+  places: 86_400,
 } as const;
 
 export function handleStatus(context: ApiContext): Response {
@@ -82,6 +109,7 @@ export function handleStatus(context: ApiContext): Response {
 
 export function handleNetworks(request: Request, context: ApiContext): Promise<Response> {
   return runApiRoute(request, context, {
+    source: TRANSITLAND,
     query: z.strictObject({ search: searchSchema }),
     body: networkListSchema,
     cacheSeconds: CACHE_SECONDS.search,
@@ -92,6 +120,7 @@ export function handleNetworks(request: Request, context: ApiContext): Promise<R
 
 export function handleNetwork(request: Request, context: ApiContext): Promise<Response> {
   return runApiRoute(request, context, {
+    source: TRANSITLAND,
     query: z.strictObject({ id: networkIdSchema }),
     body: networkResponseSchema,
     cacheSeconds: (detail: NetworkDetail) =>
@@ -103,6 +132,7 @@ export function handleNetwork(request: Request, context: ApiContext): Promise<Re
 
 export function handleRoutes(request: Request, context: ApiContext): Promise<Response> {
   return runApiRoute(request, context, {
+    source: TRANSITLAND,
     query: z.strictObject({ network: networkIdSchema }),
     body: routeListSchema,
     cacheSeconds: CACHE_SECONDS.routes,
@@ -113,6 +143,7 @@ export function handleRoutes(request: Request, context: ApiContext): Promise<Res
 
 export function handleRouteGeometry(request: Request, context: ApiContext): Promise<Response> {
   return runApiRoute(request, context, {
+    source: TRANSITLAND,
     query: z.strictObject({ route: liveRouteIdSchema }),
     body: routeGeometrySchema,
     cacheSeconds: CACHE_SECONDS.route,
@@ -123,6 +154,7 @@ export function handleRouteGeometry(request: Request, context: ApiContext): Prom
 
 export function handleStops(request: Request, context: ApiContext): Promise<Response> {
   return runApiRoute(request, context, {
+    source: TRANSITLAND,
     query: z.strictObject({ route: liveRouteIdSchema }),
     body: stopListSchema,
     cacheSeconds: CACHE_SECONDS.route,
@@ -133,10 +165,22 @@ export function handleStops(request: Request, context: ApiContext): Promise<Resp
 
 export function handleArea(request: Request, context: ApiContext): Promise<Response> {
   return runApiRoute(request, context, {
+    source: TRANSITLAND,
     query: z.strictObject({ bbox: bboxParamSchema }),
     body: areaSystemListSchema,
     cacheSeconds: CACHE_SECONDS.area,
     load: (service, { bbox }, call) => service.listAreaSystems(bbox, call),
     toBody: (systems) => ({ systems }),
+  });
+}
+
+export function handlePlaces(request: Request, context: ApiContext): Promise<Response> {
+  return runApiRoute(request, context, {
+    source: GEOAPIFY,
+    query: z.strictObject({ text: placeTextSchema, lang: langSchema.optional() }),
+    body: placeListSchema,
+    cacheSeconds: CACHE_SECONDS.places,
+    load: (places, { text, lang }, call) => places.searchPlaces(text, lang ?? null, call),
+    toBody: (places) => ({ places, attribution: PLACES_ATTRIBUTION }),
   });
 }

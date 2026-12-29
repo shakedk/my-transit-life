@@ -8,7 +8,13 @@ describe('findEnvProblems', () => {
 
   it('treats blank values as not set, as in a copied .env.example', () => {
     expect(
-      findEnvProblems({ TRANSITLAND_API_KEY: '', TRANSITLAND_DAILY_BUDGET: '  ', TRUST_PROXY: '' }),
+      findEnvProblems({
+        TRANSITLAND_API_KEY: '',
+        TRANSITLAND_DAILY_BUDGET: '  ',
+        TRUST_PROXY: '',
+        GEOAPIFY_API_KEY: ' ',
+        GEOAPIFY_DAILY_BUDGET: '',
+      }),
     ).toEqual([]);
   });
 
@@ -20,6 +26,8 @@ describe('findEnvProblems', () => {
         TRUST_PROXY: 'None',
         TRANSIT_LIFE_DEV_PAGES: '1',
         TRANSITLAND_ALLOW_BODS: '0',
+        GEOAPIFY_API_KEY: 'def',
+        GEOAPIFY_DAILY_BUDGET: '2500',
       }),
     ).toEqual([]);
     for (const value of ['none', '1', '10']) {
@@ -30,6 +38,8 @@ describe('findEnvProblems', () => {
   it.each([
     ['TRANSITLAND_DAILY_BUDGET', '3OO'],
     ['TRANSITLAND_DAILY_BUDGET', '-1'],
+    ['GEOAPIFY_DAILY_BUDGET', '2.5k'],
+    ['GEOAPIFY_DAILY_BUDGET', '-1'],
     ['TRUST_PROXY', 'yes'],
     ['TRUST_PROXY', 'vercel'],
     ['TRUST_PROXY', '0'],

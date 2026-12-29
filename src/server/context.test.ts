@@ -50,3 +50,14 @@ describe('the development server', () => {
     expect(warn.mock.calls.flat()).not.toContain(`[api] ${DEV_LIMITS_NOTICE}`);
   });
 });
+
+describe('place search', () => {
+  it('is on only with GEOAPIFY_API_KEY', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubEnv('GEOAPIFY_API_KEY', '');
+    expect((await loadContext('production')).apiContext().places).toBeNull();
+    vi.stubEnv('GEOAPIFY_API_KEY', 'context-test-geoapify-0000');
+    const { apiContext } = await loadContext('production');
+    expect(apiContext().places).not.toBeNull();
+  });
+});

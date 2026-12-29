@@ -343,6 +343,7 @@ describe('with a key (fake Transitland)', () => {
         listStops: () => Promise.reject(new TypeError('boom')),
         listAreaSystems: () => Promise.reject(new TypeError('boom')),
       },
+      places: null,
       limiter: new RateLimiter({ capacity: 10, refillPerSecond: 1 }),
       trustProxy: { kind: 'none' },
       log: (m) => logs.push(m),
