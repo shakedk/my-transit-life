@@ -225,6 +225,7 @@ export function fixturePosterRoute(index: number, color = '#0072ce'): PosterRout
   if (!route) throw new Error(`No fixture route ${index}`);
   return {
     id: route.summary.id,
+    networkId: route.summary.networkId,
     onestopId: null,
     shortName: route.summary.shortName,
     name: route.summary.longName,

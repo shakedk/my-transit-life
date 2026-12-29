@@ -64,7 +64,7 @@ const STEP_INFO: Record<StepId, { label: string; title: string; help: string; ic
 };
 
 function useStepDone(): Record<StepId, boolean> {
-  const network = useEditorStore((s) => s.poster.network !== null);
+  const network = useEditorStore((s) => s.poster.networks.length > 0);
   const routes = useEditorStore((s) => s.poster.routes.length > 0);
   const stops = useEditorStore((s) => s.poster.stops.some(isStopShown));
   const stickers = useEditorStore((s) => s.poster.stickers.length > 0);

@@ -5,6 +5,7 @@ import { braidProblem, braidRoutesFor, routeLine, toBraidRoutes } from './braid-
 
 const route = (id: string, coordinates: [number, number][][]): PosterRoute => ({
   id,
+  networkId: 'o-u33d-test',
   onestopId: null,
   shortName: id,
   name: '',

@@ -38,13 +38,20 @@ import {
  *      mirrored copy of its image.
  *   2: `stop.visible`, `stop.offLine`, `sticker.flipX`, `text.badgeText`, `fontsChosenByUser`.
  *   3: no `mapbox` basemap. Its terms forbid print, so a Mapbox map becomes an OpenFreeMap one.
+ *   4: `networks` (up to 6) replaces `network`, and each route has its `networkId`. One poster
+ *      can mix lines from several transit systems.
  */
-export const POSTER_SCHEMA_VERSION = 3;
+export const POSTER_SCHEMA_VERSION = 4;
 
 /** Size caps, so a hostile or broken file can't exhaust memory or hang the renderer. */
 export const POSTER_LIMITS = {
   /** Routes on one poster. transit-braid draws at most 70 lines in total (src/map flattens). */
   routes: 30,
+  /**
+   * Networks (transit systems) on one poster. The credit names each of them, and a long credit
+   * does not fit the poster's bottom strip on print.
+   */
+  networks: 6,
   /** Stops on one poster. */
   stops: 1000,
   /** Stickers on one poster. */
@@ -64,7 +71,11 @@ export const POSTER_LIMITS = {
 
 // --- Pieces -----------------------------------------------------------------------------------
 
-/** Where the poster's routes come from. Null until a network is picked. */
+/**
+ * A network the poster's routes come from. Its `id` is the key: sample ids end in `~sample`
+ * (src/data/sample-provider.ts), so a sample and a live network never share an id, and the app
+ * routes every call by the id alone.
+ */
 export const posterNetworkSchema = z.object({
   source: networkSourceSchema,
   id: networkIdSchema,
@@ -78,6 +89,8 @@ export type PosterNetwork = z.infer<typeof posterNetworkSchema>;
 export const posterRouteSchema = z.object({
   /** The route's key (RouteSummary.id): unique, unlike the Onestop id. */
   id: routeIdSchema,
+  /** The id of the network it comes from: one of the poster's `networks`. */
+  networkId: networkIdSchema,
   onestopId: routeOnestopIdSchema.nullable(),
   shortName: z.string().max(POSTER_LIMITS.name),
   name: z.string().max(POSTER_LIMITS.name),
@@ -287,7 +300,11 @@ export const posterSchema = z
     name: z.string().max(POSTER_LIMITS.name),
     createdAt: isoDate,
     updatedAt: isoDate,
-    network: posterNetworkSchema.nullable(),
+    /**
+     * The networks the routes come from, in the order they were picked. Empty until a network is
+     * picked. The last one is the one the editor shows (currentNetwork).
+     */
+    networks: z.array(posterNetworkSchema).max(POSTER_LIMITS.networks),
     routes: z.array(posterRouteSchema).max(POSTER_LIMITS.routes),
     stops: z.array(posterStopSchema).max(POSTER_LIMITS.stops),
     basemap: basemapSchema,
@@ -311,6 +328,14 @@ export const posterSchema = z
       path: ['routes'],
     },
   )
+  .refine((p) => new Set(p.networks.map((n) => n.id)).size === p.networks.length, {
+    message: 'A network appears twice',
+    path: ['networks'],
+  })
+  .refine((p) => p.routes.every((r) => p.networks.some((n) => n.id === r.networkId)), {
+    message: 'A route comes from a network that is not on the poster',
+    path: ['routes'],
+  })
   .refine((p) => new Set(p.routes.map((r) => r.id)).size === p.routes.length, {
     message: 'A route appears twice',
     path: ['routes'],
@@ -324,6 +349,16 @@ export const posterSchema = z
     path: ['stickers'],
   });
 export type Poster = z.infer<typeof posterSchema>;
+
+/** The network the editor shows (the Network and Routes steps): the last one picked, or null. */
+export function currentNetwork(poster: Pick<Poster, 'networks'>): PosterNetwork | null {
+  return poster.networks.at(-1) ?? null;
+}
+
+/** Whether at least one of the poster's routes comes from network `networkId`. */
+export function hasRoutesOf(poster: Pick<Poster, 'routes'>, networkId: string): boolean {
+  return poster.routes.some((r) => r.networkId === networkId);
+}
 
 // --- Reading posters from outside ---------------------------------------------------------------
 
@@ -391,8 +426,44 @@ function migrateV2(doc: Json): Json {
   return { ...doc, schemaVersion: 3, basemap: next };
 }
 
+/**
+ * The network version 4 gives the routes of a version-3 document with no network. The app could
+ * not make such a document (a route needs a picked network), but a file edited by hand can be
+ * one. The routes stay and the poster opens; the credit says the source is not known.
+ */
+export const UNKNOWN_NETWORK: PosterNetwork = {
+  source: 'transitland',
+  id: 'o-0-unknown',
+  name: 'Unknown network',
+  attribution: 'Transit data: source not recorded.',
+};
+
+/**
+ * Version 3 → 4. `network` becomes `networks`: [network], or [] when it was null. Every route
+ * gets that network's id. Routes without a network get UNKNOWN_NETWORK.
+ */
+function migrateV3(doc: Json): Json {
+  const { network: old, ...rest } = doc;
+  const routes = doc['routes'];
+  const hasRoutes = Array.isArray(routes) && routes.length > 0;
+  const network = old ?? (hasRoutes ? UNKNOWN_NETWORK : null);
+  const networkId = isRecord(network) ? network['id'] : undefined;
+  return {
+    ...rest,
+    schemaVersion: 4,
+    networks: network === null ? [] : [network],
+    routes: mapList(routes, POSTER_LIMITS.routes, (route) =>
+      isRecord(route) ? { ...route, networkId } : route,
+    ),
+  };
+}
+
 /** One step per version: MIGRATIONS[v] moves a version-v document to v + 1. */
-const MIGRATIONS: Readonly<Record<number, (doc: Json) => Json>> = { 1: migrateV1, 2: migrateV2 };
+const MIGRATIONS: Readonly<Record<number, (doc: Json) => Json>> = {
+  1: migrateV1,
+  2: migrateV2,
+  3: migrateV3,
+};
 
 /**
  * Moves an older document forward to the current version, one step at a time. Input is
@@ -492,7 +563,7 @@ export const DEFAULT_BASEMAP: Basemap = {
 export const PLAIN_BASEMAP: Basemap = { kind: 'plain', color: '#e9e5dc' };
 
 /**
- * A new, empty poster: no network yet, A3 portrait, classic layout, OpenFreeMap background.
+ * A new, empty poster: no networks yet, A3 portrait, classic layout, OpenFreeMap background.
  * Tests pass `basemap: PLAIN_BASEMAP` so nothing loads tiles.
  */
 export function createPoster(options: { id?: string; now?: Date; basemap?: Basemap } = {}): Poster {
@@ -503,7 +574,7 @@ export function createPoster(options: { id?: string; now?: Date; basemap?: Basem
     name: 'Untitled poster',
     createdAt: now,
     updatedAt: now,
-    network: null,
+    networks: [],
     routes: [],
     stops: [],
     basemap: options.basemap ?? DEFAULT_BASEMAP,

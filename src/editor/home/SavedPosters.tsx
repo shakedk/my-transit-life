@@ -74,7 +74,9 @@ function PosterCard({
           </h3>
           <p className={styles.cardMeta}>
             {poster.layout.paper} · {routes} {routes === 1 ? 'route' : 'routes'}
-            {poster.network ? ` · ${poster.network.name}` : ''}
+            {poster.networks.length > 0
+              ? ` · ${poster.networks.map((n) => n.name).join(', ')}`
+              : ''}
           </p>
           <p className={styles.cardMeta}>{edited(poster.updatedAt)}</p>
         </div>

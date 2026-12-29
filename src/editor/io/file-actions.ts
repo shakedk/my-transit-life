@@ -41,7 +41,7 @@ export async function importPosterJson(file: File): Promise<string | null> {
     if (!saved.ok) return saved.error;
     useEditorStore.getState().load(saved.value);
     setCurrentPosterId(saved.value.id);
-    useUiStore.getState().setStep(saved.value.network ? 'routes' : 'network');
+    useUiStore.getState().setStep(saved.value.networks.length > 0 ? 'routes' : 'network');
     toast(`Opened “${saved.value.name}”.`, 'success');
     for (const warning of imported.warnings) toast(warning, 'error');
     return null;

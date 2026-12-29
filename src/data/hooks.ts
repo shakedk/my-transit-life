@@ -5,7 +5,7 @@
 // route and stop pickers.
 //
 //   useNetworks(search)     networks for a search (debounced); `notice` says when live data is off
-//   useNetwork(networkId)   one network with its full license credit (for poster.network)
+//   useNetwork(networkId)   one network with its full license credit (for poster.networks)
 //   useRoutes(networkId)    a network's routes, sorted for display, with their cities if known
 //   useStops(routeId)       a route's stops in order along it
 //   useLiveStatus()         'checking' | 'available' | 'unavailable' | 'unreachable'
@@ -116,7 +116,7 @@ export function useNetworks(
   return useAsync(attempt(query.toLowerCase(), options.retry), load, SEARCH_DEBOUNCE_MS);
 }
 
-/** One network with its full credit (use it for poster.network), or idle while null. */
+/** One network with its full credit (use it for poster.networks), or idle while null. */
 export function useNetwork(
   networkId: string | null,
   options: HookOptions = {},

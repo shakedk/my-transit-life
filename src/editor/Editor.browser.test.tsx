@@ -56,8 +56,8 @@ describe('the editor', () => {
     const samples = screen.getByTestId('sample-networks');
     await samples.getByRole('button', { name: /Test Transit/ }).click();
     await expect.element(screen.getByRole('heading', { name: 'Pick routes' })).toBeVisible();
-    expect(poster().network?.id).toBe(SAMPLE_NETWORK.id);
-    expect(poster().network?.attribution).toBe(SAMPLE_NETWORK.attribution);
+    expect(poster().networks.map((n) => n.id)).toEqual([SAMPLE_NETWORK.id]);
+    expect(poster().networks[0]?.attribution).toBe(SAMPLE_NETWORK.attribution);
     expect(poster().text.title).toBe('Testville');
     expect(poster().name).toBe('Test Transit');
 
@@ -184,12 +184,12 @@ describe('the editor', () => {
     await result.click();
     await expect.element(screen.getByRole('alertdialog')).toBeVisible();
     await screen.getByRole('button', { name: 'Cancel' }).click();
-    expect(poster().network?.id).toBe(SAMPLE_NETWORK.id);
+    expect(poster().networks.map((n) => n.id)).toEqual([SAMPLE_NETWORK.id]);
     await result.click();
     await screen.getByRole('button', { name: 'Switch network' }).click();
     // The network is loaded first, for its full credit (search results carry a generic one).
-    await expect.poll(() => poster().network?.id).toBe(LIVE_NETWORK.id);
-    expect(poster().network?.attribution).toBe(LIVE_NETWORK.attribution);
+    await expect.poll(() => poster().networks.map((n) => n.id)).toEqual([LIVE_NETWORK.id]);
+    expect(poster().networks[0]?.attribution).toBe(LIVE_NETWORK.attribution);
     expect(poster().routes).toEqual([]);
   });
 

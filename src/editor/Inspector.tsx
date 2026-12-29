@@ -5,6 +5,7 @@
 import type { ReactNode } from 'react';
 import { ROUTE_PALETTE } from '@/data/palette';
 import {
+  currentNetwork,
   DOT_SHAPES,
   TEXT_ANCHORS,
   type DotStyle,
@@ -32,6 +33,7 @@ import {
   updateSticker,
   type ZMove,
 } from './actions';
+import { networkCredit } from '@/poster/content';
 import { MODE_LABELS } from './modes';
 import { StickerThumb, stickerName } from './steps/StickersStep';
 import { RoutePill } from './steps/RoutePill';
@@ -111,6 +113,9 @@ function PosterPanel({ poster }: { poster: Poster }) {
   const close = useClosePanel();
   const mm = paperMm(poster.layout.paper, poster.layout.orientation);
   const shown = poster.stops.filter(isStopShown).length;
+  const network = currentNetwork(poster);
+  // The credit the poster prints (networkCredit), without the map's part.
+  const credit = networkCredit(poster);
   return (
     <>
       <Header
@@ -135,8 +140,8 @@ function PosterPanel({ poster }: { poster: Poster }) {
             </dd>
           </div>
           <div>
-            <dt>Network</dt>
-            <dd>{poster.network?.name ?? '—'}</dd>
+            <dt>{poster.networks.length > 1 ? 'Networks' : 'Network'}</dt>
+            <dd>{poster.networks.map((n) => n.name).join(', ') || '—'}</dd>
           </div>
           <div>
             <dt>Routes</dt>
@@ -158,15 +163,15 @@ function PosterPanel({ poster }: { poster: Poster }) {
             Fit map to routes
           </Button>
         ) : (
-          <Button variant="primary" onClick={() => setStep(poster.network ? 'routes' : 'network')}>
-            {poster.network ? 'Add routes' : 'Choose a network'}
+          <Button variant="primary" onClick={() => setStep(network ? 'routes' : 'network')}>
+            {network ? 'Add routes' : 'Choose a network'}
           </Button>
         )}
       </Section>
-      {poster.network?.attribution ? (
+      {credit ? (
         <Section title="Data credit">
-          <p className={styles.note}>{poster.network.attribution}</p>
-          {poster.network.attribution.includes(INCOMPLETE_CREDIT) ? (
+          <p className={styles.note}>{credit}</p>
+          {credit.includes(INCOMPLETE_CREDIT) ? (
             <p className={styles.warning} role="note">
               This credit may be incomplete: check the data license before printing.
             </p>

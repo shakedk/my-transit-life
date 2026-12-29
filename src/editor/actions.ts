@@ -8,6 +8,7 @@ import type { HexColor, LonLat } from '@/domain/geo';
 import type { NetworkSummary } from '@/domain/network';
 import { posterUnits, type Orientation, type PaperSize } from '@/domain/paper';
 import {
+  currentNetwork,
   isStopVisible,
   POSTER_LIMITS,
   type Basemap,
@@ -104,11 +105,12 @@ export function setNetwork(
   previous?: NetworkSummary | null,
 ): Poster {
   const next = { ...toPosterNetwork(network), name: network.name.slice(0, POSTER_LIMITS.name) };
-  const same = poster.network?.id === network.id && poster.network.source === network.source;
+  const current = currentNetwork(poster);
+  const same = current?.id === network.id;
   const fresh = networkText(network);
   // What the current network gave the poster: from its summary, or (unknown) its stored name.
-  const known = previous && previous.id === poster.network?.id ? networkText(previous) : null;
-  const oldName = poster.network?.name ?? null;
+  const known = previous && previous.id === current?.id ? networkText(previous) : null;
+  const oldName = current?.name ?? null;
   const title = auto(poster.text.title, known?.title, oldName) ? fresh.title : poster.text.title;
   const subtitle = auto(poster.text.subtitle, known?.subtitle, oldName)
     ? title === fresh.title
@@ -119,7 +121,7 @@ export function setNetwork(
   return {
     ...poster,
     name: name.slice(0, POSTER_LIMITS.name),
-    network: next,
+    networks: same ? poster.networks.map((n) => (n.id === network.id ? next : n)) : [next],
     routes: same ? poster.routes : [],
     stops: same ? poster.stops : [],
     text: {
@@ -157,6 +159,9 @@ export function addRouteProblem(
   stops: readonly PosterStop[],
 ): string | null {
   if (poster.routes.some((r) => r.id === route.id)) return 'This route is already on the poster.';
+  if (!poster.networks.some((n) => n.id === route.networkId)) {
+    return 'This route’s network is not on the poster. Pick the network first.';
+  }
   if (poster.routes.length >= POSTER_LIMITS.routes) {
     return `A poster can show at most ${POSTER_LIMITS.routes} routes.`;
   }

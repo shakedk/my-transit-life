@@ -11,6 +11,7 @@ import { ORIENTATIONS, PAPER_SIZES } from '@/domain/paper';
 import {
   BASEMAP_LABELS,
   BASEMAP_TONES,
+  currentNetwork,
   DOT_SHAPES,
   LAYOUT_IDS,
   POSTER_LIMITS,
@@ -297,7 +298,7 @@ function BackgroundSection() {
 function ColorsSection() {
   const palette = useEditorStore((s) => s.poster.palette);
   const routes = useEditorStore((s) => s.poster.routes);
-  const network = useEditorStore((s) => s.poster.network);
+  const network = useEditorStore((s) => currentNetwork(s.poster));
   const edit = useEdit();
   const name = useId();
   const provider = useNetworkProvider();

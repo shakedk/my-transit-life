@@ -63,6 +63,7 @@ const core = (name: string) => withoutModePrefix(baseName(name));
 function lineRoute(...lines: LonLat[][]): PosterRoute {
   return {
     id: 'r',
+    networkId: 'o-u33d-test',
     onestopId: null,
     shortName: 'R',
     name: 'R',
@@ -504,7 +505,7 @@ describe('a poster built from sample data', () => {
     const network = await samples.getNetwork(BVG_SAMPLE);
     const picked: { route: RouteSummary; color: string }[] = [];
     let poster = createPoster({ id: 'test', basemap: PLAIN_BASEMAP });
-    poster = { ...poster, network: toPosterNetwork(network) };
+    poster = { ...poster, networks: [toPosterNetwork(network)] };
     for (const name of ['U1', 'M10', '100']) {
       // oxlint-disable-next-line no-await-in-loop -- each route's color depends on the ones before
       const { route, geometry, stops } = await sampleRoute(BVG_SAMPLE, name);

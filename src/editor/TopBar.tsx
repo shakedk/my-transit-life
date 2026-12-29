@@ -6,6 +6,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { currentNetwork } from '@/domain/poster';
 import { setName } from './actions';
 import { exportPosterJson, importPosterJson } from './io/file-actions';
 import { MAX_IMPORT_BYTES } from './io/poster-file';
@@ -124,7 +125,7 @@ function PropertiesToggle() {
 
 /** `viewOnly` (a phone): only what looking at and exporting a poster needs. */
 export function TopBar({ viewOnly = false }: { viewOnly?: boolean } = {}) {
-  const network = useEditorStore((s) => s.poster.network);
+  const network = useEditorStore((s) => currentNetwork(s.poster));
   const canUndo = useEditorStore((s) => s.canUndo);
   const canRedo = useEditorStore((s) => s.canRedo);
   const undo = useEditorStore((s) => s.undo);

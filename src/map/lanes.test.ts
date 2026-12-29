@@ -12,6 +12,7 @@ import { lanesFor, sameRoutes, type LaneSnapshot } from './lanes';
 
 const route = (id: string, line: [number, number][]): PosterRoute => ({
   id,
+  networkId: 'o-u33d-test',
   onestopId: null,
   shortName: id,
   name: '',

@@ -12,6 +12,7 @@ import { errorMessage, useNetworks, type AsyncState } from '@/data/hooks';
 import type { AppNetworkProvider } from '@/data/provider';
 import type { LonLat } from '@/domain/geo';
 import type { NetworkSummary, RouteMode, RouteSummary } from '@/domain/network';
+import { currentNetwork } from '@/domain/poster';
 import { frameNetwork, setNetwork } from '../actions';
 import { useNetworkProvider } from '../data/network-data';
 import { recentNetworks, rememberNetwork } from '../persistence/prefs';
@@ -148,7 +149,7 @@ function NetworkList({
 }
 
 export function NetworkStep() {
-  const network = useEditorStore((s) => s.poster.network);
+  const network = useEditorStore((s) => currentNetwork(s.poster));
   const routeCount = useEditorStore((s) => s.poster.routes.length);
   const update = useEditorStore((s) => s.update);
   const setStep = useUiStore((s) => s.setStep);
@@ -195,7 +196,7 @@ export function NetworkStep() {
     void networkPlaces(provider, picked.id)
       .then((places) => {
         const { poster, amend } = useEditorStore.getState();
-        if (poster.network?.id !== picked.id || poster.view !== before) return;
+        if (currentNetwork(poster)?.id !== picked.id || poster.view !== before) return;
         // Part of picking the network: no undo step of its own.
         amend((p) => frameNetwork(p, places));
       })

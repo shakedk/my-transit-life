@@ -8,7 +8,7 @@ import { useId, useMemo, useState } from 'react';
 import { errorMessage, useRoutes } from '@/data/hooks';
 import { loadPosterRoute } from '@/data/provider';
 import type { RouteMode, RouteSummary } from '@/domain/network';
-import { POSTER_LIMITS } from '@/domain/poster';
+import { currentNetwork, POSTER_LIMITS } from '@/domain/poster';
 import { addRoute, addRouteProblem, removeRoute } from '../actions';
 import { useNetworkProvider } from '../data/network-data';
 import { MODE_LABELS, MODE_ORDER } from '../modes';
@@ -114,7 +114,7 @@ export function RouteText({ route }: { route: RouteSummary }) {
 }
 
 export function RoutesStep() {
-  const network = useEditorStore((s) => s.poster.network);
+  const network = useEditorStore((s) => currentNetwork(s.poster));
   const routes = useEditorStore((s) => s.poster.routes);
   const update = useEditorStore((s) => s.update);
   const setStep = useUiStore((s) => s.setStep);
@@ -177,7 +177,7 @@ export function RoutesStep() {
     // Loading goes on when the user moves to another step, but stops if they switch networks.
     const controller = new AbortController();
     const stopIfSwitched = useEditorStore.subscribe((s) => {
-      if (s.poster.network?.id !== route.networkId) controller.abort();
+      if (currentNetwork(s.poster)?.id !== route.networkId) controller.abort();
     });
     try {
       const taken = useEditorStore.getState().poster.routes.map((r) => r.color);
@@ -186,7 +186,7 @@ export function RoutesStep() {
         signal: controller.signal,
       });
       const current = useEditorStore.getState().poster;
-      if (controller.signal.aborted || current.network?.id !== route.networkId) return;
+      if (controller.signal.aborted || currentNetwork(current)?.id !== route.networkId) return;
       // Pick the color again: other routes may have been added while this one loaded.
       const color = autoRouteColor(
         route,

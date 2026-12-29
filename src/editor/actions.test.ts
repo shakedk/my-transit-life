@@ -92,7 +92,7 @@ describe('network', () => {
     const poster = setNetwork(withRoutes(0, 1), LIVE_NETWORK);
     expect(poster.routes).toEqual([]);
     expect(poster.stops).toEqual([]);
-    expect(poster.network?.source).toBe('transitland');
+    expect(poster.networks.map((n) => n.source)).toEqual(['transitland']);
   });
 
   it('moves text the old network gave to the new one, and keeps text the user wrote', () => {

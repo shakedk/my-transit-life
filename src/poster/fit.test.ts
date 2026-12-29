@@ -36,6 +36,7 @@ function routePoints(poster: Poster): [number, number][] {
 function line(id: string, coordinates: [number, number][]): PosterRoute {
   return {
     id,
+    networkId: 'o-u33d-test',
     onestopId: null,
     shortName: id,
     name: '',
