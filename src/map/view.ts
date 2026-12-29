@@ -2,6 +2,7 @@
 // and bearing. deck.gl and the basemaps want the zoom at the actual CSS width. This module
 // converts between the two, compares views, and fits a view to some routes.
 
+import type { Bbox } from '@/domain/area';
 import type { LonLat } from '@/domain/geo';
 import { POSTER_WIDTH_UNITS, zoomAtWidth } from '@/domain/paper';
 import type { PosterView } from '@/domain/poster';
@@ -65,6 +66,35 @@ export function sameView(a: PosterView, b: PosterView): boolean {
     Math.abs(a.zoom - b.zoom) < 1e-4 &&
     Math.abs(normalizeBearing(a.bearing - b.bearing)) < 1e-2
   );
+}
+
+/**
+ * The area a map box `box` poster units big shows at `view`: west, south, east, north around its
+ * four corners (a turned map shows a larger area). Longitudes may pass ±180 near the antimeridian.
+ */
+export function viewBounds(view: PosterView, box: { width: number; height: number }): Bbox {
+  const scale = 2 ** view.zoom;
+  const [cx, cy] = project(view.center);
+  const rad = (view.bearing * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const hw = box.width / 2 / scale;
+  const hh = box.height / 2 / scale;
+  let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, y] of [
+    [-hw, -hh],
+    [hw, -hh],
+    [hw, hh],
+    [-hw, hh],
+  ] as const) {
+    // Screen back to world: the inverse of fitView's turn by -bearing.
+    const [lon, lat] = unproject([cx + x * cos - y * sin, cy + x * sin + y * cos]);
+    west = Math.min(west, lon);
+    east = Math.max(east, lon);
+    south = Math.min(south, lat);
+    north = Math.max(north, lat);
+  }
+  return [west, south, east, north];
 }
 
 /** Web Mercator at zoom 0 with 512-px tiles: lon/lat to world pixels (y down). */

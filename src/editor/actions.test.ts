@@ -22,6 +22,9 @@ import {
   setLabel,
   setLabelText,
   addNetwork,
+  addLineSystem,
+  framePlace,
+  PLACE_FRAME_MAX_ZOOM,
   networkText,
   frameNetwork,
   NETWORK_FRAME_MAX_ZOOM,
@@ -136,7 +139,7 @@ describe('network', () => {
     }
     expect(poster.networks).toHaveLength(POSTER_LIMITS.networks);
     expectValid(poster);
-    expect(addNetworkProblem(poster, LIVE_NETWORK)).toMatch(/at most 6 networks/);
+    expect(addNetworkProblem(poster, LIVE_NETWORK)).toMatch(/at most 6 systems/);
     expect(addNetwork(poster, LIVE_NETWORK)).toBe(poster);
     const first = { ...LIVE_NETWORK, id: 'o-9q9-net0', name: 'Net 0' };
     expect(addNetworkProblem(poster, first)).toBeNull();
@@ -529,5 +532,67 @@ describe('view', () => {
       zoom: 22,
       bearing: 180,
     });
+  });
+});
+
+describe('the Place and Lines steps', () => {
+  const SECOND = { ...LIVE_NETWORK, id: 'o-9q9-second', name: 'Second Rail', place: 'Elsewhere' };
+
+  it('frames a picked place: its extent, or its center with a span for its kind', () => {
+    const poster = testPoster();
+    const place = {
+      name: 'Kreuzberg',
+      detail: 'Neighbourhood · Berlin, Germany',
+      kind: 'neighbourhood' as const,
+      center: [13.4, 52.497] as [number, number],
+      bbox: [13.36, 52.48, 13.45, 52.51] as [number, number, number, number],
+    };
+    const framed = framePlace(poster, place);
+    expect(framed.view.center[0]).toBeCloseTo(13.405, 3);
+    expect(framed.view.center[1]).toBeCloseTo(52.495, 2);
+    expect(framed.view.zoom).toBeGreaterThan(poster.view.zoom);
+    const city = framePlace(poster, { ...place, kind: 'city', bbox: null });
+    const hood = framePlace(poster, { ...place, bbox: null });
+    expect(city.view.center[0]).toBeCloseTo(13.4, 5);
+    expect(city.view.center[1]).toBeCloseTo(52.497, 3);
+    // A neighbourhood shows less than a city.
+    expect(hood.view.zoom).toBeGreaterThan(city.view.zoom);
+    expect(framePlace(poster, { ...place, bbox: [13.4, 52.5, 13.4, 52.5] }).view.zoom).toBe(
+      PLACE_FRAME_MAX_ZOOM,
+    );
+  });
+
+  it('adds a line system; only the first one names the poster, after the place', () => {
+    const first = addLineSystem(testPoster(), LIVE_NETWORK, 'Kreuzberg');
+    expect(first.networks.map((n) => n.id)).toEqual([LIVE_NETWORK.id]);
+    expect(first.text.title).toBe('Kreuzberg');
+    expect(first.name).toBe('Kreuzberg');
+    expect(first.text.subtitle).toBe('Live Lines');
+    // Without a place: as addNetwork.
+    expect(addLineSystem(testPoster(), LIVE_NETWORK).text.title).toBe('Elsewhere');
+
+    // The second system, once the first has a line: the text stays.
+    const withLine = addRoute(first, liveRoute('101'), []);
+    const second = addLineSystem(withLine, SECOND, 'Somewhere else');
+    expect(second.networks.map((n) => n.id)).toEqual([LIVE_NETWORK.id, SECOND.id]);
+    expect(second.text).toEqual(withLine.text);
+    expect(second.name).toBe('Kreuzberg');
+    // Already there: nothing changes.
+    expect(addLineSystem(second, SECOND)).toBe(second);
+  });
+
+  it('keeps text the user wrote, and refuses a seventh system', () => {
+    const own = addLineSystem(setTitle(testPoster(), 'Our trip'), LIVE_NETWORK, 'Kreuzberg');
+    expect(own.text.title).toBe('Our trip');
+
+    let poster = testPoster();
+    for (let i = 0; i < POSTER_LIMITS.networks; i += 1) {
+      const network = { ...LIVE_NETWORK, id: `o-9q9-net${i}`, name: `Net ${i}` };
+      poster = addLineSystem(poster, network);
+      poster = addRoute(poster, liveRoute(String(200 + i), network.id), []);
+    }
+    const seventh = { ...LIVE_NETWORK, id: 'o-9q9-seventh' };
+    expect(addLineSystem(poster, seventh)).toBe(poster);
+    expect(addNetworkProblem(poster, seventh)).toMatch(/at most 6 systems/);
   });
 });
