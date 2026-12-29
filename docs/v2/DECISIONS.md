@@ -320,3 +320,17 @@ Decision, then why. How each was built is in the sections below.
 - `NEXT_PUBLIC_MAPBOX_TOKEN` must start with `pk.`. Why: Next sends `NEXT_PUBLIC_` values to every browser, so a secret `sk.` token would leak.
 - Messages name the variable, never its value. Why: some values are secrets.
 - Limit: the check sees the server's runtime environment. Next inlines `NEXT_PUBLIC_` values at build time, so the build's value is the one browsers get. Why kept: on one host both come from the same settings.
+
+## A0 print check · 2026-12-29
+
+- Keep the tiled export (deck.gl not interleaved, MapLibre or Mapbox under it). Do not switch to interleaved mode for print. Why: the old app's print test (closed PR #22, 2026-12-28) found that Chrome halves the second of two poster-sized canvases (deck.gl at 146 dpi at A0); only one interleaved canvas gave 300 dpi. v2 never makes a poster-sized canvas: it draws the map in tiles and paints the poster in bands (`src/export/plan.ts`), so that limit does not apply.
+- Measured on v2 (`/dev/export`, Berlin U-Bahn, classic layout, A0 at 300 dpi, production build, Chrome with the GPU, Apple M4 Pro, WebGL max texture 16384): 9933 × 14043 px (300 dpi), 12 map tiles, no warnings, lines and stop dots sharp at 1:1. The Mapbox row needed a temporary local change to `/dev/export` (see TECH-DEBT, "`/dev/export` cannot test Mapbox").
+
+  | Background            | PDF             | PNG             |
+  | --------------------- | --------------- | --------------- |
+  | OpenFreeMap positron  | 11.4 MB, 9.1 s  | 11.4 MB, 9.3 s  |
+  | Mapbox light          | 10.9 MB, 9.9 s  | 10.9 MB, 8.2 s  |
+
+- Text stays raster in the PDF (labels by deck.gl, frame text painted on canvas, the title with an invisible text layer). The old test advised HTML text over the map so text stays vector; v2's export does not use HTML. Why kept: at 300 dpi text is sharp; vector text is the existing tech-debt item "PDF title as vector text".
+- Software WebGL (SwiftShader, no GPU) allows 8192 px per side; v2's device limits (`src/export/limits.ts`) already measure this and lower the DPI.
+
