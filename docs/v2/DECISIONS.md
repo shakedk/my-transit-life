@@ -313,3 +313,10 @@ Decision, then why. How each was built is in the sections below.
 - The credit line (`posterAttribution`) must never be cut, ellipsized or hidden at any paper size or layout; credits can be 500 characters, so wrap them. Why: ODbL produced works must carry the OSM notice, and the "Check the data license" note is at the end.
 - Suggestions left open: the inspector could show a "Check the data license" credit as a warning, and `.env.example` could list `TRANSITLAND_DAILY_BUDGET` and `TRUST_PROXY`. Why: they belong to the editor and orchestrator.
 - Not done: UX M3 (centring on a picked network needs a bbox in `NetworkSummary`), UX Low 5 (needs the original position in the schema), Low 3 (platform averaging across 180 degrees), Low 21 (data-side label cleanups) and Low 22's O(n²) stop merge. Why: the security work landed first.
+
+## Start-up configuration check · 2026-12-29
+
+- The server checks its environment once at start-up (`src/instrumentation.ts` → `src/server/env.ts`, Zod) and refuses to serve when a set value is invalid: Next logs every problem; `next dev` then stops and `next start` answers 500 to every request. Every variable stays optional; blank counts as not set. Why: the readers fall back to a default on a bad value, so a typo such as `TRUST_PROXY=yes` silently shared one rate-limit bucket.
+- `NEXT_PUBLIC_MAPBOX_TOKEN` must start with `pk.`. Why: Next sends `NEXT_PUBLIC_` values to every browser, so a secret `sk.` token would leak.
+- Messages name the variable, never its value. Why: some values are secrets.
+- Limit: the check sees the server's runtime environment. Next inlines `NEXT_PUBLIC_` values at build time, so the build's value is the one browsers get. Why kept: on one host both come from the same settings.
