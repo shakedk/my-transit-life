@@ -62,6 +62,28 @@ What to check
 - **One instance.** `maxInstances: 1` keeps the rate limits and the daily Transitland budget
   correct (they are in memory). Raise it only with the shared store (TECH-DEBT).
 
+## To do before place search goes live
+
+Place search (`/api/places`) needs a Geoapify key. Without it the route answers 503 and the rest
+of the app works. `apphosting.yaml` does not list the key yet: a secret it names must exist, or
+the rollout fails. When there is a key:
+
+1. Store it: `firebase apphosting:secrets:set geoapify-api-key` → choose Production; answer No
+   to adding it to `apphosting.yaml`.
+2. Add it to `apphosting.yaml` under `env`, runtime only, like the Transitland key:
+
+   ```yaml
+   - variable: GEOAPIFY_API_KEY
+     secret: geoapify-api-key
+     availability:
+       - RUNTIME
+   ```
+
+3. Let the backend read it:
+   `firebase apphosting:secrets:grantaccess geoapify-api-key --backend transit-life --location europe-west4`
+4. Optional: set `GEOAPIFY_DAILY_BUDGET` (default 2,500 a day, under the free plan's 3,000).
+5. Roll out, then check that `/api/places?text=berlin` answers 200 with `attribution`.
+
 ## Roll back
 
 Firebase console → App Hosting → the backend → Rollouts → roll back to an earlier build.

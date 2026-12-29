@@ -46,8 +46,9 @@ src/
     layout.tsx, globals.css   [P1]
     page.tsx, page.module.css [C] home page
     editor/                   [C] /editor route (thin: renders src/editor/Editor)
-    api/                      [A] route handlers: the Transitland proxy
-  server/            [A] server-only code: Transitland client, cache, rate limit, key access
+    api/                      [A] route handlers: the Transitland and Geoapify proxies
+  server/            [A] server-only code: Transitland and Geoapify clients, caches, rate limits,
+                         key access
   data/              [A] client data: providers (sample + live), hooks, to-poster conversion
   map/               [B] deck.gl + basemaps (plain / OpenFreeMap), BraidLayer, stops, labels
   poster/            [B] PosterView, layouts (pure geometry), title/attribution, sticker drawing
@@ -90,8 +91,8 @@ Rules that follow from it:
 - **Everything from outside is parsed first:** IndexedDB records and imported files go through
   `parsePoster()` / `parsePosterFile()`; API responses through the `network.ts` schemas; route
   handler inputs through zod. Never cast `JSON.parse` output to a type.
-- **Server-only stays server-only:** `TRANSITLAND_API_KEY` is read in `src/server` and used only
-  by `src/app/api` route handlers. It is never `NEXT_PUBLIC_`, never logged, never in a response.
+- **Server-only stays server-only:** `TRANSITLAND_API_KEY` and `GEOAPIFY_API_KEY` are read in
+  `src/server` and used only by `src/app/api` route handlers. It is never `NEXT_PUBLIC_`, never logged, never in a response.
 - Browser-only libraries (deck.gl, MapLibre, transit-braid's worker) load in client
   components, behind `next/dynamic(..., { ssr: false })`, created in `useEffect` and cleaned up
   (`deck.finalize()`, `map.remove()`) on unmount.
@@ -190,7 +191,8 @@ props/params). Placeholders compile today, so every branch builds from the start
 - **Suggested API** (A owns both sides and may rename; use query params, not path segments):
   `GET /api/networks?search=` → `networkListSchema` · `GET /api/routes?network=` →
   `routeListSchema` · `GET /api/route-geometry?route=` → `routeGeometrySchema` ·
-  `GET /api/stops?route=` → `stopListSchema`.
+  `GET /api/stops?route=` → `stopListSchema` · `GET /api/area?bbox=` → `areaSystemListSchema` ·
+  `GET /api/places?text=` → `placeListSchema` (Geoapify; `src/domain/area.ts`).
 - **Tests:** Node tests for parsing, dedupe, sorting, and the proxy's validation, timeout, cache
   and rate limit, against recorded fixtures (the scratchpad `ref/samples/raw/`), never the live
   API. Without `TRANSITLAND_API_KEY` the live provider reports `unavailable` and the samples
