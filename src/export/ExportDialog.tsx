@@ -3,8 +3,7 @@
 // shop" (bleed and crop marks); see the size the file will have (and the DPI this browser can
 // really make); export with a progress bar and Cancel; download the file. The editor's Export button opens it:
 //
-//   <ExportDialog open={open} onClose={…} poster={poster} mapboxToken={mapboxToken()}
-//                 stickerImages={stickerImages} />
+//   <ExportDialog open={open} onClose={…} poster={poster} stickerImages={stickerImages} />
 //
 // A native <dialog> (focus moves in, Escape closes; closing cancels a running export). The export
 // code (deck.gl offscreen, pdf-lib, the encoding worker) loads only when Export is pressed.
@@ -43,8 +42,6 @@ export interface ExportDialogProps {
   onClose: () => void;
   /** The poster to export (the editor store's document). */
   poster: Poster;
-  /** NEXT_PUBLIC_MAPBOX_TOKEN when set (mapboxToken() from @/map/basemaps). */
-  mapboxToken?: string | null | undefined;
   /** Uploaded sticker images by asset id: blob: URLs, or the editor's { url, width, height }. */
   stickerImages?: StickerImages | undefined;
   /** PosterView's layoutOverride, if the preview uses one. */
@@ -86,7 +83,6 @@ export function ExportDialog({
   open,
   onClose,
   poster,
-  mapboxToken = null,
   stickerImages,
   layoutOverride,
   lanes,
@@ -171,7 +167,6 @@ export function ExportDialog({
         printShop,
         signal: abort.signal,
         limits,
-        mapboxToken,
         stickerImages,
         layoutId: layoutOverride,
         lanes: lanes?.() ?? null,

@@ -11,31 +11,17 @@ import {
 } from './basemaps';
 import { isDark } from './color';
 
-/** True when the choices for a test token in `status` include Mapbox styles. */
-const mapbox = (status: Parameters<typeof basemapChoices>[1]) =>
-  basemapChoices('pk.test', status).some((c) => c.basemap.kind === 'mapbox');
-
 describe('basemapChoices', () => {
-  it('offers plain colors and two to four curated street styles without a token', () => {
-    const choices = basemapChoices(null);
-    expect(choices.some((c) => c.basemap.kind === 'mapbox')).toBe(false);
+  it('offers plain colors and two to four curated street styles', () => {
+    const choices = basemapChoices();
     const streets = choices.filter((c) => c.basemap.kind === 'openfreemap');
     expect(streets.length).toBeGreaterThanOrEqual(2);
     expect(streets.length).toBeLessThanOrEqual(4);
     expect(choices.some((c) => c.basemap.kind === 'plain')).toBe(true);
   });
 
-  it('adds Mapbox styles only with a token Mapbox accepted', () => {
-    expect(mapbox({ state: 'valid' })).toBe(true);
-    expect(mapbox({ state: 'checking' })).toBe(false);
-    expect(mapbox({ state: 'rejected', reason: 'revoked' })).toBe(false);
-    expect(mapbox({ state: 'unreachable', reason: 'offline' })).toBe(false);
-    // Unchecked: nothing yet.
-    expect(basemapChoices('pk.unchecked').some((c) => c.basemap.kind === 'mapbox')).toBe(false);
-  });
-
   it('offers only documents the schema accepts, with unique labels', () => {
-    const choices = basemapChoices('pk.test', { state: 'valid' });
+    const choices = basemapChoices();
     for (const choice of choices)
       expect(basemapSchema.safeParse(choice.basemap).success).toBe(true);
     expect(new Set(choices.map((c) => c.label)).size).toBe(choices.length);
@@ -88,12 +74,6 @@ describe('basemap facts', () => {
         ),
       ),
     ).toBe(false);
-    expect(
-      basemapBackground(
-        { kind: 'mapbox', styleId: 'mapbox/dark-v11', fallbackColor: '#111111' },
-        '#fff',
-      ),
-    ).toBe('#111111');
   });
 
   it('credits the map data for tiled backgrounds only', () => {
@@ -101,9 +81,6 @@ describe('basemap facts', () => {
     expect(
       basemapAttribution({ kind: 'openfreemap', style: 'positron', fallbackColor: '#fff' }),
     ).toMatch(/OpenStreetMap/);
-    expect(
-      basemapAttribution({ kind: 'mapbox', styleId: 'mapbox/light-v11', fallbackColor: '#fff' }),
-    ).toMatch(/Mapbox/);
   });
 
   it('has a background for every OpenFreeMap style', () => {

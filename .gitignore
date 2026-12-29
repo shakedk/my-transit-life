@@ -15,7 +15,7 @@ playwright-report/
 blob-report/
 .vitest/
 
-# Env and secrets: .env.local holds the Transitland key and the Mapbox token. Never commit it.
+# Env and secrets: .env.local holds the Transitland key. Never commit it.
 .env
 .env.*
 !.env.example

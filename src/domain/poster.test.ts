@@ -59,7 +59,13 @@ function fullPoster(): Poster {
     },
     routes: [route('174089288')],
     stops: [stop('s-u33dcnrer1-suschönhauseralleeberlin')],
-    basemap: { kind: 'mapbox', styleId: 'mapbox/light-v11', fallbackColor: '#eeeeee' },
+    basemap: {
+      kind: 'openfreemap',
+      style: 'liberty',
+      fallbackColor: '#eeeeee',
+      tone: 'faded',
+      labels: 'all',
+    },
     stickers: [
       {
         id: 'st-1',
@@ -180,11 +186,6 @@ describe('parsePoster: bad input first', () => {
     expect(acceptance(['network', 'id'], bad)).toEqual(bad.map((value) => [value, false]));
   });
 
-  it('rejects a Mapbox style id that could be a URL', () => {
-    const bad = ['https://evil.example/style.json', '../../x/y', 'mapbox/light v11', 'mapbox'];
-    expect(acceptance(['basemap', 'styleId'], bad)).toEqual(bad.map((value) => [value, false]));
-  });
-
   it('rejects an unknown basemap kind or OpenFreeMap style', () => {
     expect(parsePoster(withValue(['basemap'], { kind: 'google', color: '#ffffff' })).ok).toBe(
       false,
@@ -202,8 +203,6 @@ describe('parsePoster: bad input first', () => {
     expect(old.ok && old.value.basemap).toEqual(ofm);
     const set = parsePoster(withValue(['basemap'], { ...ofm, tone: 'faded', labels: 'none' }));
     expect(set.ok && set.value.basemap).toEqual({ ...ofm, tone: 'faded', labels: 'none' });
-    const mapbox = { kind: 'mapbox', styleId: 'mapbox/light-v11', fallbackColor: '#ffffff' };
-    expect(parsePoster(withValue(['basemap'], { ...mapbox, labels: 'all' })).ok).toBe(true);
     for (const bad of [
       { ...ofm, tone: 'sepia' },
       { ...ofm, labels: 'some' },
@@ -399,6 +398,89 @@ describe('parsePoster: version 1 files', () => {
         error: 'Not a poster: unknown or missing schemaVersion.',
       });
     }
+  });
+});
+
+/** A version-2 document: as fullPoster, with `edit` applied. */
+function v2(edit: (doc: Record<string, unknown>) => void = () => {}): Record<string, unknown> {
+  const doc: Record<string, unknown> = { ...structuredClone(fullPoster()), schemaVersion: 2 };
+  edit(doc);
+  return doc;
+}
+
+/** A version-2 Mapbox basemap with the style id `styleId`. */
+const mapboxBasemap = (styleId: unknown) => ({
+  kind: 'mapbox',
+  styleId,
+  fallbackColor: '#123456',
+});
+
+describe('parsePoster: version 2 files', () => {
+  it.each([
+    ['mapbox/light-v11', 'positron'],
+    ['mapbox/dark-v11', 'dark'],
+    ['mapbox/streets-v12', 'liberty'],
+    ['mapbox/satellite-v9', 'positron'],
+    ['someone/custom-style', 'positron'],
+  ])('turns the Mapbox style %s into the OpenFreeMap style %s', (styleId, style) => {
+    const result = parsePoster(v2((doc) => void (doc['basemap'] = mapboxBasemap(styleId))));
+    if (!result.ok) throw new Error(result.error);
+    expect(result.value.schemaVersion).toBe(POSTER_SCHEMA_VERSION);
+    // No tone: the style's own default applies.
+    expect(result.value.basemap).toEqual({
+      kind: 'openfreemap',
+      style,
+      fallbackColor: '#123456',
+    });
+  });
+
+  it('keeps the fallback color and the place names', () => {
+    const basemap = { ...mapboxBasemap('mapbox/dark-v11'), labels: 'none' };
+    const result = parsePoster(v2((doc) => void (doc['basemap'] = basemap)));
+    expect(result.ok && result.value.basemap).toEqual({
+      kind: 'openfreemap',
+      style: 'dark',
+      fallbackColor: '#123456',
+      labels: 'none',
+    });
+  });
+
+  it('changes nothing but the version for an OpenFreeMap or plain background', () => {
+    expect(parsePoster(v2())).toEqual({ ok: true, value: fullPoster() });
+    const plain = parsePoster(v2((doc) => void (doc['basemap'] = PLAIN_BASEMAP)));
+    expect(plain).toEqual({ ok: true, value: { ...fullPoster(), basemap: PLAIN_BASEMAP } });
+  });
+
+  it('moves a version 1 file with a Mapbox background through both steps', () => {
+    const result = parsePoster(
+      v1((doc) => void (doc['basemap'] = mapboxBasemap('mapbox/streets-v12'))),
+    );
+    if (!result.ok) throw new Error(result.error);
+    expect(result.value.schemaVersion).toBe(POSTER_SCHEMA_VERSION);
+    expect(result.value.basemap).toEqual({
+      kind: 'openfreemap',
+      style: 'liberty',
+      fallbackColor: '#123456',
+    });
+    expect(result.value.stops.every((s) => s.visible === true)).toBe(true);
+    expect(result.value.fontsChosenByUser).toBe(false);
+  });
+
+  it('still checks the background after moving it forward', () => {
+    for (const bad of [
+      { ...mapboxBasemap('mapbox/light-v11'), fallbackColor: 'red' },
+      { ...mapboxBasemap('mapbox/light-v11'), labels: 'some' },
+      { kind: 'mapbox', styleId: 'mapbox/light-v11' },
+    ]) {
+      expect(parsePoster(v2((doc) => void (doc['basemap'] = bad))).ok).toBe(false);
+    }
+  });
+
+  it('rejects a Mapbox background in a current file', () => {
+    expect(parsePoster(withValue(['basemap'], mapboxBasemap('mapbox/light-v11')))).toEqual({
+      ok: false,
+      error: expect.stringContaining('basemap'),
+    });
   });
 });
 

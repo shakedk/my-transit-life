@@ -27,8 +27,8 @@ browser (IndexedDB), and you can import and export them as JSON.
 - Network data comes from **Transitland REST API v2**. The key is `TRANSITLAND_API_KEY` in
   `.env.local` and may be missing. Bundled sample networks must make the app and every test work
   with no keys.
-- Mapbox token: `NEXT_PUBLIC_MAPBOX_TOKEN` in `.env.local`. It is the old public `pk.` token,
-  reused for local use only. **It never goes in a committed file.**
+- No Mapbox. Its terms forbid export, print and sale, so the app uses only OpenFreeMap and plain
+  backgrounds (DECISIONS, "Mapbox removed · 2026-12-29").
 - v1 scope: the editor plus hi-res PNG/PDF export.
 
 ## Stack (learn from transit-braid)
@@ -40,9 +40,8 @@ browser mode where it helps), Playwright e2e, lefthook, gitleaks, and GitHub Act
 actions. Also read its AGENTS.md, CONTRIBUTING.md and DEVELOPMENT.md for style rules.
 
 - Next.js (App Router, latest stable), React (latest stable), TypeScript strict.
-- Maps: **deck.gl 9** with **Mapbox GL JS v3** basemaps (via `@deck.gl/mapbox` or
-  react-map-gl, whichever works best), and a keyless "plain" background (solid color, no tiles)
-  that is used in tests and when no token exists.
+- Maps: **deck.gl 9** with **MapLibre GL + OpenFreeMap** basemaps (keyless), and a "plain"
+  background (solid color, no tiles) that is used in tests.
 - **transit-braid + transit-braid-deck** (`BraidLayer`) draw routes side by side where they share
   streets. It is a hard requirement and the centerpiece of the map.
 - State: a single typed poster document, with a zod schema and versioning.
@@ -68,7 +67,7 @@ actions. Also read its AGENTS.md, CONTRIBUTING.md and DEVELOPMENT.md for style r
   them to bitmaps. **Never inline user SVG** (or sanitize it by rasterizing). No
   `dangerouslySetInnerHTML`.
 - Imported poster JSON goes through the zod schema, which caps sizes, before it touches state.
-- Set security headers (CSP that allows only Mapbox and our own API, frame-ancestors none,
+- Set security headers (CSP that allows only the OpenFreeMap tile host and our own API, frame-ancestors none,
   nosniff, referrer-policy).
 - gitleaks runs in lefthook and CI. Before every commit, check that no `pk.` or `sk.` token
   and no key is in a tracked file.
@@ -124,7 +123,7 @@ original (simple SVGs we draw, shipped as static files) or come from an openly l
   integration, drag interactions and export. Phase 4 is review, fixes and the draft PR.
 - Commit small, working steps with clear messages. End every commit message with
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never push: the orchestrator pushes.
-- Never print, log or commit `TRANSITLAND_API_KEY` or the Mapbox token. Never edit `.env.local`.
+- Never print, log or commit `TRANSITLAND_API_KEY`. Never edit `.env.local`.
   When you need the key, read it from
   `/Users/shakedofek/orca/workspaces/my-transit-life/lungfish/.env.local`.
 - Decisions go in `docs/v2/DECISIONS.md` (one line each, with why). Questions for the owner go in
@@ -138,11 +137,10 @@ Reports are in the scratchpad `reports/`: `export-research.md`, `braid-integrati
 `samples.md`. Sample networks (licensed for redistribution, with `ATTRIBUTION.md`) are in
 `ref/samples/`.
 
-- **The old Mapbox token is revoked** (HTTP 401, verified 2026-12-08). Basemaps therefore come
-  from a provider abstraction with three kinds: `plain` (deck.gl only, no tiles, used in tests),
+- **Basemaps** come in two kinds: `plain` (deck.gl only, no tiles, used in tests) and
   `openfreemap` (MapLibre GL + OpenFreeMap styles, keyless, OSM attribution, the default street
-  background), and `mapbox` (Mapbox GL v3, offered only when `NEXT_PUBLIC_MAPBOX_TOKEN` is set
-  and valid). Mapbox posters show the Mapbox logo and "© Mapbox © OpenStreetMap".
+  background). Mapbox was removed: its terms forbid export, print and sale (DECISIONS, "Mapbox
+  removed · 2026-12-29").
 - **Braid in Next:** load the map with `dynamic(..., { ssr: false })`. The CSP `script-src` needs
   `'wasm-unsafe-eval'`, and map libraries need `worker-src blob:`. Feed braid one LineString per
   route (the longest part), not every part. Key routes by Transitland's numeric `id`, because

@@ -3,8 +3,8 @@
 //   1. Size: paper and DPI → pixels, lowered to what this device can manage (plan.ts, limits.ts).
 //   2. Frame: the same computeFrame + fitFrame + canvasMeasure as the screen, after the fonts load.
 //   3. Bands: the poster is painted one horizontal band at a time on one canvas: paper, the
-//      frame under the map, the map's tiles (map-renderer.ts), the Mapbox logo when Mapbox, the
-//      frame over the map, the stickers. Each band is read out in strips and streamed to the
+//      frame under the map, the map's tiles (map-renderer.ts), the frame
+//      over the map, the stickers. Each band is read out in strips and streamed to the
 //      encoder (a worker), so no canvas is ever as big as the poster.
 //   4. File: the encoder's zlib stream becomes the PNG's IDAT chunks or the PDF's image.
 // Cancel with `signal`: the promise rejects with an AbortError and everything is cleaned up.
@@ -14,7 +14,6 @@ import type { PaperSize } from '@/domain/paper';
 import type { Poster } from '@/domain/poster';
 import { basemapAttribution, basemapBackground } from '@/map/basemaps';
 import type { LaneSnapshot } from '@/map/lanes';
-import { checkMapboxToken, usableMapboxToken } from '@/map/mapbox-token';
 import { computeFrame } from '@/poster/compute-frame';
 import { displayText, fitFrame, type FittedFrame } from '@/poster/fit-frame';
 import { labelObstacles } from '@/poster/label-obstacles';
@@ -86,8 +85,6 @@ export interface ExportOptions {
    * handed over once the file is made: the dialog shows it beside Preview and Download.
    */
   onThumbnail?: ((thumbnail: HTMLCanvasElement) => void) | undefined;
-  /** NEXT_PUBLIC_MAPBOX_TOKEN when set: without it a Mapbox background prints its color only. */
-  mapboxToken?: string | null | undefined;
   /** Uploaded sticker images by asset id (blob: URLs), as the editor gives PosterView. */
   stickerImages?: StickerImages | undefined;
   /** PosterView's layoutOverride (a layout the schema does not have yet). */
@@ -215,24 +212,6 @@ function createBandCanvas(width: number, height: number): CanvasRenderingContext
   }
 }
 
-/**
- * The Mapbox wordmark's box (output px): bottom left of the map's box on the poster (never in
- * the bleed), a legible physical size.
- */
-function logoRect(plan: ExportPlan, paperWidthMm: number, aspect: number) {
-  const widthMm = Math.max(22, paperWidthMm * 0.05);
-  const width = Math.round((widthMm / 25.4) * plan.dpi);
-  const height = Math.round(width * aspect);
-  const margin = Math.round(height * 0.45) + safeInset(plan);
-  const box = plan.mapTrim;
-  return { x: box.x + margin, y: box.y + box.height - margin - height, width, height };
-}
-
-/** The print shop's safe margin in output px (0 without one). */
-function safeInset(plan: ExportPlan): number {
-  return plan.margins ? Math.round((PRINT_SHOP.safeMm / 25.4) * plan.dpi) : 0;
-}
-
 interface Session {
   renderer: MapRenderer | null;
   encoder: StreamEncoder | null;
@@ -251,8 +230,6 @@ async function paintBand(
   session: Session,
   extras: {
     stickers: Parameters<typeof paintStickers>[1];
-    logo: HTMLImageElement | null;
-    paperWidthMm: number;
     marks: readonly PixelRect[];
     onTile: () => void;
   },
@@ -293,18 +270,6 @@ async function paintBand(
       // oxlint-disable-next-line no-await-in-loop -- tiles share one offscreen map: one at a time
       await session.renderer.renderTile(tile, ctx, top0);
       extras.onTile();
-    }
-    if (extras.logo) {
-      const aspect = extras.logo.naturalHeight / Math.max(1, extras.logo.naturalWidth) || 23 / 88;
-      const r = logoRect(plan, extras.paperWidthMm, aspect);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(plan.mapTrim.x, plan.mapTrim.y - top0, plan.mapTrim.width, plan.mapTrim.height);
-      ctx.clip();
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(extras.logo, r.x, r.y - top0, r.width, r.height);
-      ctx.restore();
     }
   }
   onPoster(() => {
@@ -349,16 +314,8 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
   report('prepare', 0, 'Loading fonts and images');
 
   // The frame, exactly as the screen computes it (no stand-in text).
-  // A Mapbox map only with a token Mapbox accepted (cached from the screen's check): a revoked
-  // token prints the fallback color and no Mapbox credit, as the screen shows it.
-  const rawToken = options.mapboxToken ?? null;
-  const token =
-    doc.basemap.kind === 'mapbox' && rawToken
-      ? usableMapboxToken(rawToken, await checkMapboxToken(rawToken))
-      : rawToken;
   const mapBackground = basemapBackground(doc.basemap, doc.palette.paper);
-  const mapCredit =
-    doc.basemap.kind === 'mapbox' && !token ? null : basemapAttribution(doc.basemap);
+  const mapCredit = basemapAttribution(doc.basemap);
   const screenFrame = computeFrame(doc, {
     mapBackground,
     mapAttribution: mapCredit,
@@ -412,7 +369,6 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
             poster: doc,
             plan,
             mapBackground,
-            mapboxToken: token,
             // Stickers and cards over the map, as on screen: labels keep out from under them.
             labelObstacles: labelObstacles(frame, doc.stickers, plan.cssWidth / 1000),
             lanes: options.lanes,
@@ -426,7 +382,6 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
       signal,
     });
 
-    const paperWidthMm = paperMm(paper, doc.layout.orientation).width;
     const marks = cropMarks(plan);
     const ctx = session.band;
     const encoder = session.encoder;
@@ -448,8 +403,6 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
       // oxlint-disable-next-line no-await-in-loop -- bands share one canvas: one at a time, in order
       await paintBand(ctx, band, plan, fitted, session, {
         stickers,
-        logo: session.renderer?.logo() ?? null,
-        paperWidthMm,
         marks,
         onTile: () => {
           tilesDone += 1;

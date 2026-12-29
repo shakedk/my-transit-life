@@ -3,7 +3,6 @@
 // The Content Security Policy allows our own origin (pages, scripts, our /api routes, the
 // transit-braid worker and its .wasm) plus the map tile hosts, and nothing else:
 //   - OpenFreeMap (MapLibre street background, keyless)
-//   - Mapbox (only used when a token is set, but allowed always: the policy is static)
 // The browser never calls Transitland: our /api routes do, on the server.
 //
 // Inline scripts: none run without this request's nonce. src/proxy.ts makes a fresh nonce for
@@ -12,12 +11,7 @@
 // layout opts in); static files keep a policy with no inline scripts at all (next.config.ts).
 
 /** Hosts the map libraries fetch styles, tiles, glyphs and sprites from. */
-export const MAP_HOSTS: readonly string[] = [
-  'https://tiles.openfreemap.org',
-  'https://api.mapbox.com',
-  'https://*.tiles.mapbox.com',
-  'https://events.mapbox.com',
-];
+export const MAP_HOSTS: readonly string[] = ['https://tiles.openfreemap.org'];
 
 export interface CspOptions {
   /** `next dev`: React's dev build needs eval for its error overlay and stack traces. */
@@ -54,7 +48,7 @@ export function contentSecurityPolicy({ dev, nonce }: CspOptions): string {
     'img-src': `'self' data: blob: ${maps}`,
     'font-src': "'self'",
     'connect-src': `'self' ${maps}`,
-    // transit-braid's worker is same-origin; MapLibre and Mapbox start blob: workers.
+    // transit-braid's worker is same-origin; MapLibre starts blob: workers.
     'worker-src': "'self' blob:",
     'child-src': "'self' blob:",
     'frame-src': "'none'",
@@ -80,7 +74,7 @@ export interface HeaderOptions {
 export function securityHeaders(options: HeaderOptions): { key: string; value: string }[] {
   const headers = [
     { key: 'X-Content-Type-Options', value: 'nosniff' },
-    // Cross-origin requests (map tiles) get the origin only: Mapbox URL-restricted tokens need it.
+    // Cross-origin requests (map tiles) get the origin only, never the page's path.
     { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
     { key: 'X-Frame-Options', value: 'DENY' },
     { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },

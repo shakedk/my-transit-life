@@ -128,9 +128,6 @@ const STYLE_COLORS: Record<string, MapColors> = {
   bright: { land: '#f8f4f0', road: '#fcd38a', water: '#a0c8f0', park: '#d4e9c3' },
   dark: { land: '#2a2b2d', road: '#45474b', water: '#18212c', park: '#2f3530' },
   fiord: { land: '#45516e', road: '#5f6d8d', water: '#2f3a52', park: '#4a5873' },
-  'mapbox/light-v11': { land: '#f4f4f2', road: '#ffffff', water: '#d4dde5', park: '#eaefe6' },
-  'mapbox/dark-v11': { land: '#232527', road: '#3b3e42', water: '#141a21', park: '#272c27' },
-  'mapbox/streets-v12': { land: '#f3efe7', road: '#ffffff', water: '#9ccbf2', park: '#c9e6b3' },
 };
 
 /** A tiny stylized map in a background's colors. */
@@ -148,8 +145,7 @@ export function MapPreview({ basemap }: { basemap: Basemap }) {
       </svg>
     );
   }
-  const key = basemap.kind === 'openfreemap' ? basemap.style : basemap.styleId;
-  const c = STYLE_COLORS[key] ?? STYLE_COLORS['positron'];
+  const c = STYLE_COLORS[basemap.style] ?? STYLE_COLORS['positron'];
   if (!c) return null;
   return (
     <svg
@@ -182,17 +178,12 @@ export function basemapName(basemap: Basemap, fallback: string): string {
     bright: 'Bright',
     dark: 'Dark',
     fiord: 'Fiord',
-    'mapbox/light-v11': 'Mapbox Light',
-    'mapbox/dark-v11': 'Mapbox Dark',
-    'mapbox/streets-v12': 'Mapbox Streets',
   };
-  const key = basemap.kind === 'openfreemap' ? basemap.style : basemap.styleId;
-  return names[key] ?? fallback;
+  return names[basemap.style] ?? fallback;
 }
 
 export function sameBasemapChoice(a: Basemap, b: Basemap): boolean {
   if (a.kind !== b.kind) return false;
   if (a.kind === 'openfreemap' && b.kind === 'openfreemap') return a.style === b.style;
-  if (a.kind === 'mapbox' && b.kind === 'mapbox') return a.styleId === b.styleId;
   return true;
 }

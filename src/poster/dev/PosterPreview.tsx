@@ -12,7 +12,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { OPENFREEMAP_STYLES, type Basemap, type Poster, type Sticker } from '@/domain/poster';
-import { basemapChoices, mapboxToken } from '@/map/basemaps';
+import { basemapChoices } from '@/map/basemaps';
 import {
   fitPosterView,
   LAYOUTS,
@@ -29,10 +29,8 @@ import { showcase } from './showcases';
 function basemapFor(name: string | null, current: Basemap): Basemap {
   if (!name || name === 'plain')
     return current.kind === 'plain' ? current : { kind: 'plain', color: '#ece8df' };
-  const choice = basemapChoices(mapboxToken()).find((c) =>
-    name === 'mapbox'
-      ? c.basemap.kind === 'mapbox'
-      : c.basemap.kind === 'openfreemap' && c.basemap.style === name,
+  const choice = basemapChoices().find(
+    (c) => c.basemap.kind === 'openfreemap' && c.basemap.style === name,
   );
   if (choice) return choice.basemap;
   const style = OPENFREEMAP_STYLES.find((s) => s === name);
@@ -125,7 +123,6 @@ function Single({ params, layout }: { params: PreviewParams; layout: RenderLayou
       stickerImages={images}
       fit="contain"
       className={params.shot ? styles.shot : styles.single}
-      mapboxToken={mapboxToken()}
       onMapStatus={setStatus}
       onSelect={(s) => {
         setSelection(s);
