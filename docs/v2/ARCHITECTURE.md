@@ -6,8 +6,8 @@ may import what, how data flows, and who owns which files in phase 2.
 ## 1. Stack and commands
 
 Next.js 16 (App Router, Turbopack) · React 19 · TypeScript 7 strict · zod 4 · deck.gl 9.4 ·
-transit-braid + transit-braid-deck 0.1.2 · MapLibre GL 6 (OpenFreeMap) · Mapbox GL 3 (optional) ·
-zustand 5 · idb-keyval 6 · @fontsource open fonts · @cantoo/pdf-lib (export, phase 3).
+transit-braid + transit-braid-deck 0.1.2 · MapLibre GL 6 (OpenFreeMap) · zustand 5 ·
+idb-keyval 6 · @fontsource open fonts · @cantoo/pdf-lib (export, phase 3).
 Tooling as in transit-braid: pnpm 12, oxlint (type-aware, warnings denied), oxfmt, Vitest
 (Node + Chromium browser mode), Playwright, lefthook, gitleaks, zizmor, GitHub Actions.
 
@@ -49,7 +49,7 @@ src/
     api/                      [A] route handlers: the Transitland proxy
   server/            [A] server-only code: Transitland client, cache, rate limit, key access
   data/              [A] client data: providers (sample + live), hooks, to-poster conversion
-  map/               [B] deck.gl + basemaps (plain / OpenFreeMap / Mapbox), BraidLayer, stops, labels
+  map/               [B] deck.gl + basemaps (plain / OpenFreeMap), BraidLayer, stops, labels
   poster/            [B] PosterView, layouts (pure geometry), title/attribution, sticker drawing
   editor/            [C] app shell, pickers, style + stickers panels, store, undo/redo,
                          IndexedDB persistence, JSON import/export
@@ -77,7 +77,7 @@ Imports go one way. A cycle or an arrow against this table is a bug.
 | `server` [A]        | `domain`, Node/Web APIs                                                     | React, `data`, `map`, `poster`, `editor`               |
 | `app/api` [A]       | `domain`, `server`                                                          | client code                                            |
 | `data` [A]          | `domain`, React (hooks)                                                     | `server` (it holds the key), `map`, `poster`, `editor` |
-| `map`, `poster` [B] | `domain`, deck.gl, transit-braid(-deck), maplibre-gl, mapbox-gl             | `data`, `editor`, `server`                             |
+| `map`, `poster` [B] | `domain`, deck.gl, transit-braid(-deck), maplibre-gl                        | `data`, `editor`, `server`                             |
 | `editor` [C]        | `domain`, `data` (public entry points), `poster/PosterView`, `map/basemaps` | `server`, deck.gl/map libraries directly               |
 | `app` pages [C]     | `editor`, `domain`                                                          | `server`                                               |
 
@@ -92,7 +92,7 @@ Rules that follow from it:
   handler inputs through zod. Never cast `JSON.parse` output to a type.
 - **Server-only stays server-only:** `TRANSITLAND_API_KEY` is read in `src/server` and used only
   by `src/app/api` route handlers. It is never `NEXT_PUBLIC_`, never logged, never in a response.
-- Browser-only libraries (deck.gl, MapLibre, Mapbox, transit-braid's worker) load in client
+- Browser-only libraries (deck.gl, MapLibre, transit-braid's worker) load in client
   components, behind `next/dynamic(..., { ssr: false })`, created in `useEffect` and cleaned up
   (`deck.finalize()`, `map.remove()`) on unmount.
 - Styling: CSS Modules (`*.module.css`) beside the component; global tokens in
@@ -118,7 +118,7 @@ Rules that follow from it:
                                                           ▼
                                      src/poster/PosterView.tsx (layout boxes in poster units)
                                                           │
-                                     src/map: basemap (plain Deck | MapLibre+OpenFreeMap | Mapbox)
+                                     src/map: basemap (plain Deck | MapLibre+OpenFreeMap)
                                               + deck layers: BraidLayer (routes side by side),
                                                 stop dots snapped to the lanes, labels, stickers
                                                           │
@@ -130,11 +130,10 @@ Picking a route (C) runs: `provider.getRouteGeometry(id)` and `provider.listStop
 
 ## 5. The contract in short (`src/domain`)
 
-- **Poster** (`poster.ts`): `schemaVersion: 1`, id/name/dates, `network` (source, Onestop id,
+- **Poster** (`poster.ts`): `schemaVersion: 3`, id/name/dates, `network` (source, Onestop id,
   name, attribution), `routes` (key, Onestop id, names, mode, color, MultiLineString geometry),
   `stops` (key, name, position, routeIds, dot style or null, label text/visible/offset/anchor),
-  `basemap` (`plain` color | `openfreemap` style | `mapbox` styleId; tiled kinds carry a
-  `fallbackColor`), `layout` (id, paper A4..A0, orientation), `palette`, `fonts` (title, body),
+  `basemap` (`plain` color | `openfreemap` style with a `fallbackColor`), `layout` (id, paper A4..A0, orientation), `palette`, `fonts` (title, body),
   `text` (title, subtitle), `style` (line width, gap, default dot, label size), `stickers`
   (builtin id or upload asset ref, x/y/size/rotation) and `view` (center, zoom, bearing).
   Caps: 30 routes, 1,000 stops, 100 stickers, 1,000,000 points, string lengths (`POSTER_LIMITS`).
@@ -202,20 +201,20 @@ props/params). Placeholders compile today, so every branch builds from the start
 - **Owns:** `src/map/**`, `src/poster/**`, `e2e/map.spec.ts`.
 - **Entry points (placeholders now):**
   - `src/poster/PosterView.tsx`: `PosterView(props: PosterViewProps)`, `PosterSelection`
-  - `src/map/basemaps.ts`: `mapboxToken()`, `basemapChoices(token)`, `BasemapChoice`
+  - `src/map/basemaps.ts`: `basemapChoices()`, `BasemapChoice`
 - **Builds** (read the scratchpad `reports/braid-integration.md` first):
   - `PosterView`: paper and layout (`classic`, `full-bleed`, `framed`) from a pure
     `src/poster/layouts.ts` that returns boxes in poster units, so phase 3's export paints from
     the same boxes.
   - The map, client-only. Plain background: a standalone deck.gl `Deck`. OpenFreeMap: MapLibre GL
     with `MapboxOverlay({ interleaved: false })` (deck 9.4's interleaved mode breaks with
-    MapLibre 6). Mapbox: only with a token, else the `fallbackColor`.
+    MapLibre 6).
   - One `BraidLayer` per poster: one LineString per route (the longest part), a stable layer id,
     memoized `data` and `stations`, `getColor` from the poster.
   - Stop dots snapped to the lanes (subclass `BraidLayer`, read `state.result`) with the poster's
     dot styles; labels with offsets; stickers (built-in via `builtinStickerUrl`, uploads via a
     bitmap the editor passes in a prop B adds).
-  - Attribution: OpenStreetMap/OpenFreeMap, Mapbox, and the network's `attribution`.
+  - Attribution: OpenStreetMap/OpenFreeMap and the network's `attribution`.
 - **Tests:** Node tests for layouts and the routes-to-braid step; Chromium browser tests
   (`*.browser.test.tsx`) that render `PosterView` with `PLAIN_BASEMAP`; `e2e/map.spec.ts` on the
   plain background (the fixture blocks tile hosts).

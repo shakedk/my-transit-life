@@ -351,3 +351,9 @@ Decision, then why. How each was built is in the sections below.
 - The Mapbox code, the `mapbox-gl` package and saved Mapbox posters are removed or moved to OpenFreeMap in the next round. Why: small PRs; go-live does not wait.
 - OpenFreeMap: commercial use is allowed (openfreemap.org FAQ). Prints carry "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" (OpenMapTiles and OpenStreetMap parts required). One A0 export at 300 dpi loads about 10–16 vector tiles (about 1 MB), far under the terms' 3,000 tiles and 50 MB per download. The terms do not mention selling prints; the owner chose not to ask.
 
+## Mapbox removed · 2026-12-29
+
+- The Mapbox code, the `mapbox-gl` package, the unused `@deck.gl/mapbox` package and `NEXT_PUBLIC_MAPBOX_TOKEN` are gone. Backgrounds are `plain` and `openfreemap` only. The CSP allows only the OpenFreeMap tile host. Why: Mapbox's self-serve terms forbid export, print and sale, and the product sells printed posters ("Mapbox dropped" above).
+- Poster schema version 3 has no `mapbox` basemap. Opening a version 2 file moves a Mapbox background to OpenFreeMap: `mapbox/light-v11` → `positron`, `mapbox/dark-v11` → `dark`, `mapbox/streets-v12` → `liberty`, any other style → `positron`. It keeps `fallbackColor` and `labels` and gets no `tone`, so the style's default applies. Why: the closest look per style; a saved poster still opens, and a file never fails only because of its background.
+- A version 3 file with a `mapbox` basemap is invalid. Why: only an old file can hold one, and the migration handles those.
+- `Referrer-Policy: strict-origin-when-cross-origin` stays. Why: it is a sane default (tile hosts get the origin, never the page's path); Mapbox's URL-restricted tokens no longer matter.
