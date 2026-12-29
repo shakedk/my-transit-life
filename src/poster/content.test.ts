@@ -1,3 +1,4 @@
+import { TRANSITLAND_CREDIT } from '@/domain/network';
 import { describe, expect, it } from 'vitest';
 import type { PosterNetwork } from '@/domain/poster';
 import {
@@ -131,6 +132,18 @@ describe('networkCredit', () => {
       routes: [routeOf(bvg, 'u'), routeOf(sbahn, 's')],
     });
     expect(networkCredit(same)).toBe('Data: DELFI, CC BY 4.0');
+  });
+
+  it('says the Transitland credit once, at the end', () => {
+    const u = credit(`Data: DELFI, CC BY 4.0. ${TRANSITLAND_CREDIT}`, 'BVG');
+    const s = credit(`Data: S-Bahn feed, CC BY 4.0. ${TRANSITLAND_CREDIT}`, 'SBahn');
+    const both = tinyPoster({ networks: [u, s], routes: [routeOf(u, 'u'), routeOf(s, 's')] });
+    expect(networkCredit(both)).toBe(
+      `Data: DELFI, CC BY 4.0. · Data: S-Bahn feed, CC BY 4.0. ${TRANSITLAND_CREDIT}`,
+    );
+    const one = tinyPoster({ networks: [u], routes: [routeOf(u, 'u')] });
+    // One network: the same text as its own credit.
+    expect(networkCredit(one)).toBe(`Data: DELFI, CC BY 4.0. ${TRANSITLAND_CREDIT}`);
   });
 
   it('credits only the networks with routes on the poster', () => {

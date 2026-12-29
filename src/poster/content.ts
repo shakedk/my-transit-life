@@ -1,6 +1,7 @@
 // The words a layout prints besides the title: the line-number badge, the facts line and the
 // credits. Pure, from the poster document alone.
 
+import { TRANSITLAND_CREDIT } from '@/domain/network';
 import { hasRoutesOf, isStopVisible, type Poster, type PosterNetwork } from '@/domain/poster';
 import { graphemes } from './fit-frame';
 
@@ -93,12 +94,17 @@ export function creditedNetworks(poster: Pick<Poster, 'networks' | 'routes'>): P
  * the export and the text fitting all use this, through posterAttribution.
  */
 export function networkCredit(poster: Pick<Poster, 'networks' | 'routes'>): string {
-  const texts = creditedNetworks(poster).map((network) =>
-    network.attribution?.trim()
-      ? network.attribution.trim()
-      : `Transit data: ${network.name}, via Transitland`,
-  );
-  return [...new Set(texts)].join(' · ');
+  // Every live credit ends with the Transitland credit: print it once, at the end.
+  let viaTransitland = false;
+  const texts = creditedNetworks(poster).map((network) => {
+    const own = network.attribution?.trim();
+    if (!own) return `Transit data: ${network.name}, via Transitland`;
+    if (!own.endsWith(TRANSITLAND_CREDIT)) return own;
+    viaTransitland = true;
+    return own.slice(0, -TRANSITLAND_CREDIT.length).trim();
+  });
+  const joined = [...new Set(texts.filter(Boolean))].join(' · ');
+  return viaTransitland ? `${joined} ${TRANSITLAND_CREDIT}`.trim() : joined;
 }
 
 /** The credit line: the data credit (networkCredit) and the map's, joined. */
