@@ -357,3 +357,11 @@ Decision, then why. How each was built is in the sections below.
 - Poster schema version 3 has no `mapbox` basemap. Opening a version 2 file moves a Mapbox background to OpenFreeMap: `mapbox/light-v11` → `positron`, `mapbox/dark-v11` → `dark`, `mapbox/streets-v12` → `liberty`, any other style → `positron`. It keeps `fallbackColor` and `labels` and gets no `tone`, so the style's default applies. Why: the closest look per style; a saved poster still opens, and a file never fails only because of its background.
 - A version 3 file with a `mapbox` basemap is invalid. Why: only an old file can hold one, and the migration handles those.
 - `Referrer-Policy: strict-origin-when-cross-origin` stays. Why: it is a sane default (tile hosts get the origin, never the page's path); Mapbox's URL-restricted tokens no longer matter.
+
+## Data terms · 2026-12-29
+
+- Every live credit ends "Via Transitland (transit.land/terms)." Why: Transitland's terms (updated 2025-05-09) ask for the name "Transitland" and, in print, the URL of https://www.transit.land/terms, clearly visible. Posters saved before this keep their old credit until their network loads again.
+- The daily budget stays 300. Why: the owner's key is on Pay As You Go (commercial use; 10,000 REST calls a month included, then billed per 1,000). The free Explorer plan is non-commercial (5,000 a month), so it cannot serve the shop.
+- Server caches of Transitland answers (hours) and the CDN `s-maxage` stay. Why: Interline's Terms of Service (interline.io/legal/terms) license the content to integrate into apps and to "create and distribute maps … for use by your end users"; they forbid making it available standalone or in a competing service, and say nothing against caching. Our cache serves it only inside the app.
+- Before the shop launches: an end-user Terms of Use that disclaims our data suppliers' liability (Interline's terms require it), a Privacy Policy, and a check of each feed's license flags (commercial use, derived products). Why: the terms make each feed's license our job.
+

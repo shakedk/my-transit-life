@@ -27,9 +27,10 @@ export const CLIENT_UPSTREAM_LIMIT: BucketLimit = { capacity: 60, refillPerSecon
 export const GLOBAL_UPSTREAM_LIMIT: BucketLimit = { capacity: 60, refillPerSecond: 1 };
 
 /**
- * Upstream calls per UTC day when TRANSITLAND_DAILY_BUDGET is not set. Transitland's free
- * Explorer plan allows 10,000 REST queries a month (transit.land plans page, 2026-12): 300 a day
- * stays under it for a 31-day month, with room for the odd manual test.
+ * Upstream calls per UTC day when TRANSITLAND_DAILY_BUDGET is not set. Transitland's Pay As You
+ * Go plan (the one for commercial use) includes 10,000 REST queries a month, then bills per 1,000
+ * (transit.land/llms.txt, 2026-12): 300 a day stays under it for a 31-day month, with room for
+ * the odd manual test. The free Explorer plan is non-commercial and allows only 5,000.
  */
 export const DEFAULT_DAILY_BUDGET = 300;
 

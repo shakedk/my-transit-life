@@ -39,14 +39,17 @@ const MAX_ATTRIBUTION = 500;
 /** Most networks one search returns. */
 export const MAX_SEARCH_RESULTS = 50;
 
-/** The credit for Transitland itself, added to every live network's attribution. */
-export const TRANSITLAND_CREDIT = 'Via Transitland (transit.land).';
+/**
+ * The credit for Transitland itself, added to every live network's attribution. Its terms ask
+ * for the name and, in print, the URL of its terms page (https://www.transit.land/terms).
+ */
+export const TRANSITLAND_CREDIT = 'Via Transitland (transit.land/terms).';
 
 /** Added to a credit we could not complete, so the poster itself tells its reader to check. */
 export const LICENSE_CHECK_NOTE = 'Check the data license before printing:';
 
 /** Until the feeds' licenses are read (getNetwork), search results carry this credit. */
-export const GENERIC_ATTRIBUTION = `Transit data from the operator's open data feeds, via Transitland (transit.land). ${LICENSE_CHECK_NOTE} https://www.transit.land`;
+export const GENERIC_ATTRIBUTION = `Transit data from the operator's open data feeds, via Transitland (transit.land/terms). ${LICENSE_CHECK_NOTE} https://www.transit.land`;
 
 // --- Small helpers -----------------------------------------------------------------------------
 
