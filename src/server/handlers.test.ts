@@ -288,6 +288,46 @@ describe('with a key (fake Transitland)', () => {
   });
 });
 
+describe('requests from other sites', () => {
+  it('refuses cross-site and same-site requests before any limit or upstream call', async () => {
+    const { context, calls } = liveContext();
+    for (const site of ['cross-site', 'same-site']) {
+      // oxlint-disable-next-line no-await-in-loop -- one after the other, like a script would
+      const response = await handleNetworks(
+        get('/api/networks?search=BVG', { 'sec-fetch-site': site }),
+        context,
+      );
+      // oxlint-disable-next-line no-await-in-loop -- part of the same step
+      const message = await expectError(response, 403, 'invalid-input');
+      expect(message).toBe('Only this site can use this API.');
+      expect(response.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    }
+    expect(calls()).toBe(0);
+  });
+
+  it('answers our own pages, typed URLs and clients that send no Sec-Fetch-Site', async () => {
+    const { context } = liveContext();
+    for (const headers of [{ 'sec-fetch-site': 'same-origin' }, { 'sec-fetch-site': 'none' }, {}]) {
+      // oxlint-disable-next-line no-await-in-loop -- one after the other, like a script would
+      const response = await handleNetworks(get('/api/networks?search=BVG', headers), context);
+      expect(response.status).toBe(200);
+    }
+  });
+
+  it('marks every answer same-origin only (Cross-Origin-Resource-Policy)', async () => {
+    const { context } = liveContext();
+    const answers = [
+      await handleNetworks(get('/api/networks?search=BVG'), context),
+      await handleNetworks(get('/api/networks?search=x'), context),
+      handleStatus(context),
+    ];
+    expect(answers.map((r) => r.status)).toEqual([200, 400, 200]);
+    for (const response of answers) {
+      expect(response.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    }
+  });
+});
+
 describe('rate limit per client', () => {
   it('answers 429 with Retry-After after a burst, per address', async () => {
     const context = noKey();
