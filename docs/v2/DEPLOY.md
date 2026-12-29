@@ -6,7 +6,11 @@ settings and the environment. Values set in the Firebase console win over that f
 
 ## Set-up (done 2026-12-29)
 
-The backend exists: ID `transit-life`, region `europe-west4` (the closest App Hosting region to
+**Offline since 2026-12-29.** The backend was deleted to make more changes before launch. The
+secret, the GitHub app and the Blaze plan stay. To go live again, do steps 2 and 3 below (the
+secret exists, so skip step 1).
+
+The backend had: ID `transit-life`, region `europe-west4` (the closest App Hosting region to
 Israel; there is no `me-west1`), runtime `nodejs24`, repo `shakedk/my-transit-life`, root `/`,
 live branch `main`, automatic rollouts on. URL:
 `https://transit-life--transitlife-67250.europe-west4.hosted.app`. The project is on the Blaze
