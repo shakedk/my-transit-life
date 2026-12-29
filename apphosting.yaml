@@ -18,15 +18,6 @@ env:
     availability:
       - RUNTIME
 
-  # Public by design (pk.…, restricted to the production domains in Mapbox), but kept in
-  # Secret Manager so no token is in git. Next inlines it at build time; the start-up check
-  # (src/server/env.ts) reads it at run time.
-  - variable: NEXT_PUBLIC_MAPBOX_TOKEN
-    secret: mapbox-public-token
-    availability:
-      - BUILD
-      - RUNTIME
-
   # App Hosting puts a CDN and Google load balancers in front of Cloud Run; their number is not
   # documented, so no X-Forwarded-For hop count is trusted yet and every client shares one
   # rate-limit bucket. Check the headers after the first rollout (DEPLOY.md).

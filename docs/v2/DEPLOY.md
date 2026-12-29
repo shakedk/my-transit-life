@@ -9,34 +9,28 @@ settings and the environment. Values set in the Firebase console win over that f
 App Hosting needs the Blaze (pay as you go) plan. With `minInstances: 0` there is no cost
 while nobody uses the app.
 
-1. **Names.** Choose the backend ID (for example `transit-life`) and the region (the one closest
-   to the users that the console offers). The backend's URL will be
-   `https://<backend>--transitlife-67250.<region>.hosted.app`; the console confirms it in step 4.
+1. **Names.** Backend ID `transit-life`, region `me-west1` (Tel Aviv). The backend's URL will
+   be `https://transit-life--transitlife-67250.me-west1.hosted.app`.
 
-2. **Production Mapbox token.** In Mapbox, make a new public token ("TransitLife Prod"). Restrict
-   it to the backend's URL, and later also to the custom domain. Do not use the dev token: it
-   allows only localhost.
-
-3. **Secrets.** Run these in the repo, signed in to the Firebase CLI:
+2. **Secret.** Run this in the repo, signed in to the Firebase CLI, and paste the Transitland key:
 
    ```sh
-   firebase apphosting:secrets:set transitland-api-key   # the Transitland key
-   firebase apphosting:secrets:set mapbox-public-token   # the token from step 2
+   firebase apphosting:secrets:set transitland-api-key
    ```
 
-4. **Backend.** Firebase console → App Hosting → Create backend, with the names from step 1:
+3. **Backend.** Firebase console → App Hosting → Create backend, with the names from step 1:
    - Repository `shakedk/my-transit-life`, root directory `/`, live branch `main`.
    - Automatic rollouts: on (every merge to `main` deploys).
    - Node.js 24 (`package.json` requires 24 or newer).
 
-5. **Access.** Let the backend read the secrets:
+4. **Access.** Let the backend read the secret, then start a rollout from the console (the first
+   one fails without access):
 
    ```sh
-   firebase apphosting:secrets:grantaccess transitland-api-key --backend <backend>
-   firebase apphosting:secrets:grantaccess mapbox-public-token --backend <backend>
+   firebase apphosting:secrets:grantaccess transitland-api-key --backend transit-life
    ```
 
-   Then start a rollout from the console (the first one fails without access).
+No Mapbox token: production has no Mapbox backgrounds (DECISIONS, "Mapbox dropped").
 
 ## Check after the first rollout
 
@@ -45,7 +39,7 @@ while nobody uses the app.
 - The browser console shows no Content-Security-Policy errors. The nonce comes from
   `src/proxy.ts`, and Firebase says Next's proxy is not yet the same on every host.
 - The build log shows pnpm 12 (from `packageManager`) and `pnpm install --frozen-lockfile`.
-- A Mapbox background draws on the hosted URL.
+- The OpenFreeMap backgrounds draw on the hosted URL, and no Mapbox background is offered.
 
 ## Open
 
