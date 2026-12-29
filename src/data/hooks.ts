@@ -9,12 +9,24 @@
 //   useRoutes(networkId)    a network's routes, sorted for display, with their cities if known
 //   useStops(routeId)       a route's stops in order along it
 //   useLiveStatus()         'checking' | 'available' | 'unavailable' | 'unreachable'
+//   usePlaces(text)         places for a search (debounced), with the credit to show; idle under
+//                           2 characters; `notice` says when place search is off
+//   useAreaSystems(bbox)    transit systems in the map area (debounced; one request per 0.01°
+//                           grid cell), local first; idle while null; `notice` when live is off
 //
 // Every hook takes an optional `{ provider }` (tests pass their own); by default it is
 // getNetworkProvider(). `{ retry }` is a counter: bump it (a "Try again" button) to load again.
 
 import { useCallback, useEffect, useState } from 'react';
+import {
+  formatBbox,
+  roundBboxOutward,
+  type AreaSystem,
+  type Bbox,
+  type Place,
+} from '@/domain/area';
 import { NetworkError, type NetworkSummary, type StopSummary } from '@/domain/network';
+import { normalizePlaceSearch } from './live-provider';
 import {
   getNetworkProvider,
   type AppNetworkProvider,
@@ -39,8 +51,10 @@ export interface HookOptions {
   retry?: number;
 }
 
-/** How long useNetworks waits after the last keystroke before searching. */
+/** How long useNetworks and usePlaces wait after the last keystroke before searching. */
 export const SEARCH_DEBOUNCE_MS = 250;
+/** How long useAreaSystems waits after the map stops moving before asking. */
+export const AREA_DEBOUNCE_MS = 400;
 
 const IDLE: AsyncState<never> = { status: 'idle' };
 const LOADING: AsyncState<never> = { status: 'loading' };
@@ -171,4 +185,60 @@ export function useLiveStatus(options: HookOptions = {}): LiveStatus | 'checking
   const state = useAsync('live', load);
   if (state.status === 'success') return state.data;
   return state.status === 'error' ? 'unreachable' : 'checking';
+}
+
+/** Places found, and the credit to show with them (null for the built-in sample places). */
+export interface PlaceResults {
+  places: Place[];
+  attribution: string | null;
+}
+
+/** Places for `text` (debounced), or idle under 2 characters. */
+export function usePlaces(
+  text: string,
+  options: HookOptions & { lang?: string } = {},
+): AsyncState<PlaceResults> {
+  const provider = options.provider ?? getNetworkProvider();
+  const query = normalizePlaceSearch(text);
+  const { lang } = options;
+  const load = useCallback(
+    async (signal: AbortSignal): Promise<Loaded<PlaceResults>> => {
+      const { places, attribution, notice } = await provider.searchPlaces(query, {
+        signal,
+        ...(lang ? { lang } : {}),
+      });
+      return { data: { places, attribution }, notice };
+    },
+    [provider, query, lang],
+  );
+  const key = query.length < 2 ? null : `${lang ?? '-'} ${query.toLowerCase()}`;
+  return useAsync(attempt(key, options.retry), load, SEARCH_DEBOUNCE_MS);
+}
+
+/**
+ * The transit systems in the map area `bbox` (debounced), local first, or idle while null.
+ * Views inside the same 0.01° grid cells share one request (the first view in those cells is
+ * the one sent; the server rounds it to the same cells). A bad or too big area is an error state
+ * whose message says so (zoom in).
+ */
+export function useAreaSystems(
+  bbox: Bbox | null,
+  options: HookOptions = {},
+): AsyncState<AreaSystem[]> {
+  const provider = options.provider ?? getNetworkProvider();
+  const key = bbox ? formatBbox(roundBboxOutward(bbox)) : null;
+  // The view to send for this key, kept while the key stays the same, so a new array for the
+  // same cells does not start a new request.
+  const [sent, setSent] = useState({ key, bbox });
+  if (sent.key !== key) setSent({ key, bbox });
+  const view = sent.key === key ? sent.bbox : bbox;
+  const load = useCallback(
+    async (signal: AbortSignal): Promise<Loaded<AreaSystem[]>> => {
+      if (!view) return { data: [] };
+      const { systems, notice } = await provider.getAreaSystems(view, { signal });
+      return { data: systems, notice };
+    },
+    [provider, view],
+  );
+  return useAsync(attempt(key, options.retry), load, AREA_DEBOUNCE_MS);
 }

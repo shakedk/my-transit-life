@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { lonLatSchema } from './geo';
 import { networkIdSchema } from './ids';
-import { ROUTE_MODES, routeModeSchema } from './network';
+import { networkSourceSchema, ROUTE_MODES, routeModeSchema } from './network';
 
 /** A bounding box in degrees: west, south, east, north (GeoJSON order). */
 export type Bbox = readonly [west: number, south: number, east: number, north: number];
@@ -82,9 +82,10 @@ export const MAX_AREA_SYSTEMS = 40;
 
 const name = z.string().max(200);
 
-/** A transit system (a Transitland operator) that runs in the area. */
+/** A transit system (a Transitland operator, or a sample network) that runs in the area. */
 export const areaSystemSchema = z.object({
-  source: z.literal('transitland'),
+  /** /api/area sends only 'transitland'; the sample provider answers 'sample'. */
+  source: networkSourceSchema,
   /** Its network id: open it with listRoutes. */
   id: networkIdSchema,
   name,

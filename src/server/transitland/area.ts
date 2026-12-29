@@ -22,8 +22,8 @@
 // area covers more of the view first (in steps of 10 %), then by name.
 
 import { type AreaSystem, type Bbox, MAX_AREA_SYSTEMS, type SystemScope } from '@/domain/area';
-import { routeModeFromGtfs, type RouteMode } from '@/domain/network';
-import { toNetworkSummary, MODE_ORDER } from './normalize';
+import { MODE_ORDER, routeModeFromGtfs, type RouteMode } from '@/domain/network';
+import { toNetworkSummary } from './normalize';
 import type { RawOperator } from './schemas';
 
 /** Largest span (km) of a local system: a city and its suburbs. */

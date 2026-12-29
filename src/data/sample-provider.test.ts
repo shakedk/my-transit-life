@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NetworkError } from '@/domain/network';
-import { createSampleProvider, isSampleNetworkId, type SampleLoader } from './sample-provider';
+import {
+  createSampleProvider,
+  isSampleNetworkId,
+  SAMPLE_PLACES,
+  type SampleLoader,
+} from './sample-provider';
 import { BVG_SAMPLE, diskSampleProvider, loadSampleFromDisk } from './test-samples';
 
 async function failure(promise: Promise<unknown>): Promise<NetworkError> {
@@ -93,5 +98,44 @@ describe('sample provider', () => {
     controller.abort();
     const call = diskSampleProvider().listRoutes(BVG_SAMPLE, { signal: controller.signal });
     await expect(call).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('sample provider: the place picker', () => {
+  it("finds the samples' cities by the start of their name, case and accents ignored", async () => {
+    const provider = diskSampleProvider();
+    expect(await provider.searchPlaces('ber')).toEqual([SAMPLE_PLACES[0]]);
+    expect(await provider.searchPlaces(' BÉRLIN ')).toEqual([SAMPLE_PLACES[0]]);
+    expect(await provider.searchPlaces('b')).toEqual([]);
+    expect(await provider.searchPlaces('erlin')).toEqual([]);
+    // The sample city's box contains the sample network's routes.
+    const [west, south, east, north] = SAMPLE_PLACES[0]!.bbox!;
+    const [system] = await provider.listAreaSystems([west, south, west + 1, south + 0.5]);
+    expect(system?.id).toBe(BVG_SAMPLE);
+    expect(east - west).toBeLessThan(1);
+    expect(north - south).toBeLessThan(1);
+  });
+
+  it('lists the sample network as a local system when its routes reach the area', async () => {
+    const systems = await diskSampleProvider().listAreaSystems([13.35, 52.49, 13.45, 52.54]);
+    expect(systems).toEqual([
+      {
+        source: 'sample',
+        id: BVG_SAMPLE,
+        name: 'Berliner Verkehrsbetriebe',
+        shortName: 'BVG',
+        modes: ['subway', 'tram', 'bus'],
+        scope: 'local',
+        place: 'Berlin, Germany',
+      },
+    ]);
+  });
+
+  it('lists nothing elsewhere, and refuses a bad area', async () => {
+    const provider = diskSampleProvider();
+    expect(await provider.listAreaSystems([-74.05, 40.7, -73.95, 40.8])).toEqual([]);
+    const error = await failure(provider.listAreaSystems([13, 52, 15, 53]));
+    expect(error.code).toBe('invalid-input');
+    expect(error.message).toContain('too big');
   });
 });

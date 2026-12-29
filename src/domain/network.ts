@@ -39,6 +39,22 @@ export const ROUTE_MODES = [
 export const routeModeSchema = z.enum(ROUTE_MODES);
 export type RouteMode = z.infer<typeof routeModeSchema>;
 
+/** Display order of modes in route and system lists: rail first, then road, then the rest. */
+export const MODE_ORDER: readonly RouteMode[] = [
+  'subway',
+  'rail',
+  'monorail',
+  'tram',
+  'cable-tram',
+  'trolleybus',
+  'bus',
+  'coach',
+  'ferry',
+  'funicular',
+  'aerial-lift',
+  'other',
+];
+
 /** Most results one list call returns (an operator can have hundreds of routes). */
 export const MAX_LIST_RESULTS = 2000;
 const name = z.string().max(200);
