@@ -16,6 +16,7 @@ export const UPSTREAM_PARAMS = [
   'operator_onestop_id',
   'feed_onestop_id',
   'include_geometry',
+  'bbox',
 ] as const;
 export type UpstreamParam = (typeof UPSTREAM_PARAMS)[number];
 export type UpstreamParams = Partial<Record<UpstreamParam, string>>;

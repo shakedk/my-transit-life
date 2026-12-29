@@ -2,6 +2,7 @@
 // with no Transitland key (as in CI). src/server/handlers.test.ts covers the behaviour.
 import { describe, expect, it, vi } from 'vitest';
 import { apiErrorSchema } from '@/domain/network';
+import * as area from './area/route';
 import * as network from './network/route';
 import * as networks from './networks/route';
 import * as routeGeometry from './route-geometry/route';
@@ -16,7 +17,7 @@ const get = (path: string) => new Request(`http://localhost${path}`);
 
 describe('/api route files', () => {
   it('are never prerendered', () => {
-    for (const route of [status, networks, network, routes, routeGeometry, stops]) {
+    for (const route of [status, networks, network, routes, routeGeometry, stops, area]) {
       expect(route.dynamic).toBe('force-dynamic');
     }
   });
@@ -31,6 +32,7 @@ describe('/api route files', () => {
     [routes.GET, '/api/routes?network=o-u33d-berlinerverkehrsbetriebe'],
     [routeGeometry.GET, '/api/route-geometry?route=1'],
     [stops.GET, '/api/stops?route=1'],
+    [area.GET, '/api/area?bbox=13.35,52.49,13.45,52.54'],
   ])('answer 503 unavailable (%#)', async (handler, path) => {
     const response = await handler(get(path));
     expect(response.status).toBe(503);

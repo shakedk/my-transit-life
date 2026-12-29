@@ -10,7 +10,9 @@
 //   listRoutes       one per 100 route records (BVG: 6 pages); each page is cached on its own
 //                    for an hour, so a list cut short by the budget resumes where it stopped
 //   getRouteGeometry + listStops   1 together: /routes/{id} has both the shape and the stops
+//   listAreaSystems  one per 100 operators in the box (/operators?bbox=), at most MAX_AREA_PAGES
 
+import { formatBbox, type AreaSystem, type Bbox } from '@/domain/area';
 import {
   NetworkError,
   type NetworkSummary,
@@ -20,6 +22,7 @@ import {
 } from '@/domain/network';
 import { AsyncCache } from '../async-cache';
 import type { UpstreamBudget } from '../upstream-budget';
+import { toAreaSystems } from './area';
 import { bodsHidden, isBodsFeed, isBodsFeedId, isBodsOperator, isBodsRoute } from './bods';
 import type { TransitlandClient, UpstreamParams } from './client';
 import {
@@ -40,6 +43,7 @@ import {
   rawRouteSchema,
   routesEnvelope,
   type RawFeed,
+  type RawOperator,
   type RawRoute,
 } from './schemas';
 
@@ -57,6 +61,7 @@ export const SERVER_TTL_MS = {
   routes: 12 * HOUR,
   routePage: HOUR,
   route: 24 * HOUR,
+  area: 24 * HOUR,
   /** "No such thing" answers, so a bad id can't make us ask again and again. */
   notFound: 10 * MINUTE,
 } as const;
@@ -73,12 +78,15 @@ export const SERVER_CACHE_BYTES = {
   routes: 16 * MB,
   routePages: 16 * MB,
   route: 64 * MB,
+  area: 4 * MB,
 } as const;
 
 /** Route records per page (Transitland's maximum). */
 export const PAGE_SIZE = 100;
 /** Most pages read for one operator: 2,500 route records, far above any real city. */
 export const DEFAULT_MAX_PAGES = 25;
+/** Most pages of operators read for one area: 300 operators, far above any real city. */
+export const MAX_AREA_PAGES = 3;
 /** Most feeds whose license we read for one network. */
 export const MAX_LICENSE_FEEDS = 5;
 
@@ -104,6 +112,11 @@ export interface TransitlandService {
   listRoutes(networkId: string, call?: UpstreamCall): Promise<RouteSummary[]>;
   getRouteGeometry(routeId: string, call?: UpstreamCall): Promise<RouteGeometry>;
   listStops(routeId: string, call?: UpstreamCall): Promise<StopSummary[]>;
+  /**
+   * The systems that run in `bbox` (already checked and rounded: see roundBboxOutward), local
+   * ones first (transitland/area.ts).
+   */
+  listAreaSystems(bbox: Bbox, call?: UpstreamCall): Promise<AreaSystem[]>;
 }
 
 export interface TransitlandServiceOptions {
@@ -162,6 +175,7 @@ export function createTransitlandService(options: TransitlandServiceOptions): Tr
   const routeLists = cache<RouteSummary[]>(SERVER_CACHE_BYTES.routes, SERVER_TTL_MS.routes);
   const routePages = cache<RoutePage>(SERVER_CACHE_BYTES.routePages, SERVER_TTL_MS.routePage);
   const routeDetails = cache<RouteDetail>(SERVER_CACHE_BYTES.route, SERVER_TTL_MS.route);
+  const areas = cache<AreaSystem[]>(SERVER_CACHE_BYTES.area, SERVER_TTL_MS.area);
 
   /** One upstream call, charged to `call`'s client first (a BudgetError when it can't pay). */
   async function upstream(
@@ -221,6 +235,26 @@ export function createTransitlandService(options: TransitlandServiceOptions): Tr
       after = next;
     }
     log(`routes: stopped after ${maxPages} pages`);
+    return records;
+  }
+
+  /** Every operator in the box, page by page (each page charged), at most MAX_AREA_PAGES. */
+  async function areaOperators(call: UpstreamCall, bbox: string): Promise<RawOperator[]> {
+    const records: RawOperator[] = [];
+    let after: number | undefined;
+    for (let page = 0; page < MAX_AREA_PAGES; page++) {
+      const params: UpstreamParams = { bbox, limit: String(PAGE_SIZE) };
+      if (after !== undefined) params.after = String(after);
+      // Each page needs the cursor from the one before.
+      // oxlint-disable-next-line no-await-in-loop
+      const body = operatorsEnvelope.safeParse(await upstream(call, 'operators', params));
+      if (!body.success) throw unreadable();
+      records.push(...parseEach(body.data.operators, rawOperatorSchema));
+      const next = body.data.operators.length === 0 ? null : (body.data.meta?.after ?? null);
+      if (next === null || next === after) return records;
+      after = next;
+    }
+    log(`area: stopped after ${MAX_AREA_PAGES} pages`);
     return records;
   }
 
@@ -300,6 +334,16 @@ export function createTransitlandService(options: TransitlandServiceOptions): Tr
 
     async listStops(routeId, call = NOBODY) {
       return (await routeDetail(call, routeId)).stops;
+    },
+
+    listAreaSystems(bbox, call = NOBODY) {
+      const key = formatBbox(bbox);
+      return areas.get(key, async () => {
+        const operators = await areaOperators(call, key);
+        // The same rule as searchNetworks: BODS-only operators stay hidden (bods.ts).
+        const shown = allowBods ? operators : operators.filter((op) => !isBodsOperator(op));
+        return toAreaSystems(shown, bbox);
+      });
     },
   };
 }

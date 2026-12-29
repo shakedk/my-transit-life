@@ -7,8 +7,10 @@
 //   GET /api/routes?network=<o-…>      → routeListSchema
 //   GET /api/route-geometry?route=<n>  → routeGeometrySchema (n: Transitland's numeric id)
 //   GET /api/stops?route=<n>           → stopListSchema      (in order along the route)
+//   GET /api/area?bbox=<w,s,e,n>       → areaSystemListSchema (degrees, at most 1° each way)
 
 import { z } from 'zod';
+import { areaBboxSchema, areaSystemListSchema, roundBboxOutward } from '@/domain/area';
 import { networkIdSchema } from '@/domain/ids';
 import {
   networkListSchema,
@@ -33,6 +35,23 @@ export const searchSchema = z
   .max(64, 'Search for at most 64 characters')
   .regex(/^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]+$/u, 'Search contains characters we do not accept');
 
+const degrees = String.raw`-?\d{1,3}(?:\.\d{1,12})?`;
+
+/**
+ * A map area, `west,south,east,north` in degrees (areaBboxSchema), rounded outward to the
+ * 0.01° grid so nearby views share one cache entry and one upstream call.
+ */
+export const bboxParamSchema = z
+  .string()
+  .max(120)
+  .regex(
+    new RegExp(`^${degrees}(?:,${degrees}){3}$`, 'u'),
+    'Expected west,south,east,north in degrees',
+  )
+  .transform((text) => text.split(',').map(Number))
+  .pipe(areaBboxSchema)
+  .transform(roundBboxOutward);
+
 export const statusSchema = z.object({ live: z.boolean(), clientLimits: z.boolean() });
 
 /**
@@ -51,6 +70,7 @@ export const CACHE_SECONDS = {
   network: 86_400,
   routes: 6 * 3600,
   route: 86_400,
+  area: 86_400,
 } as const;
 
 export function handleStatus(context: ApiContext): Response {
@@ -108,5 +128,15 @@ export function handleStops(request: Request, context: ApiContext): Promise<Resp
     cacheSeconds: CACHE_SECONDS.route,
     load: (service, { route }, call) => service.listStops(route, call),
     toBody: (stops) => ({ stops }),
+  });
+}
+
+export function handleArea(request: Request, context: ApiContext): Promise<Response> {
+  return runApiRoute(request, context, {
+    query: z.strictObject({ bbox: bboxParamSchema }),
+    body: areaSystemListSchema,
+    cacheSeconds: CACHE_SECONDS.area,
+    load: (service, { bbox }, call) => service.listAreaSystems(bbox, call),
+    toBody: (systems) => ({ systems }),
   });
 }

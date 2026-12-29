@@ -5,6 +5,9 @@
 //   o-u33d-berlinerverkehrsbetriebe   (operator = network)
 //   r-u33dc1-m2                       (route)
 //   s-u33dcnrer1-suschönhauseralleeberlin  (stop: names keep letters of any script)
+// Some operators have a hand-picked id with no geohash: `o-db~regio~nordost` (DB Regio Nordost),
+// `o-db~fernverkehr` (verified 2026-12-29 in /operators?bbox= for Berlin). Network ids accept
+// those too, as long as the name has no `-` (so `o-u33d-` stays invalid).
 //
 // Routes and stops use a *key* the provider picks, because route Onestop ids are not unique
 // (verified 2026-12-08: BVG's r-u33d-m8 is both a bus and a tram). The live provider uses
@@ -22,14 +25,21 @@ const NAME_CHARS = String.raw`[\p{L}\p{M}\p{N}~@<>+._-]`;
 // Geohash alphabet: digits and lowercase letters except a, i, l, o.
 const GEOHASH = '[0-9b-hjkmnp-z]{1,12}';
 
-const onestopPattern = (kind: 'o' | 'r' | 's'): RegExp =>
+const onestopPattern = (kind: 'r' | 's'): RegExp =>
   new RegExp(`^${kind}-${GEOHASH}-${NAME_CHARS}{1,180}$`, 'u');
 
-/** A network (Transitland operator) id: `o-…`. Unique. */
+// An operator id: geohash and name, or a hand-picked name with no `-` that has a letter or digit.
+const NAME_NO_DASH = String.raw`[\p{L}\p{M}\p{N}~@<>+._]`;
+const operatorPattern = new RegExp(
+  `^o-(?:${GEOHASH}-${NAME_CHARS}{1,180}|(?=${NAME_NO_DASH}*[\\p{L}\\p{N}])${NAME_NO_DASH}{1,180})$`,
+  'u',
+);
+
+/** A network (Transitland operator) id: `o-…`, with or without a geohash. Unique. */
 export const networkIdSchema = z
   .string()
   .max(MAX_ID_LENGTH)
-  .regex(onestopPattern('o'), 'Not a valid network id');
+  .regex(operatorPattern, 'Not a valid network id');
 export type NetworkId = z.infer<typeof networkIdSchema>;
 
 /** A route's Onestop id (`r-…`), for display and lookups. NOT unique: never use it as a key. */

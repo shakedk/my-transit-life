@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { areaSystemListSchema } from '@/domain/area';
 import {
   apiErrorSchema,
   networkListSchema,
@@ -10,6 +11,7 @@ import { NO_KEY_MESSAGE, type ApiContext } from './api';
 import { SHARED_CLIENT, type TrustProxy } from './client-address';
 import { CLIENT_REQUEST_LIMIT, CLIENT_UPSTREAM_LIMIT, createApiContext } from './context';
 import {
+  handleArea,
   handleNetwork,
   handleNetworks,
   handleRouteGeometry,
@@ -34,6 +36,9 @@ const BVG = 'o-u33d-berlinerverkehrsbetriebe';
 function transitland(url: URL): Response {
   const path = url.pathname.replace('/api/v2/rest/', '');
   const id = url.searchParams.get('onestop_id');
+  if (path === 'operators' && url.searchParams.has('bbox')) {
+    return Response.json(fixture('operatorsBerlinArea'));
+  }
   if (path === 'operators') return Response.json(fixture('operatorsBvg'));
   if (path === 'feeds' && id === 'f-delfi~de') return Response.json(fixture('feedDelfi'));
   if (path === 'feeds') return Response.json(fixture('feedVbb'));
@@ -146,6 +151,23 @@ describe('input checks (before the key check, so they answer the same with no ke
     ['/api/route-geometry?route=1234567890123456', handleRouteGeometry],
     ['/api/stops?route=1.5', handleStops],
     ['/api/stops?route=12&network=x', handleStops],
+    ['/api/area', handleArea],
+    ['/api/area?bbox=', handleArea],
+    ['/api/area?bbox=13.35,52.49,13.45', handleArea],
+    ['/api/area?bbox=13.35,52.49,13.45,52.54,1', handleArea],
+    ['/api/area?bbox=13.35,52.49,13.45,abc', handleArea],
+    ['/api/area?bbox=13.35,52.49,13.45,NaN', handleArea],
+    ['/api/area?bbox=13.35,52.49,13.45,Infinity', handleArea],
+    ['/api/area?bbox=1e1,52.49,13.45,52.54', handleArea],
+    ['/api/area?bbox=13.45,52.49,13.35,52.54', handleArea],
+    ['/api/area?bbox=13.35,52.54,13.45,52.49', handleArea],
+    ['/api/area?bbox=13.35,52.49,13.35,52.54', handleArea],
+    ['/api/area?bbox=13,52,14.5,52.5', handleArea],
+    ['/api/area?bbox=13,52,13.5,53.5', handleArea],
+    ['/api/area?bbox=0,85,0.5,85.5', handleArea],
+    ['/api/area?bbox=-181,0,-180.5,0.5', handleArea],
+    ['/api/area?bbox=13.35,52.49,13.45,52.54&bbox=0,0,1,1', handleArea],
+    ['/api/area?bbox=13.35,52.49,13.45,52.54&limit=5', handleArea],
   ];
 
   it.each(cases)('refuses %s with 400', async (path, handler) => {
@@ -164,6 +186,7 @@ describe('without a key', () => {
     [`/api/routes?network=${BVG}`, handleRoutes],
     ['/api/route-geometry?route=174089541', handleRouteGeometry],
     ['/api/stops?route=174089541', handleStops],
+    ['/api/area?bbox=13.35,52.49,13.45,52.54', handleArea],
   ] as const)('%s answers 503 "unavailable" so the client uses samples', async (path, handler) => {
     const message = await expectError(await handler(get(path), noKey()), 503, 'unavailable');
     expect(message).toBe(NO_KEY_MESSAGE);
@@ -224,6 +247,52 @@ describe('with a key (fake Transitland)', () => {
     expect(stopListSchema.parse(await stops.json()).stops).toHaveLength(38);
   });
 
+  it('lists the systems in an area, local first, cached a day', async () => {
+    const { context, calls } = liveContext();
+    const response = await handleArea(get('/api/area?bbox=13.35,52.49,13.45,52.54'), context);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toMatch(/^public, max-age=3600, s-maxage=86400/u);
+    const { systems } = areaSystemListSchema.parse(await response.json());
+    expect(systems.map((s) => s.scope)).toEqual([
+      'local',
+      'local',
+      'local',
+      'regional',
+      'regional',
+      'long-distance',
+      'long-distance',
+      'long-distance',
+      'long-distance',
+    ]);
+    expect(systems[0]).toMatchObject({
+      shortName: 'BVG',
+      modes: ['subway', 'tram', 'bus', 'ferry'],
+    });
+    // A view inside the same 0.01° cells costs no upstream call.
+    const again = await handleArea(get('/api/area?bbox=13.3512,52.4901,13.4488,52.5399'), context);
+    expect(areaSystemListSchema.parse(await again.json()).systems).toEqual(systems);
+    expect(calls()).toBe(1);
+  });
+
+  it('sends Transitland the area rounded outward to the 0.01° grid', async () => {
+    const asked: URL[] = [];
+    const { context } = liveContext({
+      answer: (url) => {
+        asked.push(url);
+        return transitland(url);
+      },
+    });
+    await handleArea(get('/api/area?bbox=-74.0012,40.7001,-73.9,40.8'), context);
+    expect(asked.map((url) => url.searchParams.get('bbox'))).toEqual(['-74.01,40.70,-73.90,40.80']);
+  });
+
+  it('says how big an area may be', async () => {
+    const response = await handleArea(get('/api/area?bbox=13,52,14.5,52.5'), noKey());
+    expect(await expectError(response, 400, 'invalid-input')).toBe(
+      'Bad request. bbox: The area is too big: zoom in to at most 1° each way',
+    );
+  });
+
   it('maps upstream failures to safe errors', async () => {
     const { context, logs } = liveContext();
     await expectError(await handleStops(get('/api/stops?route=404'), context), 404, 'not-found');
@@ -243,6 +312,7 @@ describe('with a key (fake Transitland)', () => {
       handleNetworks(get('/api/networks?search=bvg'), context),
       handleRoutes(get(`/api/routes?network=${BVG}`), context),
       handleStops(get('/api/stops?route=500'), context),
+      handleArea(get('/api/area?bbox=13.35,52.49,13.45,52.54'), context),
     ]);
     const texts = await Promise.all(responses.map((response) => response.text()));
     expect(texts.join('\n')).not.toContain(KEY);
@@ -271,6 +341,7 @@ describe('with a key (fake Transitland)', () => {
           ]),
         getRouteGeometry: () => Promise.reject(new TypeError('boom')),
         listStops: () => Promise.reject(new TypeError('boom')),
+        listAreaSystems: () => Promise.reject(new TypeError('boom')),
       },
       limiter: new RateLimiter({ capacity: 10, refillPerSecond: 1 }),
       trustProxy: { kind: 'none' },
@@ -302,6 +373,16 @@ describe('requests from other sites', () => {
       expect(message).toBe('Only this site can use this API.');
       expect(response.headers.get('cross-origin-resource-policy')).toBe('same-origin');
     }
+    expect(calls()).toBe(0);
+  });
+
+  it('refuses a cross-site area request too', async () => {
+    const { context, calls } = liveContext();
+    const response = await handleArea(
+      get('/api/area?bbox=13.35,52.49,13.45,52.54', { 'sec-fetch-site': 'cross-site' }),
+      context,
+    );
+    await expectError(response, 403, 'invalid-input');
     expect(calls()).toBe(0);
   });
 

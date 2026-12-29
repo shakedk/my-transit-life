@@ -258,7 +258,7 @@ export function routeKey(route: RawRoute): string {
 }
 
 /** Display order of modes in a route list. */
-const MODE_ORDER: readonly RouteMode[] = [
+export const MODE_ORDER: readonly RouteMode[] = [
   'subway',
   'rail',
   'monorail',
