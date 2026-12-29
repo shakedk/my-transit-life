@@ -16,6 +16,21 @@ export const rawPlaceSchema = z.object({
   city_name: text,
 });
 
+/** Codes that are not a list of whole numbers count as missing (they drop no record). */
+const routeTypes = z.array(z.number().int()).nullish().catch(null);
+
+/** One agency of an operator: where it runs and what it runs (read by area.ts). */
+export const rawAgencySchema = z.object({
+  places: z.array(rawPlaceSchema).nullish(),
+  /** Extended (100–1700) or basic GTFS route types its routes use. */
+  route_types: routeTypes,
+  /** The same, as basic GTFS route types (0–12). */
+  route_types_basic: routeTypes,
+  /** Its service area: a GeoJSON Polygon or MultiPolygon. Checked later by area.ts. */
+  geometry: z.unknown().optional(),
+});
+export type RawAgency = z.infer<typeof rawAgencySchema>;
+
 export const rawOperatorFeedSchema = z.object({
   id: z.number().int().nullish(),
   onestop_id: z.string(),
@@ -28,7 +43,7 @@ export const rawOperatorSchema = z.object({
   onestop_id: z.string(),
   name: text,
   short_name: text,
-  agencies: z.array(z.object({ places: z.array(rawPlaceSchema).nullish() })).nullish(),
+  agencies: z.array(rawAgencySchema).nullish(),
   feeds: z.array(rawOperatorFeedSchema).nullish(),
 });
 export type RawOperator = z.infer<typeof rawOperatorSchema>;

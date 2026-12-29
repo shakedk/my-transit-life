@@ -22,6 +22,10 @@ export const ServerEnvSchema = z.object({
   TRANSITLAND_DAILY_BUDGET: optional(
     z.string().regex(/^[0-9]{1,9}$/u, { error: 'must be a whole number of calls per day' }),
   ),
+  GEOAPIFY_API_KEY: optional(z.string()),
+  GEOAPIFY_DAILY_BUDGET: optional(
+    z.string().regex(/^[0-9]{1,9}$/u, { error: 'must be a whole number of calls per day' }),
+  ),
   TRUST_PROXY: optional(
     z
       .string()

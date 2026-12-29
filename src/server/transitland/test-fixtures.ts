@@ -23,6 +23,10 @@ export const FIXTURES = {
   // one BODS route's detail.
   routesBods: 'routes_list_bods_synthetic.json',
   routeBodsDetail: 'route_detail_bods_synthetic.json',
+  // Operators in central Berlin (`/operators?bbox=13.35,52.49,13.45,52.54`), recorded
+  // 2026-12-29: 10 of the 33 kept, each agency's polygon replaced by its bounding rectangle.
+  // o-gc-flixbus lists only the BODS feed.
+  operatorsBerlinArea: 'operators_bbox_berlin_mitte.json',
 } as const;
 
 /** The parsed JSON of a fixture. */

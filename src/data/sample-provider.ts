@@ -2,11 +2,16 @@
 // read as static files. It needs no key and no network beyond our own origin, so the app and
 // every test work with it alone. The files are already normalised at build time
 // (src/server/samples/convert.ts): routes in display order, longest line first, stops sorted.
+//
+// For the place picker it also knows the samples' cities (SAMPLE_PLACES, a tiny built-in list)
+// and answers the sample networks whose routes reach into a map area, as local systems.
 
 import { z } from 'zod';
+import { areaBboxSchema, type AreaSystem, type Bbox, type Place } from '@/domain/area';
 import { multiLineStringSchema } from '@/domain/geo';
 import { networkIdSchema, routeIdSchema } from '@/domain/ids';
 import {
+  MODE_ORDER,
   NetworkError,
   networkSummarySchema,
   routeSummarySchema,
@@ -55,9 +60,31 @@ type SampleRoute = z.infer<typeof sampleFileSchema>['routes'][number];
 /** Reads one file from public/samples/ and returns its JSON (unchecked). */
 export type SampleLoader = (file: string) => Promise<unknown>;
 
+/**
+ * The cities of the bundled samples, for place search without Geoapify (no key, or tests).
+ * Berlin's box is the city state's boundary (OpenStreetMap, rounded to 0.01°).
+ */
+export const SAMPLE_PLACES: readonly Place[] = [
+  {
+    name: 'Berlin',
+    detail: 'City · Germany',
+    kind: 'city',
+    center: [13.405, 52.52],
+    bbox: [13.08, 52.33, 13.77, 52.68],
+  },
+];
+
 export interface SampleProvider extends NetworkProvider {
   readonly source: 'sample';
   getNetwork(networkId: string, options?: CallOptions): Promise<NetworkSummary>;
+  /** SAMPLE_PLACES whose name starts with `text` (case and accents ignored); [] under 2 letters. */
+  searchPlaces(text: string, options?: CallOptions): Promise<Place[]>;
+  /**
+   * The sample networks with a route in the map area `bbox`, as local systems with the modes
+   * they have. Loads each network's files (once). Throws NetworkError('invalid-input') for a
+   * bad area, like the live provider.
+   */
+  listAreaSystems(bbox: Bbox, options?: CallOptions): Promise<AreaSystem[]>;
 }
 
 /** Fetches files from our own origin. */
@@ -144,6 +171,34 @@ export function createSampleProvider(load: SampleLoader = fetchSampleFile): Samp
     return routes;
   }
 
+  /** A network's extent (around all its route shapes) and its modes in display order. */
+  const extents = new Map<string, Promise<{ box: Bbox | null; modes: AreaSystem['modes'] }>>();
+  function extentOf(networkId: string) {
+    let extent = extents.get(networkId);
+    if (!extent) {
+      extent = loadNetwork(networkId).then((routes) => {
+        let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
+        const modes = new Set<string>();
+        for (const { route, geometry } of routes.values()) {
+          modes.add(route.mode);
+          for (const line of geometry.coordinates) {
+            for (const [lon, lat] of line) {
+              west = Math.min(west, lon);
+              east = Math.max(east, lon);
+              south = Math.min(south, lat);
+              north = Math.max(north, lat);
+            }
+          }
+        }
+        const box: Bbox | null = west <= east ? [west, south, east, north] : null;
+        return { box, modes: MODE_ORDER.filter((mode) => modes.has(mode)) };
+      });
+      extent.catch(() => extents.delete(networkId));
+      extents.set(networkId, extent);
+    }
+    return extent;
+  }
+
   /** The sample route with this key, from whichever network has it. */
   async function findRoute(routeId: string): Promise<SampleRoute> {
     if (!routeIdSchema.safeParse(routeId).success) {
@@ -203,6 +258,43 @@ export function createSampleProvider(load: SampleLoader = fetchSampleFile): Samp
         findRoute(routeId).then((r) => r.stops),
         options?.signal,
       );
+    },
+
+    searchPlaces(text, options) {
+      const query = fold(text.replaceAll(/\s+/gu, ' ').trim());
+      const found =
+        query.length < 2 ? [] : SAMPLE_PLACES.filter((place) => fold(place.name).startsWith(query));
+      return abortable(Promise.resolve(found), options?.signal);
+    },
+
+    listAreaSystems(bbox, options) {
+      const checked = areaBboxSchema.safeParse(bbox);
+      if (!checked.success) {
+        const message = checked.error.issues[0]?.message ?? 'Not a valid map area.';
+        return Promise.reject(new NetworkError('invalid-input', message));
+      }
+      const [west, south, east, north] = checked.data;
+      const work = loadIndex().then(async ({ networks: all }) => {
+        const systems = await Promise.all(
+          all.map(async ({ network }): Promise<AreaSystem | null> => {
+            const { box, modes } = await extentOf(network.id);
+            const overlaps =
+              box !== null && box[0] < east && box[2] > west && box[1] < north && box[3] > south;
+            if (!overlaps || modes.length === 0) return null;
+            return {
+              source: 'sample',
+              id: network.id,
+              name: network.name,
+              shortName: network.shortName,
+              modes,
+              scope: 'local',
+              place: network.place,
+            };
+          }),
+        );
+        return systems.filter((system) => system !== null);
+      });
+      return abortable(work, options?.signal);
     },
   };
 }
