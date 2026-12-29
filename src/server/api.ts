@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 import { NetworkError, type ApiError, type NetworkErrorCode } from '@/domain/network';
-import { clientKey, type TrustProxy } from './client-address';
+import { clientKey, SHARED_CLIENT, type TrustProxy } from './client-address';
 import type { RateLimiter } from './rate-limit';
 import type { TransitlandService, UpstreamCall } from './transitland/service';
 import { BudgetError } from './upstream-budget';
@@ -103,14 +103,19 @@ const serialized = new WeakMap<object, string>();
  * Runs one live API request: rate limit, then input check (so bad input is a 400 even without a
  * key), then the key check, then the work, charged to this client. Every failure becomes a safe
  * error body.
+ *
+ * A request from SHARED_CLIENT (the server cannot tell who sent it) skips the per-client limits:
+ * one bucket for everyone would let one script block every user. Everyone's upstream bucket and
+ * the daily budget still apply.
  */
 export async function runApiRoute<Q, V extends object, B>(
   request: Request,
   context: ApiContext,
   route: ApiRoute<Q, V, B>,
 ): Promise<Response> {
-  const client = clientKey(request, context.trustProxy);
-  const limit = context.limiter?.take(client);
+  const key = clientKey(request, context.trustProxy);
+  const client = key === SHARED_CLIENT ? null : key;
+  const limit = client === null ? undefined : context.limiter?.take(client);
   if (limit && !limit.ok) {
     return errorResponse(
       new NetworkError('rate-limited', 'Too many requests. Try again in a moment.'),

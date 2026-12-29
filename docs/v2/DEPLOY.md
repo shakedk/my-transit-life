@@ -51,8 +51,8 @@ What to check
 
 ## Open
 
-- **Client addresses for rate limits.** `TRUST_PROXY=none` means every client shares one
-  rate-limit bucket. App Hosting puts a CDN and Google load balancers in front of Cloud Run.
+- **Client addresses for rate limits.** `TRUST_PROXY=none` means the server cannot tell clients
+  apart, so the per-client limits are off; only everyone's limit and the daily budget apply. App Hosting puts a CDN and Google load balancers in front of Cloud Run.
   Google does not document how many there are, so no `X-Forwarded-For` hop count is safe. A
   third party reports an `x-fah-client-ip` header set by App Hosting, but Google does not
   document it. Decide after a test on the live backend.

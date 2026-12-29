@@ -7,7 +7,7 @@ import {
   stopListSchema,
 } from '@/domain/network';
 import { NO_KEY_MESSAGE, type ApiContext } from './api';
-import { SHARED_CLIENT } from './client-address';
+import { SHARED_CLIENT, type TrustProxy } from './client-address';
 import { CLIENT_REQUEST_LIMIT, CLIENT_UPSTREAM_LIMIT, createApiContext } from './context';
 import {
   handleNetwork,
@@ -54,6 +54,7 @@ function liveContext(
     dailyBudget?: number;
     answer?: (url: URL) => Response;
     clientLimits?: boolean;
+    trustProxy?: TrustProxy;
   } = {},
 ): {
   context: ApiContext;
@@ -78,7 +79,7 @@ function liveContext(
     apiKey: KEY,
     fetch: fetchMock,
     log: (m) => logs.push(m),
-    trustProxy: ONE_PROXY,
+    trustProxy: options.trustProxy ?? ONE_PROXY,
     now: () => time,
     ...(options.dailyBudget === undefined ? {} : { dailyBudget: options.dailyBudget }),
     ...(clientLimits === undefined ? {} : { clientLimits }),
@@ -329,18 +330,23 @@ describe('rate limit per client', () => {
     expect((await handleNetworks(via('2001:db8:1:3::1'), context)).status).toBe(400);
   });
 
-  it('without a trusted proxy, puts everyone in one bucket', async () => {
+  it('without a trusted proxy, applies no per-client limit (one script cannot block everyone)', async () => {
     const context = createApiContext({
       apiKey: null,
       log: () => undefined,
       trustProxy: { kind: 'none' },
     });
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < CLIENT_REQUEST_LIMIT.capacity * 2; i++) {
       // oxlint-disable-next-line no-await-in-loop -- one after the other, like a script would
-      await handleNetworks(via(`10.0.0.${i}`), context);
+      expect((await handleNetworks(via('10.0.0.1'), context)).status).toBe(400);
     }
-    await expectError(await handleNetworks(via('10.1.1.1'), context), 429, 'rate-limited');
     expect(SHARED_CLIENT).toBe('shared');
+  });
+
+  it("without a trusted proxy, skips the client's upstream limits, but not the daily budget", async () => {
+    const shared = liveContext({ dailyBudget: 10, trustProxy: { kind: 'none' } });
+    expect(await sixRouteLists(shared.context)).toEqual([200, 200, 200, 200, 200, 503]);
+    expect(shared.calls()).toBe(10);
   });
 });
 

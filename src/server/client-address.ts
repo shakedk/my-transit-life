@@ -10,8 +10,9 @@
 //     the client.
 //   - `none` (the default elsewhere, e.g. `next start` on a laptop): no proxy. A Next route
 //     handler cannot see the socket's address, and Next keeps a client-sent X-Forwarded-For, so
-//     no header can be trusted: every client shares one bucket. Safe, but not fair between
-//     clients: put the app behind a proxy and set TRUST_PROXY for a public server.
+//     no header can be trusted: every request is SHARED_CLIENT, and the per-client limits are
+//     off (one bucket for all would let one script block every user). Only everyone's limits
+//     apply: put the app behind a proxy and set TRUST_PROXY for a public server.
 //
 // IPv6 clients are grouped by /64: one home or server usually gets a whole /64, so keying by the
 // full address would let it rotate through 2^64 fresh buckets.
@@ -20,7 +21,10 @@ import { isIPv4, isIPv6 } from 'node:net';
 
 export type TrustProxy = { kind: 'vercel' } | { kind: 'hops'; hops: number } | { kind: 'none' };
 
-/** The bucket for requests whose address we cannot tell (no proxy, or a malformed header). */
+/**
+ * The key for requests whose address we cannot tell (no proxy, or a malformed header). The API
+ * gives these no per-client limits (api.ts).
+ */
 export const SHARED_CLIENT = 'shared';
 
 /** Most hops a TRUST_PROXY number may name. */
