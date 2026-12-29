@@ -39,9 +39,9 @@ export const ServerEnvSchema = z.object({
       .string()
       .refine(
         (value) =>
-          /^(vercel|none)$/iu.test(value) ||
+          /^none$/iu.test(value) ||
           (/^[0-9]+$/u.test(value) && Number(value) >= 1 && Number(value) <= MAX_HOPS),
-        { error: `must be vercel, none, or a proxy count from 1 to ${MAX_HOPS}` },
+        { error: `must be none or a proxy count from 1 to ${MAX_HOPS}` },
       ),
   ),
   TRANSIT_LIFE_DEV_PAGES: optional(flag),

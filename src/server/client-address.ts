@@ -2,13 +2,11 @@
 // used: a client can send any X-Forwarded-For it likes, so its first hop proves nothing.
 //
 // Deployment assumption (set TRUST_PROXY to match; docs/v2/notes/fix-security.md):
-//   - `vercel` (the default when VERCEL=1): Vercel's edge overwrites `x-vercel-forwarded-for`
-//     and `x-real-ip` with the address it saw, so those are used.
 //   - `1`, `2`, … (a number of hops): the app runs behind that many proxies of ours (nginx,
 //     a load balancer), each APPENDING the address it saw to X-Forwarded-For. The hop that many
 //     places from the right is the one our outermost proxy wrote; anything left of it came from
 //     the client.
-//   - `none` (the default elsewhere, e.g. `next start` on a laptop): no proxy. A Next route
+//   - `none` (the default, e.g. `next start` on a laptop): no proxy. A Next route
 //     handler cannot see the socket's address, and Next keeps a client-sent X-Forwarded-For, so
 //     no header can be trusted: every request is SHARED_CLIENT, and the per-client limits are
 //     off (one bucket for all would let one script block every user). Only everyone's limits
@@ -19,7 +17,7 @@
 
 import { isIPv4, isIPv6 } from 'node:net';
 
-export type TrustProxy = { kind: 'vercel' } | { kind: 'hops'; hops: number } | { kind: 'none' };
+export type TrustProxy = { kind: 'hops'; hops: number } | { kind: 'none' };
 
 /**
  * The key for requests whose address we cannot tell (no proxy, or a malformed header). The API
@@ -30,16 +28,14 @@ export const SHARED_CLIENT = 'shared';
 /** Most hops a TRUST_PROXY number may name. */
 export const MAX_HOPS = 10;
 
-/** TRUST_PROXY (and VERCEL) from the environment; unknown values fall back to `none`. */
+/** TRUST_PROXY from the environment; unknown values fall back to `none`. */
 export function trustProxyFromEnv(env: Record<string, string | undefined>): TrustProxy {
   const value = env['TRUST_PROXY']?.trim().toLowerCase();
-  if (value === 'vercel') return { kind: 'vercel' };
-  if (value === 'none') return { kind: 'none' };
   if (value && /^[0-9]+$/u.test(value)) {
     const hops = Number(value);
     return hops >= 1 && hops <= MAX_HOPS ? { kind: 'hops', hops } : { kind: 'none' };
   }
-  return env['VERCEL'] === '1' ? { kind: 'vercel' } : { kind: 'none' };
+  return { kind: 'none' };
 }
 
 /** "1.2.3.4:80" → "1.2.3.4", "[::1]:443" → "::1", "fe80::1%eth0" → "fe80::1". */
@@ -101,11 +97,7 @@ function hopsOf(header: string | null): string[] {
 /** The rate-limit key for a request's client, under the given proxy trust. */
 export function clientKey(request: Request, trust: TrustProxy): string {
   let candidate: string | undefined;
-  if (trust.kind === 'vercel') {
-    candidate =
-      hopsOf(request.headers.get('x-vercel-forwarded-for'))[0] ??
-      hopsOf(request.headers.get('x-real-ip'))[0];
-  } else if (trust.kind === 'hops') {
+  if (trust.kind === 'hops') {
     const hops = hopsOf(request.headers.get('x-forwarded-for'));
     // Fewer hops than proxies: the request did not come through all of them.
     candidate = hops.length >= trust.hops ? hops[hops.length - trust.hops] : undefined;

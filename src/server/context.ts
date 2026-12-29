@@ -43,7 +43,7 @@ export interface ApiContextOptions {
   log?: (message: string) => void;
   /** Upstream calls per UTC day (default: TRANSITLAND_DAILY_BUDGET, else DEFAULT_DAILY_BUDGET). */
   dailyBudget?: number;
-  /** Which proxy headers to trust for client addresses (default: TRUST_PROXY / VERCEL). */
+  /** Which proxy headers to trust for client addresses (default: TRUST_PROXY). */
   trustProxy?: TrustProxy;
   /**
    * False skips the per-client limits: requests (CLIENT_REQUEST_LIMIT), upstream calls
