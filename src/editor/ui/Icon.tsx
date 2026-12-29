@@ -85,6 +85,60 @@ const ICONS = {
       <path d="M8 17h5.5a3.5 3.5 0 0 0 0-7h-3a3.5 3.5 0 0 1 0-7H16" />
     </>
   ),
+  pin: (
+    <>
+      <path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11Z" />
+      <circle cx="12" cy="10" r="2.25" />
+    </>
+  ),
+  lines: (
+    <>
+      <path d="M3.5 9c3 0 3-3 6-3s3 3 6 3 3-3 5-3" />
+      <path d="M3.5 17c3 0 3-3 6-3s3 3 6 3 3-3 5-3" />
+    </>
+  ),
+  metro: (
+    <>
+      <rect x="5.5" y="3.5" width="13" height="14" rx="3" />
+      <path d="M5.5 11.5h13M9 20.5l1.5-3M15 20.5l-1.5-3" />
+      <circle cx="9" cy="14.5" r=".8" fill="currentColor" />
+      <circle cx="15" cy="14.5" r=".8" fill="currentColor" />
+    </>
+  ),
+  train: (
+    <>
+      <path d="M7 3.5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2Z" />
+      <path d="M5 10.5h14M12 3.5v7M8 20.5l1.5-3M16 20.5l-1.5-3" />
+    </>
+  ),
+  tram: (
+    <>
+      <path d="M9 3.5h6M12 3.5v3" />
+      <rect x="6.5" y="6.5" width="11" height="11" rx="2.5" />
+      <path d="M6.5 12h11M9 20.5l1.5-3M15 20.5l-1.5-3" />
+    </>
+  ),
+  bus: (
+    <>
+      <rect x="4.5" y="4" width="15" height="13.5" rx="2.5" />
+      <path d="M4.5 11h15M7.5 17.5v2.5M16.5 17.5v2.5" />
+      <circle cx="8" cy="14.25" r=".8" fill="currentColor" />
+      <circle cx="16" cy="14.25" r=".8" fill="currentColor" />
+    </>
+  ),
+  ferry: (
+    <>
+      <path d="M4 14.5h16l-2.5 4h-11Z" />
+      <path d="M7 14.5V10h10v4.5M10 10V7h4v3" />
+      <path d="M3.5 21c1.5 0 1.5-1 3-1s1.5 1 3 1 1.5-1 3-1 1.5 1 3 1 1.5-1 3-1" />
+    </>
+  ),
+  refresh: (
+    <>
+      <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
+      <path d="M19.5 4v4h-4" />
+    </>
+  ),
   stop: (
     <>
       <path d="M3 12h4M17 12h4" />

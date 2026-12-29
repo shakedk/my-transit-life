@@ -1,13 +1,16 @@
 'use client';
 // Editor UI state that is neither the document nor the selection: which step is open, the toast
-// messages, whether the properties panel is open on a tablet, and the preview's zoom. Kept apart
-// from the document store so it never enters undo or autosave.
+// messages, whether the properties panel is open on a tablet, the preview's zoom, and the Place
+// and Lines steps' search area and mode tab. Kept apart from the document store so it never
+// enters undo or autosave. The search area is per poster and lasts while the page is open.
 
 import { create } from 'zustand';
+import type { RouteMode } from '@/domain/network';
 import type { LaneSnapshot } from '@/poster/PosterView';
 import type { LabelSpot } from './actions';
+import type { SearchArea } from './area';
 
-export const STEPS = ['network', 'routes', 'stops', 'style', 'stickers'] as const;
+export const STEPS = ['place', 'lines', 'stops', 'style', 'stickers'] as const;
 export type StepId = (typeof STEPS)[number];
 
 export type ToastTone = 'info' | 'success' | 'error';
@@ -36,13 +39,25 @@ interface UiState {
   toasts: Toast[];
   toast: (message: string, tone?: ToastTone) => void;
   dismiss: (id: number) => void;
+  /** The Place step's search area (area.ts). Read it with useSearchArea: it is per poster. */
+  area: SearchArea | null;
+  setArea: (area: SearchArea | null) => void;
+  /** The Lines step's mode tab (null: the first mode in the area). */
+  linesMode: RouteMode | null;
+  setLinesMode: (mode: RouteMode | null) => void;
+  /** Whether "Long distance" is open: its systems then join the modes they serve. */
+  longDistance: boolean;
+  setLongDistance: (open: boolean) => void;
+  /** Whether the user has seen (and moved past) the "the map is the search area" hint. */
+  areaHintDone: boolean;
+  setAreaHintDone: () => void;
 }
 
 let nextToast = 1;
 const TOAST_MS = 5000;
 
 export const useUiStore = create<UiState>()((set, get) => ({
-  step: 'network',
+  step: 'place',
   setStep: (step) => set({ step }),
   inspectorOpen: false,
   setInspectorOpen: (inspectorOpen) => set({ inspectorOpen }),
@@ -57,6 +72,14 @@ export const useUiStore = create<UiState>()((set, get) => ({
     setTimeout(() => get().dismiss(id), tone === 'error' ? TOAST_MS * 2 : TOAST_MS);
   },
   dismiss: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
+  area: null,
+  setArea: (area) => set({ area }),
+  linesMode: null,
+  setLinesMode: (linesMode) => set({ linesMode }),
+  longDistance: false,
+  setLongDistance: (longDistance) => set({ longDistance }),
+  areaHintDone: false,
+  setAreaHintDone: () => set({ areaHintDone: true }),
 }));
 
 /**

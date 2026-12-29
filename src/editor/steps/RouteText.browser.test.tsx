@@ -5,7 +5,7 @@ import { render } from 'vitest-browser-react';
 import type { RouteSummary } from '@/domain/network';
 
 if (!('process' in globalThis)) Object.assign(globalThis, { process: { env: {} } });
-const { RouteText } = await import('./RoutesStep');
+const { RouteText } = await import('./RouteText');
 
 const base: RouteSummary = {
   id: '1001',

@@ -45,7 +45,7 @@ export function useBoot(options: BootOptions = {}): BootState {
             load(loaded.poster, { autoFit: ui?.autoFit });
             setCurrentPosterId(loaded.poster.id);
             // Returning to a poster: start where the work is.
-            useUiStore.getState().setStep(loaded.poster.networks.length > 0 ? 'routes' : 'network');
+            useUiStore.getState().setStep(loaded.poster.networks.length > 0 ? 'lines' : 'place');
             return;
           }
           if (loaded.status === 'invalid') {
@@ -67,7 +67,7 @@ export function useBoot(options: BootOptions = {}): BootState {
       load(poster);
       setSaveStatus('new');
       setCurrentPosterId(poster.id);
-      useUiStore.getState().setStep('network');
+      useUiStore.getState().setStep('place');
     };
 
     void open().finally(() => {

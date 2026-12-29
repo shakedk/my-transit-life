@@ -1,6 +1,8 @@
-// Display names for route modes (the type chips in the routes list).
+// Display names and icons for route modes (the Place step's mode rows, the Lines step's tabs).
+// Their order is the domain's MODE_ORDER (src/domain/network.ts).
 
 import type { RouteMode } from '@/domain/network';
+import type { IconName } from './ui/Icon';
 
 export const MODE_LABELS: Readonly<Record<RouteMode, string>> = {
   subway: 'Metro',
@@ -17,18 +19,17 @@ export const MODE_LABELS: Readonly<Record<RouteMode, string>> = {
   other: 'Other',
 };
 
-/** Chip order: the big modes first. */
-export const MODE_ORDER: readonly RouteMode[] = [
-  'subway',
-  'rail',
-  'tram',
-  'bus',
-  'trolleybus',
-  'ferry',
-  'coach',
-  'monorail',
-  'cable-tram',
-  'funicular',
-  'aerial-lift',
-  'other',
-];
+export const MODE_ICONS: Readonly<Record<RouteMode, IconName>> = {
+  subway: 'metro',
+  rail: 'train',
+  monorail: 'train',
+  tram: 'tram',
+  'cable-tram': 'tram',
+  bus: 'bus',
+  trolleybus: 'bus',
+  coach: 'bus',
+  ferry: 'ferry',
+  funicular: 'route',
+  'aerial-lift': 'route',
+  other: 'route',
+};

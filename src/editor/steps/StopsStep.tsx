@@ -241,15 +241,15 @@ export function StopsStep() {
   if (routes.length === 0) {
     return (
       <EmptyState
-        icon="route"
-        title="Add a route first"
+        icon="lines"
+        title="Add a line first"
         action={
-          <Button variant="primary" onClick={() => setStep('routes')}>
-            Choose routes
+          <Button variant="primary" onClick={() => setStep('lines')}>
+            Pick lines
           </Button>
         }
       >
-        Each route brings its stops. Then choose which ones the poster shows.
+        Each line brings its stops. Then choose which ones the poster shows.
       </EmptyState>
     );
   }
