@@ -1,4 +1,5 @@
 // The same poster open in two tabs: the second never silently overwrites the first's work.
+import { addLines } from './editor-steps';
 import { expect, test } from './fixtures';
 
 test('a poster changed in another tab is not overwritten, and can be reopened', async ({
@@ -6,10 +7,7 @@ test('a poster changed in another tab is not overwritten, and can be reopened', 
   context,
 }) => {
   await page.goto('/editor?new=1&background=plain');
-  await page
-    .getByTestId('sample-networks')
-    .getByRole('button', { name: /Berliner Verkehrsbetriebe/ })
-    .click();
+  await addLines(page, ['U1']);
   await expect(page.getByTestId('save-status')).toHaveAttribute('data-status', 'saved');
   const id = await page.evaluate(() => sessionStorage.getItem('transit-life.current-poster'));
   expect(id).toBeTruthy();
@@ -21,7 +19,7 @@ test('a poster changed in another tab is not overwritten, and can be reopened', 
     return url.host === new URL(page.url()).host ? route.continue() : route.abort();
   });
   await other.goto(`/editor?id=${id}`);
-  await expect(other.getByRole('heading', { name: 'Pick routes' })).toBeVisible();
+  await expect(other.getByRole('heading', { name: 'Pick your lines' })).toBeVisible();
 
   // Tab 1 renames the poster; tab 2 hears of it and does not save over it.
   await page.getByRole('button', { name: /rename/ }).click();

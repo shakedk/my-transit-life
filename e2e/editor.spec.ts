@@ -4,6 +4,7 @@
 //   - the same edits on a poster imported from a file built here.
 // Each test checks that the work survives a reload (IndexedDB autosave).
 import type { Page } from '@playwright/test';
+import { onThePoster, pickPlace, step } from './editor-steps';
 import { expect, test } from './fixtures';
 
 const stop = (id: string, name: string, lon: number, lat: number, routeIds: string[]) => ({
@@ -106,16 +107,13 @@ const PNG = Buffer.from(
   'base64',
 );
 
-const step = (page: Page, n: number) =>
-  page.getByRole('button', { name: new RegExp(`^Step ${n}:`) });
-
 /**
  * New posters start on the OpenFreeMap street map, whose tiles tests never load: start this one
  * on the plain background instead.
  */
 async function newPlainPoster(page: Page) {
   await page.goto('/editor?new=1&background=plain');
-  await expect(page.getByRole('heading', { name: 'Choose a network' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where do you ride?' })).toBeVisible();
 }
 
 async function waitSaved(page: Page) {
@@ -146,33 +144,30 @@ async function styleAndCheck(page: Page, routeCount: number) {
   await expect(page.getByRole('radio', { name: 'Framed' })).toBeChecked();
   await expect(page.getByRole('radio', { name: 'Midnight' })).toBeChecked();
   await step(page, 2).click();
-  await expect(
-    page.getByRole('list', { name: 'Routes on this poster' }).getByRole('listitem'),
-  ).toHaveCount(routeCount);
+  await expect(onThePoster(page)).toHaveCount(routeCount);
 }
 
 test('main flow on a sample network persists across a reload', async ({ page }) => {
   await newPlainPoster(page);
-  await page
-    .getByTestId('sample-networks')
-    .getByRole('button', { name: /Berliner Verkehrsbetriebe/ })
-    .click();
-  await expect(page.getByRole('heading', { name: 'Pick routes' })).toBeVisible();
-  await expect(page.getByText('Sample data').first()).toBeVisible();
-  // The poster carries the sample's license credit.
-  await expect(page.getByTestId('inspector')).toContainText('DELFI');
+  // No keys: the sample city, and the sample network in its area.
+  await pickPlace(page);
+  const area = page.getByTestId('area-systems');
+  await expect(area).toContainText('Live transit data is not available');
+  await area.getByRole('button', { name: 'Metro Lines' }).click();
+  await expect(page.getByRole('heading', { name: 'Pick your lines' })).toBeVisible();
 
-  // Ticking a route loads its shape and stops; the box is checked once it is on the poster.
-  const routes = page.getByRole('list', { name: 'Routes of Berliner Verkehrsbetriebe' });
-  const u1 = routes.getByRole('checkbox', { name: /Metro U1$/ });
-  const u2 = routes.getByRole('checkbox', { name: /Metro U2$/ });
-  await u1.click();
-  await expect(u1).toBeChecked({ timeout: 15_000 });
-  await u2.click();
-  await expect(u2).toBeChecked({ timeout: 15_000 });
-  const onPoster = page.getByRole('list', { name: 'Routes on this poster' }).getByRole('listitem');
-  await expect(onPoster).toHaveCount(2);
-  await expect(onPoster.first()).toContainText(/\d+ stops/);
+  // Adding a line loads its shape and stops; the button is pressed once it is on the poster.
+  for (const name of ['U1', 'U2']) {
+    const add = page.getByRole('button', { name: `Add ${name}`, exact: true });
+    // oxlint-disable-next-line no-await-in-loop -- one line at a time, as a person adds them
+    await add.click();
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await expect(add).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
+  }
+  await expect(onThePoster(page)).toHaveCount(2);
+  // The poster carries the sample's license credit, and is named after the place.
+  await expect(page.getByTestId('inspector')).toContainText('DELFI');
+  await expect(page.getByTestId('inspector')).toContainText('Berlin, Germany');
 
   await step(page, 3).click();
   await expect(page.getByText(/of \d+ stops shown/)).toBeVisible();
@@ -193,10 +188,8 @@ test('editing an imported poster persists across a reload', async ({ page }) => 
     mimeType: 'application/json',
     buffer: Buffer.from(posterFile()),
   });
-  await expect(page.getByRole('heading', { name: 'Pick routes' })).toBeVisible();
-  await expect(page.getByText('Sample data').first()).toBeVisible();
-  const onPoster = page.getByRole('list', { name: 'Routes on this poster' }).getByRole('listitem');
-  await expect(onPoster).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: 'Pick your lines' })).toBeVisible();
+  await expect(onThePoster(page)).toHaveCount(2);
 
   // Stops: interchanges only, then show one more by hand.
   await step(page, 3).click();
@@ -263,7 +256,7 @@ test('a bad poster file is refused with a friendly message', async ({ page }) =>
   });
   await expect(page.getByRole('alert').filter({ hasText: 'Not a valid poster' })).toBeVisible();
   // The editor still has its own (empty) poster.
-  await expect(page.getByRole('heading', { name: 'Choose a network' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where do you ride?' })).toBeVisible();
 });
 
 test('sticker uploads accept real images and refuse fakes', async ({ page }) => {
@@ -298,7 +291,7 @@ test('the home page lists saved posters: open, duplicate, delete', async ({ page
     mimeType: 'application/json',
     buffer: Buffer.from(posterFile()),
   });
-  await expect(page.getByRole('heading', { name: 'Pick routes' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pick your lines' })).toBeVisible();
   await page.goto('/');
   const cards = page.getByRole('list', { name: 'Saved posters' }).getByRole('listitem');
   await expect(cards).toHaveCount(1);
@@ -325,7 +318,7 @@ test('a stop label dragged on the poster keeps its place after a reload', async 
     mimeType: 'application/json',
     buffer: Buffer.from(file),
   });
-  await expect(page.getByRole('heading', { name: 'Pick routes' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pick your lines' })).toBeVisible();
   await expect(page.getByTestId('poster-map')).toHaveAttribute('data-status', 'ready');
   await expect(page.getByTestId('poster-view')).toHaveAttribute('data-fonts-ready', 'true');
 

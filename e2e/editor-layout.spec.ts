@@ -3,6 +3,7 @@
 // the poster, and the top bar's controls never overlap.
 /* oxlint-disable no-await-in-loop -- browser steps run one after another, on purpose */
 import type { Locator, Page } from '@playwright/test';
+import { addLines, step } from './editor-steps';
 import { expect, test } from './fixtures';
 
 const SIZES = [
@@ -10,9 +11,6 @@ const SIZES = [
   { width: 1024, height: 768 },
   { width: 768, height: 1024 },
 ] as const;
-
-const step = (page: Page, n: number) =>
-  page.getByRole('button', { name: new RegExp(`^Step ${n}:`) });
 
 async function pageScroll(page: Page) {
   return page.evaluate(() => ({
@@ -37,16 +35,7 @@ const overlaps = (a: Box, b: Box) =>
 /** A poster with two routes of the BVG sample. */
 async function sampleWithRoutes(page: Page) {
   await page.goto('/editor?new=1&background=plain');
-  await page
-    .getByTestId('sample-networks')
-    .getByRole('button', { name: /Berliner Verkehrsbetriebe/ })
-    .click();
-  const routes = page.getByRole('list', { name: 'Routes of Berliner Verkehrsbetriebe' });
-  for (const name of [/Metro U1$/, /Metro U2$/]) {
-    const checkbox = routes.getByRole('checkbox', { name });
-    await checkbox.click();
-    await expect(checkbox).toBeChecked({ timeout: 15_000 });
-  }
+  await addLines(page, ['U1', 'U2']);
 }
 
 for (const size of SIZES) {

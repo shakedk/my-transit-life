@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import type { Download, Page } from '@playwright/test';
 import { decodePng } from '../src/export/testing/decode-png';
+import { addLines, onThePoster } from './editor-steps';
 import { expect, test } from './fixtures';
 
 async function download(page: Page, name: string): Promise<{ file: Download; bytes: Buffer }> {
@@ -18,17 +19,7 @@ async function download(page: Page, name: string): Promise<{ file: Download; byt
 test('the top bar exports the poster as an A4 PNG and PDF', async ({ page }) => {
   test.setTimeout(240_000);
   await page.goto('/editor?new=1&background=plain');
-  await page
-    .getByTestId('sample-networks')
-    .getByRole('button', { name: /Berliner Verkehrsbetriebe/ })
-    .click();
-  const routes = page.getByRole('list', { name: 'Routes of Berliner Verkehrsbetriebe' });
-  const u1 = routes.getByRole('checkbox', { name: /Metro U1$/ });
-  const u2 = routes.getByRole('checkbox', { name: /Metro U2$/ });
-  await u1.click();
-  await expect(u1).toBeChecked({ timeout: 15_000 });
-  await u2.click();
-  await expect(u2).toBeChecked({ timeout: 15_000 });
+  await addLines(page, ['U1', 'U2']);
   await expect(page.getByTestId('poster-map')).toHaveAttribute('data-status', 'ready');
 
   await page.getByRole('banner').getByRole('button', { name: 'Export' }).click();
@@ -40,9 +31,7 @@ test('the top bar exports the poster as an A4 PNG and PDF', async ({ page }) => 
 
   // Keys pressed in the dialog never edit the poster behind it.
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(
-    page.getByRole('list', { name: 'Routes on this poster' }).getByRole('listitem'),
-  ).toHaveCount(2);
+  await expect(onThePoster(page)).toHaveCount(2);
 
   await dialog.getByRole('button', { name: 'Export PNG' }).click();
   const png = await download(page, 'Download PNG');
@@ -66,5 +55,5 @@ test('the top bar exports the poster as an A4 PNG and PDF', async ({ page }) => 
   // Closing the dialog leaves the editor as it was.
   await dialog.getByRole('button', { name: 'Close', exact: true }).first().click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Pick routes' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pick your lines' })).toBeVisible();
 });
