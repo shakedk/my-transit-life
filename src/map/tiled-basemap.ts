@@ -6,9 +6,9 @@
 // deck 9.4's interleaved mode breaks with MapLibre 6, and two canvases are what the tiled export
 // composites anyway (export research §1).
 
-import type { Basemap } from '@/domain/poster';
-import { posterizeStyle, type StyleJson } from './basemap-style';
-import { basemapLabels, basemapTone, openFreeMapStyleUrl } from './basemaps';
+import type { StyleJson } from './basemap-style';
+import { basemapStyleSource, toMapLibreStyle, type TiledBasemap } from './basemaps';
+import type { PaletteColors } from './designed-styles';
 import type { DeckViewState } from './view';
 
 export interface BasemapHandle {
@@ -21,8 +21,8 @@ export interface BasemapHandle {
 }
 
 export interface TiledBasemapOptions {
-  /** The poster's paper color (a faded map washes toward it). */
-  paper: string;
+  /** The poster's colors (a faded map washes toward the paper; some styles use all three). */
+  palette: PaletteColors;
   view: DeckViewState;
   /** Tiles failed (offline, blocked). The fallback color stays visible. */
   onError: (message: string) => void;
@@ -42,7 +42,7 @@ let maplibreWorkerSet = false;
 /** Creates the street map in `container`. */
 export async function createTiledBasemap(
   container: HTMLElement,
-  basemap: Extract<Basemap, { kind: 'openfreemap' }>,
+  basemap: TiledBasemap,
   options: TiledBasemapOptions,
 ): Promise<BasemapHandle> {
   const maplibre = await import('maplibre-gl');
@@ -53,13 +53,11 @@ export async function createTiledBasemap(
     maplibre.setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).href);
     maplibreWorkerSet = true;
   }
-  const tone = basemapTone(basemap);
-  const labels = basemapLabels(basemap);
+  const source = basemapStyleSource(basemap, options.palette);
   const map = new maplibre.Map({
     container,
-    style: openFreeMapStyleUrl(basemap.style),
-    transformStyle: (_previous, next) =>
-      isStyleJson(next) ? posterizeStyle(next, { tone, labels, paper: options.paper }) : next,
+    style: toMapLibreStyle(source.style),
+    transformStyle: (_previous, next) => (isStyleJson(next) ? source.transform(next) : next),
     interactive: false,
     attributionControl: false,
     center: [options.view.longitude, options.view.latitude],

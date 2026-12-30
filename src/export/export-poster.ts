@@ -314,7 +314,7 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
   report('prepare', 0, 'Loading fonts and images');
 
   // The frame, exactly as the screen computes it (no stand-in text).
-  const mapBackground = basemapBackground(doc.basemap, doc.palette.paper);
+  const mapBackground = basemapBackground(doc.basemap, doc.palette);
   const mapCredit = basemapAttribution(doc.basemap);
   const screenFrame = computeFrame(doc, {
     mapBackground,

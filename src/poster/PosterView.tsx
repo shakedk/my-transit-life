@@ -104,7 +104,7 @@ export function PosterView(props: PosterViewProps) {
   const scale = paperWidth / units.width;
 
   const { basemap } = poster;
-  const mapBackground = basemapBackground(basemap, poster.palette.paper);
+  const mapBackground = basemapBackground(basemap, poster.palette);
   const mapCredit = basemapAttribution(basemap);
   const frame = useMemo(
     () =>

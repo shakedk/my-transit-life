@@ -80,7 +80,7 @@ function recorder(): { ctx: PaintContext; calls: Call[] } {
 function framed(layoutId: string, basemap = tinyPoster().basemap) {
   const poster = { ...tinyPoster(), basemap };
   const frame = computeFrame(poster, {
-    mapBackground: basemapBackground(poster.basemap, poster.palette.paper),
+    mapBackground: basemapBackground(poster.basemap, poster.palette),
     mapAttribution: basemapAttribution(poster.basemap),
     layoutId,
     placeholders: false,

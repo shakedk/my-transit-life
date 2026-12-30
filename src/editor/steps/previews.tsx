@@ -2,6 +2,8 @@
 // Our own simple SVG (JSX), not screenshots of anyone's map.
 
 import type { Basemap, LayoutId } from '@/domain/poster';
+import { isDesignedStyle, type BasemapStyle } from '@/map/basemaps';
+import { DESIGNED_INFO, designedColors, type PaletteColors } from '@/map/designed-styles';
 
 /** A route-like squiggle across a thumbnail's map. */
 function line(x: number, y: number, width: number) {
@@ -130,8 +132,24 @@ const STYLE_COLORS: Record<string, MapColors> = {
   fiord: { land: '#45516e', road: '#5f6d8d', water: '#2f3a52', park: '#4a5873' },
 };
 
-/** A tiny stylized map in a background's colors. */
-export function MapPreview({ basemap }: { basemap: Basemap }) {
+const DEFAULT_PREVIEW_PALETTE: PaletteColors = {
+  paper: '#f4f1ea',
+  ink: '#1d1d1b',
+  accent: '#1d1d1b',
+};
+
+/** The preview colors for a street style (ours from its recipe, with this palette). */
+function previewColors(
+  style: BasemapStyle,
+  palette: PaletteColors | undefined,
+): MapColors | undefined {
+  if (!isDesignedStyle(style)) return STYLE_COLORS[style];
+  const c = designedColors(style, palette ?? DEFAULT_PREVIEW_PALETTE);
+  return { land: c.land, road: c.roadMajor, water: c.water, park: c.park };
+}
+
+/** A tiny stylized map in a background's colors (`palette` for the styles that follow it). */
+export function MapPreview({ basemap, palette }: { basemap: Basemap; palette?: PaletteColors }) {
   if (basemap.kind === 'plain') {
     return (
       <svg
@@ -145,7 +163,7 @@ export function MapPreview({ basemap }: { basemap: Basemap }) {
       </svg>
     );
   }
-  const c = STYLE_COLORS[basemap.style] ?? STYLE_COLORS['positron'];
+  const c = previewColors(basemap.style, palette) ?? STYLE_COLORS['positron'];
   if (!c) return null;
   return (
     <svg
@@ -172,6 +190,7 @@ export function MapPreview({ basemap }: { basemap: Basemap }) {
 /** Friendlier names for the background choices. */
 export function basemapName(basemap: Basemap, fallback: string): string {
   if (basemap.kind === 'plain') return 'Plain';
+  if (isDesignedStyle(basemap.style)) return DESIGNED_INFO[basemap.style].label;
   const names: Record<string, string> = {
     positron: 'Light',
     liberty: 'Liberty',
