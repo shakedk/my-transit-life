@@ -1,0 +1,64 @@
+// The shop's context for the route handlers, built once per server process from the
+// environment. The shop is off unless SHOP_ENABLED=1. Until the owner picks real providers
+// (docs/v2/SHOP.md) it always uses the fake payment provider and print partner, which take no
+// money; orders and print files live in this process's memory.
+
+import { isSampleNetworkId, sampleIndexSchema } from '@/data/sample-provider';
+import sampleIndexJson from '../../../public/samples/index.json';
+import { apiContext } from '../context';
+import { trustProxyFromEnv } from '../client-address';
+import { RateLimiter } from '../rate-limit';
+import { memoryFileStore } from './files';
+import type { ShopContext } from './handlers';
+import { fakePaymentProvider, fakePrintPartner } from './providers';
+import { createShopService, type SystemLookup } from './service';
+import { memoryOrderStore } from './store';
+import { NO_TURNSTILE, turnstile } from './turnstile';
+
+/** Shop requests per client: a burst of 30, then one every 2 s (an order takes about 4). */
+export const SHOP_LIMIT = { capacity: 30, refillPerSecond: 0.5 } as const;
+
+const sampleIndex = sampleIndexSchema.parse(sampleIndexJson);
+
+/** A system's name and license answer: the bundled sample's, or Transitland's (cached a day). */
+export const lookupSystem: SystemLookup = async (networkId) => {
+  if (isSampleNetworkId(networkId)) {
+    const found = sampleIndex.networks.find((n) => n.network.id === networkId);
+    if (!found) throw new Error('No such sample network');
+    return found.network;
+  }
+  const service = apiContext().service;
+  if (!service) throw new Error('No live data on this server');
+  return (await service.getNetwork(networkId)).network;
+};
+
+let shared: ShopContext | undefined;
+
+const log = (message: string) => console.warn(`[shop] ${message}`);
+
+export function shopContext(): ShopContext {
+  if (shared) return shared;
+  const enabled = process.env['SHOP_ENABLED'] === '1';
+  const secret = process.env['TURNSTILE_SECRET_KEY']?.trim();
+  const shop = enabled
+    ? createShopService({
+        store: memoryOrderStore(),
+        files: memoryFileStore(),
+        payment: fakePaymentProvider(),
+        print: fakePrintPartner(),
+        turnstile: secret ? turnstile(secret) : NO_TURNSTILE,
+        systems: lookupSystem,
+        uploadUrl: (id) => `/api/shop/orders/${id}/file`,
+        log,
+      })
+    : null;
+  if (shop) log('The shop is on, with fake providers: nothing is sold or printed.');
+  shared = {
+    shop,
+    limiter: new RateLimiter(SHOP_LIMIT),
+    trustProxy: trustProxyFromEnv(process.env),
+    siteUrl: process.env['SITE_URL']?.trim() || null,
+    log,
+  };
+  return shared;
+}

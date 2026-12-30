@@ -28,6 +28,9 @@ describe('findEnvProblems', () => {
         TRANSITLAND_ALLOW_BODS: '0',
         GEOAPIFY_API_KEY: 'def',
         GEOAPIFY_DAILY_BUDGET: '2500',
+        SHOP_ENABLED: '1',
+        TURNSTILE_SECRET_KEY: 'ghi',
+        SITE_URL: 'https://transitlife.co',
       }),
     ).toEqual([]);
     for (const value of ['none', '1', '10']) {
@@ -46,6 +49,9 @@ describe('findEnvProblems', () => {
     ['TRUST_PROXY', '11'],
     ['TRANSIT_LIFE_DEV_PAGES', 'true'],
     ['TRANSITLAND_ALLOW_BODS', 'yes'],
+    ['SHOP_ENABLED', 'yes'],
+    ['SITE_URL', 'transitlife.co'],
+    ['SITE_URL', 'ftp://transitlife.co'],
   ])('rejects %s=%s', (name, value) => {
     const problems = findEnvProblems({ [name]: value });
     expect(problems).toHaveLength(1);
