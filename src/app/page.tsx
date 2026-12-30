@@ -4,6 +4,7 @@ import { HeroArt } from '@/editor/home/HeroArt';
 import { SavedPosters } from '@/editor/home/SavedPosters';
 import { Icon } from '@/editor/ui/Icon';
 import { Logo } from '@/editor/ui/Logo';
+import { LEGAL_LINKS } from '@/legal/LegalPage';
 import theme from '@/editor/ui/theme.module.css';
 import styles from './page.module.css';
 
@@ -77,6 +78,13 @@ export default function Home() {
       <footer className={styles.footer}>
         <span>Transit Life</span>
         <span>Map data © OpenStreetMap contributors · Transit data via Transitland</span>
+        <nav aria-label="Legal" className={styles.footerLinks}>
+          {LEGAL_LINKS.map((link) => (
+            <Link key={link.href} href={link.href}>
+              {link.label}
+            </Link>
+          ))}
+        </nav>
       </footer>
     </div>
   );
