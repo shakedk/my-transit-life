@@ -58,6 +58,7 @@ describe('the shop routes', () => {
     );
     expect(response.headers.get('cache-control')).toBe('no-store');
     const body = productsResponseSchema.parse(await response.json());
+    expect(body.test).toBe(true);
     expect(body.products.map((p) => p.id)).toEqual([
       'print-a4-matte',
       'print-a2-matte',

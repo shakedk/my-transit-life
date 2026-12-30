@@ -136,7 +136,9 @@ async function run(
 /** GET /api/shop/products */
 export function handleProducts(request: Request, context: ShopContext): Promise<Response> {
   return run(request, context, (shop) =>
-    Promise.resolve(json(productsResponseSchema, { products: [...shop.products()] })),
+    Promise.resolve(
+      json(productsResponseSchema, { products: [...shop.products()], test: shop.isTest() }),
+    ),
   );
 }
 

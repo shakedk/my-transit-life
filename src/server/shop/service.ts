@@ -45,6 +45,8 @@ export interface ShopDeps {
 
 export interface ShopService {
   products(): readonly Product[];
+  /** True with the fake payment provider: nothing is charged. */
+  isTest(): boolean;
   createOrder(request: CreateOrderRequest): Promise<{ order: PublicOrder; upload: Upload }>;
   attachFile(orderId: string, bytes: Uint8Array): Promise<PublicOrder>;
   checkout(orderId: string, urls: CheckoutUrls): Promise<{ redirectUrl: string }>;
@@ -123,6 +125,7 @@ export function createShopService(deps: ShopDeps): ShopService {
 
   return {
     products: () => PRODUCTS,
+    isTest: () => deps.payment.name === 'fake',
 
     async createOrder(request) {
       if (!(await deps.turnstile.verify(request.turnstileToken))) {
