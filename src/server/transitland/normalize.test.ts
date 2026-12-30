@@ -14,6 +14,7 @@ import {
   gtfsFeedIds,
   LICENSE_CHECK_NOTE,
   networkCredit,
+  saleUse,
   MAX_SEARCH_RESULTS,
   normalizeRouteDetail,
   normalizeRoutes,
@@ -36,6 +37,7 @@ import {
   rawRouteSchema,
   rawStopSchema,
   routesEnvelope,
+  type RawFeed,
   type RawRoute,
 } from './schemas';
 import { fixture } from './test-fixtures';
@@ -175,6 +177,48 @@ describe('networks', () => {
 function credit(feedList: Parameters<typeof networkCredit>[0]['feeds'], missing = false) {
   return networkCredit({ operatorName: 'BVG', operatorId: 'o-u33d-bvg', feeds: feedList, missing });
 }
+
+const feed = (license: Record<string, string>): RawFeed => ({
+  onestop_id: 'f-test',
+  name: 'Test feed',
+  license,
+});
+
+describe('saleUse', () => {
+  const yes = { commercial_use_allowed: 'yes', create_derived_product: 'yes' };
+
+  it('allows sales when every feed says yes to commercial use and derived products', () => {
+    expect(saleUse([feed(yes), feed(yes)], false)).toBe('allowed');
+  });
+
+  it('forbids sales when any feed says no, even under an open license', () => {
+    expect(saleUse([feed(yes), feed({ ...yes, create_derived_product: 'no' })], false)).toBe(
+      'forbidden',
+    );
+    expect(
+      saleUse([feed({ spdx_identifier: 'CC-BY-4.0', commercial_use_allowed: 'no' })], false),
+    ).toBe('forbidden');
+  });
+
+  it('reads an empty answer as yes under an open license id or URL', () => {
+    // As Transitland has VBB's feed: CC-BY-4.0, flags partly empty.
+    expect(
+      saleUse([feed({ spdx_identifier: 'CC-BY-4.0', create_derived_product: 'yes' })], false),
+    ).toBe('allowed');
+    expect(saleUse([feed({ url: 'https://creativecommons.org/licenses/by/4.0/' })], false)).toBe(
+      'allowed',
+    );
+    expect(saleUse([feed({ url: 'https://creativecommons.org/licenses/by-nc/4.0/' })], false)).toBe(
+      'unknown',
+    );
+  });
+
+  it('is unknown when an answer is empty with no open license, a feed was missed, or none read', () => {
+    expect(saleUse([feed({ commercial_use_allowed: 'yes' })], false)).toBe('unknown');
+    expect(saleUse([feed(yes)], true)).toBe('unknown');
+    expect(saleUse([], false)).toBe('unknown');
+  });
+});
 
 describe('networkCredit', () => {
   it("uses DELFI's own text and builds one for VBB, which has none", () => {

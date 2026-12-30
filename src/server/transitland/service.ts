@@ -28,6 +28,7 @@ import type { TransitlandClient, UpstreamParams } from './client';
 import {
   gtfsFeedIds,
   networkCredit,
+  saleUse,
   normalizeRouteDetail,
   normalizeRoutes,
   toNetworkList,
@@ -290,16 +291,20 @@ export function createTransitlandService(options: TransitlandServiceOptions): Tr
     const bods = allowBods ? [] : fetched.filter(isBodsFeed);
     if (bods.length > 0 && bods.length === allIds.length) throw bodsHidden('network');
     const read = fetched.filter((f) => !bods.includes(f));
+    const missing = allIds.length > ids.length || fetched.length < ids.length;
     const credit = networkCredit({
       operatorName: op.name ?? op.short_name ?? networkId,
       operatorId: networkId,
       feeds: read,
-      missing: allIds.length > ids.length || fetched.length < ids.length,
+      missing,
     });
     if (!credit.complete) log('network: credit may be incomplete; it asks to check the license');
     const summary = toNetworkSummary(op, credit.text);
     if (!summary) throw new NetworkError('not-found', 'There is no such network.');
-    return { network: summary, attributionComplete: credit.complete };
+    return {
+      network: { ...summary, saleUse: saleUse(read, missing) },
+      attributionComplete: credit.complete,
+    };
   }
 
   return {

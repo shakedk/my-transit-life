@@ -96,6 +96,9 @@ export const rawFeedSchema = z.object({
       spdx_identifier: text,
       url: text,
       use_without_attribution: text,
+      // "yes", "no" or empty (unknown): read for the shop's license check (normalize.ts saleUse).
+      commercial_use_allowed: text,
+      create_derived_product: text,
     })
     .nullish(),
 });
