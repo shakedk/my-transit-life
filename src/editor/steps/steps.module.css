@@ -674,6 +674,7 @@
 .layoutCard,
 .mapCard,
 .paletteCard,
+.lookCard,
 .fontCard {
   position: relative;
   display: flex;
@@ -694,6 +695,7 @@
 .layoutCard:hover,
 .mapCard:hover,
 .paletteCard:hover,
+.lookCard:hover,
 .fontCard:hover {
   border-color: var(--border-strong);
 }
@@ -701,6 +703,7 @@
 .layoutCard:has(input:focus-visible),
 .mapCard:has(input:focus-visible),
 .paletteCard:has(input:focus-visible),
+.lookCard:has(input:focus-visible),
 .fontCard:has(input:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -711,6 +714,33 @@
   place-items: center;
   height: 3.75rem;
   filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 14%));
+}
+
+.lookGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.lookCard {
+  padding: 0.3rem 0.3rem 0.4rem;
+  gap: 0.3rem;
+  text-align: center;
+}
+
+.lookPreview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 16%),
+    inset 0 0 0 1px rgb(0 0 0 / 8%);
+}
+
+.lookPreview svg {
+  display: block;
 }
 
 .mapGrid {
