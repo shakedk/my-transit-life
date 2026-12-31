@@ -19,6 +19,7 @@
     "secrets": "gitleaks git --redact --no-banner",
     "lint:workflows": "scripts/lint-workflows.sh",
     "shop:invites": "node scripts/shop-invites.ts",
+    "shop:printful-webhook": "node scripts/printful-webhook.ts",
     "setup:tools": "scripts/install-tools.sh",
     "check": "pnpm lint:workflows && pnpm check:app",
     "check:app": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e"

@@ -513,3 +513,11 @@ Decision, then why. How each was built is in the sections below.
 - The stores take a small `FirestoreLike` interface (the real client fits it; tests use an in-memory fake with transaction replays). No emulator needed.
 - The live security rules deny all browser access, so no rules change. Turning it on needs Firestore access for the backend's service account (owner's OK; DEPLOY.md).
 - pnpm: `protobufjs` (from the Firestore client) is in `allowBuilds` as false: its postinstall only checks versions.
+
+## Printful webhook · 2026-12-31
+
+- `POST /api/shop/printful/webhook?secret=…` (`src/server/shop/webhook.ts`): when Printful reports a change, the server reads the order back from Printful's API (`PrintPartner.lookup`, `GET /orders/@tl-<id>`) and follows it: draft confirmed → `submitted`, `fulfilled` → `shipped` with the first https tracking link, `canceled`/`archived` → `cancelled`, `failed` → `failed`.
+- Why the read-back: Printful's v1 webhooks have no signature. The URL secret (`PRINTFUL_WEBHOOK_SECRET`, ≥ 24 characters, constant-time compare) keeps strangers out; the read-back means even a forged call can only make us ask Printful. The body is never stored (it holds the address).
+- Orders only move forward (`followPartner`): a late or repeated webhook changes nothing; a missed one is caught up (draft → submitted → shipped in one step).
+- Anything the route cannot use answers 200, so Printful does not retry it; a wrong or missing secret, or no configured secret, answers 404.
+- `pnpm shop:printful-webhook <origin> [--apply]` makes the secret and registers the URL (dry run by default). It needs the public site, so it is not run yet.
