@@ -8,6 +8,7 @@
 // A native <dialog> (focus moves in, Escape closes; closing cancels a running export). The export
 // code (deck.gl offscreen, pdf-lib, the encoding worker) loads only when Export is pressed.
 
+import { track } from '@/analytics/track';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { PAPER_SIZES, paperMm, type PaperSize } from '@/domain/paper';
 import type { Poster } from '@/domain/poster';
@@ -178,6 +179,11 @@ export function ExportDialog({
           thumbnail = canvas.toDataURL('image/png');
         },
       });
+      const seconds = (performance.now() - started) / 1000;
+      track({
+        name: 'export_done',
+        props: { format, paper, seconds: Math.min(Math.round(seconds * 10) / 10, 3600) },
+      });
       const url = URL.createObjectURL(blob);
       downloadUrl.current = url;
       setStatus({
@@ -185,13 +191,14 @@ export function ExportDialog({
         url,
         name: exportFileName(poster, paper, size.dpi, format, printShop),
         bytes: blob.size,
-        seconds: (performance.now() - started) / 1000,
+        seconds,
         warnings,
         thumbnail,
       });
     } catch (error) {
       if (isAbortError(error)) setStatus({ kind: 'idle' });
       else {
+        track({ name: 'export_failed', props: { format, paper } });
         setStatus({
           kind: 'error',
           message: error instanceof Error ? error.message : 'The export failed.',

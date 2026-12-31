@@ -58,6 +58,14 @@ export const ServerEnvSchema = z.object({
       error: 'must be the site origin, such as https://transitlife.co',
     }),
   ),
+  // Analytics (docs/v2/ANALYTICS.md): events go to PostHog through /api/events.
+  POSTHOG_PROJECT_KEY: optional(z.string().max(200)),
+  POSTHOG_HOST: optional(
+    z.url({
+      protocol: /^https$/u,
+      error: 'must be an https origin, such as https://eu.i.posthog.com',
+    }),
+  ),
   TRANSITLAND_ALLOW_BODS: optional(flag),
 });
 

@@ -9,7 +9,8 @@
 // (aria-activedescendant), and a native <select> cannot show the detail lines.
 // oxlint-disable jsx-a11y/prefer-tag-over-role, jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus
 
-import { useId, useState, type KeyboardEvent } from 'react';
+import { track } from '@/analytics/track';
+import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { usePlaces } from '@/data/hooks';
 import type { Place } from '@/domain/area';
 import { Spinner, cx } from '../ui/controls';
@@ -54,6 +55,14 @@ export function PlaceSearch({
   const state = usePlaces(query, { provider, retry, near });
 
   const places = state.status === 'success' ? state.data.places : [];
+  // Data gaps: searches with no place, and failed searches (the length only, never the text).
+  useEffect(() => {
+    if (state.status === 'success' && state.data.places.length === 0 && query.trim()) {
+      track({ name: 'place_search_empty', props: { length: Math.min(query.trim().length, 80) } });
+    }
+    if (state.status === 'error')
+      track({ name: 'data_error', props: { source: 'places', code: 'error' } });
+  }, [state, query]);
   const attribution = state.status === 'success' ? state.data.attribution : null;
   const notice = state.status === 'success' ? state.notice : undefined;
   const searching = query.trim().length >= 2;
@@ -61,6 +70,14 @@ export function PlaceSearch({
   const optionId = (i: number) => `${listId}-${i}`;
 
   const pick = (place: Place) => {
+    track({
+      name: 'place_selected',
+      props: {
+        place: place.name.slice(0, 80),
+        kind: place.kind,
+        detail: place.detail.slice(0, 120),
+      },
+    });
     setText(place.name);
     setQuery('');
     setOpen(false);

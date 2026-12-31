@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import type { ReactNode } from 'react';
+import { Analytics } from '@/analytics/Analytics';
+import { analyticsEnabled } from '@/server/analytics';
 import '@/fonts/load-fonts';
 import './globals.css';
 
@@ -16,7 +18,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   await connection();
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        {/* Analytics only when this server forwards it (docs/v2/ANALYTICS.md). */}
+        <Analytics enabled={analyticsEnabled()} />
+      </body>
     </html>
   );
 }

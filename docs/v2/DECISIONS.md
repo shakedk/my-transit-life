@@ -521,3 +521,12 @@ Decision, then why. How each was built is in the sections below.
 - Orders only move forward (`followPartner`): a late or repeated webhook changes nothing; a missed one is caught up (draft → submitted → shipped in one step).
 - Anything the route cannot use answers 200, so Printful does not retry it; a wrong or missing secret, or no configured secret, answers 404.
 - `pnpm shop:printful-webhook <origin> [--apply]` makes the secret and registers the URL (dry run by default). It needs the public site, so it is not run yet.
+
+## Analytics · 2026-12-31
+
+- Owner's choice: PostHog (EU cloud), cookieless, no IP addresses. Plan and event catalog: `docs/v2/ANALYTICS.md`.
+- Events go browser → our `/api/events` → PostHog `/batch/`. Why: PostHog never sees the visitor's IP or browser, ad-blockers do not drop first-party calls, and the browser needs no PostHog library or CSP change.
+- A closed catalog (`src/analytics/events.ts`), checked on both sides: 12 event names with small, typed properties; no typed text, no paths (an order page's path is its key), no ids of people.
+- Visit id in memory only; Do Not Track and Global Privacy Control send nothing; off unless `POSTHOG_PROJECT_KEY` is set (then the root layout turns the browser side on, so tests and e2e send nothing).
+- Poster events come from a store subscription (`editor-events.ts`), loaded only when analytics is on.
+- Privacy Policy gains "Usage statistics"; a lawyer should confirm no consent is needed.
