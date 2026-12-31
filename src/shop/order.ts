@@ -101,11 +101,17 @@ export const createOrderRequestSchema = z.strictObject({
 });
 export type CreateOrderRequest = z.infer<typeof createOrderRequestSchema>;
 
-/** Where and what to upload: a PNG of exactly this pixel size, at most `maxBytes`. */
+/**
+ * Where and what to upload: a PNG of exactly this pixel size, at most `maxBytes`, with these
+ * extra headers. With `finishUrl`, the upload goes straight to storage; then the browser POSTs to
+ * `finishUrl` and gets the order back.
+ */
 export const uploadSchema = z.object({
-  url: z.string().max(2000),
+  url: z.string().max(4000),
   method: z.literal('PUT'),
   contentType: z.literal('image/png'),
+  headers: z.record(z.string(), z.string().max(200)),
+  finishUrl: z.string().max(2000).nullable(),
   width: z.int().positive(),
   height: z.int().positive(),
   maxBytes: z.int().positive(),

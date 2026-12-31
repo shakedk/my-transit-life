@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NetworkError } from '@/domain/network';
 import type { CreateOrderRequest } from '@/shop/order';
-import { pngSize } from './files';
+import { memoryFileStore, pngSize, type PrintFileStore } from './files';
 import { hashInviteCode, memoryInviteStore } from './invites';
 import { FAKE_BUYER, fakePrintPartner, type PrintPartner } from './providers';
 import { printPixels } from './service';
@@ -225,6 +225,85 @@ describe('the free phase', () => {
     expect(shop.mode()).toBe('paid');
     const id = await orderWithFile(shop);
     await expect(shop.redeem(id, redeemOf(CODE))).rejects.toThrow(/payments, not invite codes/);
+  });
+});
+
+/** A store with direct uploads: the "browser" puts bytes in `uploaded`. */
+function directStore() {
+  const uploaded = new Map<string, Uint8Array>();
+  const base = memoryFileStore();
+  const store: PrintFileStore = {
+    ...base,
+    publicUrls: true,
+    uploadTarget: (id, maxBytes) =>
+      Promise.resolve({
+        url: `https://storage.example/${id}`,
+        headers: { 'x-goog-content-length-range': `0,${maxBytes}` },
+        direct: true,
+      }),
+    peek(id) {
+      const bytes = uploaded.get(id);
+      const key = `print-files/${id}.png`;
+      return Promise.resolve(
+        bytes ? { key, bytes: bytes.length, head: bytes.subarray(0, 33) } : null,
+      );
+    },
+    partnerUrl: (key) => Promise.resolve(`https://storage.example/${key}?signed`),
+  };
+  return { store, uploaded };
+}
+
+async function newOrder(shop: ReturnType<typeof testShop>['shop']) {
+  return shop.createOrder({
+    productId: 'print-a4-matte',
+    orientation: 'portrait',
+    networkIds: ['o-u33d-ok'],
+    turnstileToken: 't',
+  });
+}
+
+describe('direct uploads to storage', () => {
+  it('give the browser a signed link, then check the file in storage', async () => {
+    const { store, uploaded } = directStore();
+    const submit = vi.fn<PrintPartner['submit']>(() => Promise.resolve({ ref: 'p1' }));
+    const { shop } = testShop({ files: store, print: { name: 'printful', submit } });
+    const { order, upload } = await newOrder(shop);
+    expect(upload).toMatchObject({
+      url: `https://storage.example/${order.id}`,
+      headers: { 'x-goog-content-length-range': '0,157286400' },
+      finishUrl: `/api/shop/orders/${order.id}/file`,
+    });
+    await expect(shop.finishUpload(order.id)).rejects.toThrow(/did not arrive/);
+    uploaded.set(order.id, pngHeader(A4.width, A4.height, 100));
+    expect((await shop.finishUpload(order.id)).status).toBe('awaiting_payment');
+    // A repeat changes nothing.
+    expect((await shop.finishUpload(order.id)).status).toBe('awaiting_payment');
+    // The print partner gets the signed download link.
+    const { redirectUrl } = await shop.checkout(order.id, URLS);
+    await shop.confirm(order.id, new URL(redirectUrl).searchParams.get('ref') ?? '');
+    expect(submit.mock.calls[0]?.[2]).toBe(
+      `https://storage.example/print-files/${order.id}.png?signed`,
+    );
+  });
+
+  it('refuse a stored file of the wrong size or kind', async () => {
+    const { store, uploaded } = directStore();
+    const { shop } = testShop({ files: store });
+    const { order } = await newOrder(shop);
+    uploaded.set(order.id, pngHeader(100, 100));
+    await expect(shop.finishUpload(order.id)).rejects.toThrow(/must be 2480 × 3508 pixels/);
+    uploaded.set(order.id, new TextEncoder().encode('not a png, just text, long enough to read'));
+    await expect(shop.finishUpload(order.id)).rejects.toThrow(/must be a PNG/);
+  });
+
+  it('keep the upload on our own route when the store has no direct uploads', async () => {
+    const { shop } = testShop();
+    const { order, upload } = await newOrder(shop);
+    expect(upload).toMatchObject({
+      url: `/api/shop/orders/${order.id}/file`,
+      headers: {},
+      finishUrl: null,
+    });
   });
 });
 

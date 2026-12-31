@@ -62,6 +62,8 @@ export interface ShopService {
   mode(): ShopMode;
   createOrder(request: CreateOrderRequest): Promise<{ order: PublicOrder; upload: Upload }>;
   attachFile(orderId: string, bytes: Uint8Array): Promise<PublicOrder>;
+  /** After a direct upload to storage: checks the stored file like attachFile. */
+  finishUpload(orderId: string): Promise<PublicOrder>;
   checkout(orderId: string, urls: CheckoutUrls): Promise<{ redirectUrl: string }>;
   confirm(orderId: string, ref: string): Promise<PublicOrder>;
   /** The free phase: the invite code and the address, then a draft at the print partner. */
@@ -87,6 +89,20 @@ const wrongStep = (status: OrderStatus) =>
 export function printPixels(order: Pick<Order, 'productId' | 'orientation'>) {
   const product = productById(order.productId);
   return paperPixels(product.paper, order.orientation, product.dpi);
+}
+
+/** The PNG's size when it is exactly the order's print size; else a buyer-facing error. */
+function checkedSize(order: Order, bytes: Uint8Array) {
+  const size = pngSize(bytes);
+  if (!size) throw new NetworkError('invalid-input', 'The print file must be a PNG.');
+  const want = printPixels(order);
+  if (size.width !== want.width || size.height !== want.height) {
+    throw new NetworkError(
+      'invalid-input',
+      `The print file must be ${want.width} × ${want.height} pixels; this one is ${size.width} × ${size.height}.`,
+    );
+  }
+  return size;
 }
 
 export function createShopService(deps: ShopDeps): ShopService {
@@ -127,6 +143,12 @@ export function createShopService(deps: ShopDeps): ShopService {
     return done;
   }
 
+  async function fileArrived(order: Order, file: NonNullable<Order['file']>): Promise<Order> {
+    const next = await move(order.id, 'awaiting_file', 'awaiting_payment', { file });
+    if (!next) throw wrongStep((await load(order.id)).status);
+    return next;
+  }
+
   async function sendToPrinter(order: Order): Promise<Order> {
     const product = productById(order.productId);
     if (!order.file || !order.buyer) throw new Error('A paid order has no file or buyer');
@@ -134,7 +156,7 @@ export function createShopService(deps: ShopDeps): ShopService {
       const { ref, partner } = await deps.print.submit(
         order,
         product,
-        deps.files.partnerUrl(order.file.key),
+        await deps.files.partnerUrl(order.file.key),
         order.buyer.address,
       );
       const print = { partner: partner ?? deps.print.name, ref };
@@ -154,7 +176,7 @@ export function createShopService(deps: ShopDeps): ShopService {
       const { ref, partner: taker } = await partner.submit(
         order,
         product,
-        deps.files.partnerUrl(order.file.key),
+        await deps.files.partnerUrl(order.file.key),
         order.buyer.address,
         { draft: true },
       );
@@ -211,12 +233,15 @@ export function createShopService(deps: ShopDeps): ShopService {
       };
       await deps.store.create(order);
       const { width, height } = printPixels(order);
+      const target = await deps.files.uploadTarget(order.id, MAX_PRINT_FILE_BYTES);
       return {
         order: publicOrder(order),
         upload: {
-          url: deps.uploadUrl(order.id),
+          url: target?.url ?? deps.uploadUrl(order.id),
           method: 'PUT',
           contentType: 'image/png',
+          headers: target?.headers ?? {},
+          finishUrl: target?.direct ? deps.uploadUrl(order.id) : null,
           width,
           height,
           maxBytes: MAX_PRINT_FILE_BYTES,
@@ -227,20 +252,27 @@ export function createShopService(deps: ShopDeps): ShopService {
     async attachFile(orderId, bytes) {
       const order = await load(orderId);
       if (order.status !== 'awaiting_file') throw wrongStep(order.status);
-      const size = pngSize(bytes);
-      if (!size) throw new NetworkError('invalid-input', 'The print file must be a PNG.');
-      const want = printPixels(order);
-      if (size.width !== want.width || size.height !== want.height) {
-        throw new NetworkError(
-          'invalid-input',
-          `The print file must be ${want.width} × ${want.height} pixels; this one is ${size.width} × ${size.height}.`,
-        );
-      }
+      const size = checkedSize(order, bytes);
       const key = await deps.files.put(order.id, bytes);
-      const file = { key, bytes: bytes.length, ...size };
-      const next = await move(orderId, 'awaiting_file', 'awaiting_payment', { file });
-      if (!next) throw wrongStep((await load(orderId)).status);
-      return publicOrder(next);
+      return publicOrder(await fileArrived(order, { key, bytes: bytes.length, ...size }));
+    },
+
+    async finishUpload(orderId) {
+      const order = await load(orderId);
+      // A repeat after the file was taken.
+      if (order.status !== 'awaiting_file' && order.file) return publicOrder(order);
+      if (order.status !== 'awaiting_file') throw wrongStep(order.status);
+      const stored = await deps.files.peek(order.id);
+      if (!stored || stored.bytes === 0) {
+        throw new NetworkError('invalid-input', 'The print file did not arrive. Try again.');
+      }
+      if (stored.bytes > MAX_PRINT_FILE_BYTES) {
+        throw new NetworkError('invalid-input', 'The print file is too large.');
+      }
+      const size = checkedSize(order, stored.head);
+      return publicOrder(
+        await fileArrived(order, { key: stored.key, bytes: stored.bytes, ...size }),
+      );
     },
 
     async checkout(orderId, urls) {

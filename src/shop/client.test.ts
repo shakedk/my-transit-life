@@ -42,12 +42,62 @@ describe('the shop client', () => {
       url: '/u',
       method: 'PUT',
       contentType: 'image/png',
+      headers: {},
+      finishUrl: null,
       width: 1,
       height: 1,
       maxBytes: 3,
     } as const;
     await expect(uploadPrintFile(upload, new Blob(['12345']))).rejects.toThrow(/too large/);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('uploads straight to storage with the signed headers, then asks our server', async () => {
+    const order = {
+      id: 'order00000000000000001',
+      status: 'awaiting_payment',
+      product: {
+        id: 'print-a4-matte',
+        label: 'A4',
+        paper: 'A4',
+        dpi: 300,
+        price: { amount: 2900, currency: 'USD' },
+      },
+      createdAt: '2026-12-31T12:00:00.000Z',
+      free: false,
+      tracking: null,
+    };
+    const fetchMock = vi.fn<typeof fetch>((url) =>
+      Promise.resolve(
+        typeof url === 'string' && url.startsWith('https://storage')
+          ? new Response('')
+          : Response.json({ order }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const upload = {
+      url: 'https://storage.googleapis.com/bucket/print-files/x.png?X-Goog-Signature=1',
+      method: 'PUT',
+      contentType: 'image/png',
+      headers: { 'x-goog-content-length-range': '0,100' },
+      finishUrl: '/api/shop/orders/x/file',
+      width: 1,
+      height: 1,
+      maxBytes: 100,
+    } as const;
+    expect((await uploadPrintFile(upload, new Blob(['png']))).status).toBe('awaiting_payment');
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toEqual({
+      'x-goog-content-length-range': '0,100',
+      'content-type': 'image/png',
+    });
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/shop/orders/x/file');
+    expect(fetchMock.mock.calls[1]?.[1]?.method).toBe('POST');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(() => Promise.resolve(new Response('', { status: 403 }))),
+    );
+    await expect(uploadPrintFile(upload, new Blob(['png']))).rejects.toThrow(/upload stopped/);
   });
 
   it('reads a PNG size and formats prices', async () => {
