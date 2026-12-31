@@ -19,6 +19,8 @@ trustPolicy: no-downgrade
 # lefthook: false because `pnpm prepare` installs the git hooks itself.
 allowBuilds:
   lefthook: false
+  # @google-cloud/firestore → google-gax → protobufjs: its postinstall only checks versions.
+  protobufjs: false
 
 # `pnpm add` writes exact versions (no ^ or ~), so every install gets what was reviewed.
 saveExact: true

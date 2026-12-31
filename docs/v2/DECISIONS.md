@@ -504,3 +504,12 @@ Decision, then why. How each was built is in the sections below.
 - Printful gets a signed V4 GET link valid 7 days (the maximum); it copies the file when it gets the order. A lifecycle rule deletes files after 30 days.
 - The page's CSP `connect-src` allows `https://storage.googleapis.com` for the upload.
 - The bucket does not exist yet: creating it is a cloud resource and needs the owner's OK (DEPLOY.md, "Print files bucket"). Until then files stay in memory and Printful stays fake.
+
+## Orders and invite codes in Firestore · 2026-12-31
+
+- `SHOP_STORE=firestore` (`src/server/shop/firestore-store.ts`, `invites.ts`; `@google-cloud/firestore` 9.4.1, official): collections `shop_orders` (one document per order) and `shop_invites` (one per code hash) in the existing `(default)` database. Why: orders in memory and codes in a file are lost on restart and not shared between instances.
+- Every order change and every redeem runs in a transaction. Firestore may run a transaction again on contention, so the service's `move()` forgets the result of an earlier attempt: only the attempt that commits decides which request sends the order to the printer (a test replays the order's transaction after another request moved it; it fails without this).
+- Documents read back are checked (`orderRecordSchema`, the invite schema); a damaged one is an error, not a guess.
+- The stores take a small `FirestoreLike` interface (the real client fits it; tests use an in-memory fake with transaction replays). No emulator needed.
+- The live security rules deny all browser access, so no rules change. Turning it on needs Firestore access for the backend's service account (owner's OK; DEPLOY.md).
+- pnpm: `protobufjs` (from the Firestore client) is in `allowBuilds` as false: its postinstall only checks versions.

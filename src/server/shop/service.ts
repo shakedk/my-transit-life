@@ -136,6 +136,8 @@ export function createShopService(deps: ShopDeps): ShopService {
   ): Promise<Order | null> {
     let done: Order | null = null;
     await deps.store.update(orderId, (current) => {
+      // A store may run this again (a Firestore transaction retry): only the last run counts.
+      done = null;
       if (current.status !== from) return null;
       done = moved(current, to, patch);
       return done;

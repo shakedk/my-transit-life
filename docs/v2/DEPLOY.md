@@ -137,6 +137,21 @@ in the server's memory and Printful stays fake. Steps, project `transitlife-6725
    `gcloud auth application-default login --impersonate-service-account=$SA` (your account needs
    Service Account Token Creator on `$SA`), and set `PRINT_FILES_BUCKET` in `.env.local`.
 
+## Orders and invite codes in Firestore (code ready; turn on at deploy)
+
+`SHOP_STORE=firestore` keeps orders (`shop_orders`) and invite codes (`shop_invites`) in the
+project's existing `(default)` database (Native mode, `eur3`, made for v1). Nothing new to create.
+
+- **Rules:** the live rules (2022) deny every browser read and write (`allow read, write: if
+  false`). The server uses its service account, which rules do not apply to. Keep it so.
+- **Access (needs the owner's OK):** the backend's service account needs Firestore access:
+  `gcloud projects add-iam-policy-binding transitlife-67250
+  --member=serviceAccount:firebase-app-hosting-compute@transitlife-67250.iam.gserviceaccount.com
+  --role=roles/datastore.user`. Local runs with the impersonated account need the same.
+- **apphosting.yaml:** `SHOP_STORE=firestore` (runtime).
+- **Codes:** `SHOP_STORE=firestore pnpm shop:invites 5` writes the hashes to Firestore with your
+  application-default credentials.
+
 ## Roll back
 
 Firebase console → App Hosting → the backend → Rollouts → roll back to an earlier build.
