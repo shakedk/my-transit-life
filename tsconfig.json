@@ -15,6 +15,7 @@
     "isolatedModules": true,
     "noEmit": true,
     "allowJs": false,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
@@ -33,6 +34,7 @@
     "next-env.d.ts",
     "src",
     "e2e",
+    "scripts",
     "*.config.ts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"

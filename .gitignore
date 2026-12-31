@@ -20,6 +20,8 @@ blob-report/
 .env.*
 !.env.example
 *.pem
+# Free-phase invite code hashes (pnpm shop:invites)
+.shop/
 
 # OS and editors
 .DS_Store

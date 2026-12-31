@@ -18,6 +18,10 @@ const STATUS_TEXT: Readonly<Record<Status, { title: string; body: string }>> = {
     title: 'Waiting for payment',
     body: 'We have not had the payment yet. If you paid, this page updates in a moment.',
   },
+  awaiting_approval: {
+    title: 'Waiting for approval',
+    body: 'Thank you! We check each free order by hand, then send it to the printer. You get an email when it ships.',
+  },
   paid: { title: 'Paid', body: 'Thank you! We are sending your poster to the printer.' },
   submitted: {
     title: 'At the printer',
@@ -30,6 +34,8 @@ const STATUS_TEXT: Readonly<Record<Status, { title: string; body: string }>> = {
   },
   cancelled: { title: 'Cancelled', body: 'This order was cancelled. Nothing was charged.' },
 };
+
+const FREE_FAILED = 'We could not send your order to the printer. We will contact you.';
 
 /** Statuses that change on their own soon: check again. */
 const MOVING: ReadonlySet<Status> = new Set(['awaiting_payment', 'paid']);
@@ -86,7 +92,9 @@ export function OrderStatus({
           <h1 className={styles.title} data-status={order.status}>
             {text.title}
           </h1>
-          <p className={styles.body}>{text.body}</p>
+          <p className={styles.body}>
+            {order.free && order.status === 'failed' ? FREE_FAILED : text.body}
+          </p>
           <dl className={styles.facts}>
             <div>
               <dt>Print</dt>
@@ -94,7 +102,7 @@ export function OrderStatus({
             </div>
             <div>
               <dt>Price</dt>
-              <dd>{formatPrice(order.product.price)}</dd>
+              <dd>{order.free ? 'Free, with an invite code' : formatPrice(order.product.price)}</dd>
             </div>
             <div>
               <dt>Ordered</dt>

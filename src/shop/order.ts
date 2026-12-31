@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import { networkIdSchema } from '@/domain/ids';
 import { orientationSchema } from '@/domain/paper';
+import { addressSchema } from './address';
 
 export const PRODUCT_IDS = ['print-a4-matte', 'print-a2-matte', 'print-a1-matte'] as const;
 export const productIdSchema = z.enum(PRODUCT_IDS);
@@ -30,11 +31,14 @@ export type Product = z.infer<typeof productSchema>;
 /**
  * An order's life: the server makes it `awaiting_file`; the print file moves it to
  * `awaiting_payment`; the payment to `paid`; the print partner's order to `submitted`; its
- * shipment to `shipped`. `failed` and `cancelled` end it.
+ * shipment to `shipped`. `failed` and `cancelled` end it. In the free phase an invite code takes
+ * the place of the payment: the order goes to the print partner as a draft and waits in
+ * `awaiting_approval` until the owner confirms the draft, then it is `submitted`.
  */
 export const ORDER_STATUSES = [
   'awaiting_file',
   'awaiting_payment',
+  'awaiting_approval',
   'paid',
   'submitted',
   'shipped',
@@ -47,7 +51,8 @@ export type OrderStatus = z.infer<typeof orderStatusSchema>;
 /** The moves each status allows. A move to the same status is a repeat and changes nothing. */
 export const ORDER_MOVES: Readonly<Record<OrderStatus, readonly OrderStatus[]>> = {
   awaiting_file: ['awaiting_payment', 'cancelled'],
-  awaiting_payment: ['paid', 'cancelled'],
+  awaiting_payment: ['paid', 'awaiting_approval', 'cancelled'],
+  awaiting_approval: ['submitted', 'failed', 'cancelled'],
   paid: ['submitted', 'failed'],
   submitted: ['shipped', 'failed'],
   shipped: [],
@@ -68,14 +73,22 @@ export const publicOrderSchema = z.object({
   status: orderStatusSchema,
   product: productSchema,
   createdAt: z.iso.datetime(),
+  /** Free with an invite code (the free phase). */
+  free: z.boolean(),
   tracking: z.object({ carrier: z.string().max(80), url: z.url().max(500) }).nullable(),
 });
 export type PublicOrder = z.infer<typeof publicOrderSchema>;
+
+/** `paid`: the buyer pays on the payment provider's page. `free`: the buyer has an invite code. */
+export const SHOP_MODES = ['paid', 'free'] as const;
+export const shopModeSchema = z.enum(SHOP_MODES);
+export type ShopMode = z.infer<typeof shopModeSchema>;
 
 export const productsResponseSchema = z.object({
   products: z.array(productSchema).max(20),
   /** True while the shop uses fake providers: nothing is charged or printed. */
   test: z.boolean(),
+  mode: shopModeSchema,
 });
 
 export const createOrderRequestSchema = z.strictObject({
@@ -106,3 +119,13 @@ export const createOrderResponseSchema = z.object({
 export const orderResponseSchema = z.object({ order: publicOrderSchema });
 export const checkoutResponseSchema = z.object({ redirectUrl: z.string().max(2000) });
 export const confirmRequestSchema = z.strictObject({ ref: z.string().min(1).max(200) });
+
+/** The free phase: an invite code takes the place of the payment. */
+export const redeemRequestSchema = z.strictObject({
+  /** As the buyer typed it; the server normalizes it. */
+  code: z.string().trim().min(1, 'Type your invite code.').max(40),
+  email: z.email('Type a valid email address.').max(254),
+  address: addressSchema,
+});
+export type RedeemRequest = z.output<typeof redeemRequestSchema>;
+export type RedeemInput = z.input<typeof redeemRequestSchema>;
