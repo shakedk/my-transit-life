@@ -41,6 +41,7 @@ export const ServerEnvSchema = z.object({
   SHOP_ENABLED: optional(flag),
   SHOP_MODE: optional(z.enum(['paid', 'free'], { error: 'must be paid or free' })),
   SHOP_INVITES_FILE: optional(z.string().max(500)),
+  SHOP_STORE: optional(z.enum(['memory', 'firestore'], { error: 'must be memory or firestore' })),
   PRINTFUL_API_TOKEN: optional(z.string()),
   PRINT_FILES_BUCKET: optional(
     z.string().regex(/^[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]$/u, { error: 'must be a bucket name' }),

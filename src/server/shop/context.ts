@@ -5,6 +5,7 @@
 // and print partners, which take no money and print nothing; orders and print files live in
 // this process's memory.
 
+import { Firestore } from '@google-cloud/firestore';
 import { Storage } from '@google-cloud/storage';
 import { isSampleNetworkId, sampleIndexSchema } from '@/data/sample-provider';
 import sampleIndexJson from '../../../public/samples/index.json';
@@ -14,7 +15,8 @@ import { RateLimiter } from '../rate-limit';
 import { cloudFileStore } from './cloud-files';
 import { memoryFileStore } from './files';
 import type { ShopContext } from './handlers';
-import { DEFAULT_INVITES_FILE, fileInviteStore } from './invites';
+import { firestoreOrderStore } from './firestore-store';
+import { DEFAULT_INVITES_FILE, fileInviteStore, firestoreInviteStore } from './invites';
 import { printfulPartner } from './printful';
 import { fakePaymentProvider, fakePrintPartner } from './providers';
 import { routedPrintPartner } from './routing';
@@ -48,6 +50,11 @@ export function shopContext(): ShopContext {
   const enabled = process.env['SHOP_ENABLED'] === '1';
   const secret = process.env['TURNSTILE_SECRET_KEY']?.trim();
   const free = process.env['SHOP_MODE']?.trim() === 'free';
+  // Firestore keeps orders and codes across restarts and instances; memory and a file do not.
+  const db =
+    enabled && process.env['SHOP_STORE']?.trim() === 'firestore'
+      ? new Firestore({ ignoreUndefinedProperties: true })
+      : null;
   const token = process.env['PRINTFUL_API_TOKEN']?.trim();
   const bucket = process.env['PRINT_FILES_BUCKET']?.trim();
   const files = bucket ? cloudFileStore(new Storage().bucket(bucket)) : memoryFileStore();
@@ -62,7 +69,7 @@ export function shopContext(): ShopContext {
     token && realPrintful ? printfulPartner({ token }) : fakePrintPartner('printful');
   const shop = enabled
     ? createShopService({
-        store: memoryOrderStore(),
+        store: db ? firestoreOrderStore(db) : memoryOrderStore(),
         files,
         payment: fakePaymentProvider(),
         // Both partners, one chosen per order (routing.ts); Prodigi is fake until its key exists.
@@ -73,9 +80,9 @@ export function shopContext(): ShopContext {
         // Free orders go to Printful only: its drafts are the owner's approval step.
         free: free
           ? {
-              invites: fileInviteStore(
-                process.env['SHOP_INVITES_FILE']?.trim() || DEFAULT_INVITES_FILE,
-              ),
+              invites: db
+                ? firestoreInviteStore(db)
+                : fileInviteStore(process.env['SHOP_INVITES_FILE']?.trim() || DEFAULT_INVITES_FILE),
               print: printful,
             }
           : undefined,
