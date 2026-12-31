@@ -256,3 +256,12 @@
     grid-template-columns: 1fr;
   }
 }
+
+.footerLinks {
+  display: flex;
+  gap: 1rem;
+}
+
+.footerLinks a {
+  color: inherit;
+}

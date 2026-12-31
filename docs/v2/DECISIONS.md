@@ -444,3 +444,10 @@ Decision, then why. How each was built is in the sections below.
 - New orders pass Cloudflare Turnstile (`TURNSTILE_SECRET_KEY`; skipped without a key, which is allowed only with the fake providers) and the license rule (`saleProblem`) with each system looked up again on the server (samples from `public/samples/index.json`, live ones through `getNetwork`, cached a day). A system the server cannot look up counts as unknown.
 - The print file is a PNG of exactly the product's pixel size at 300 dpi, no bleed (Printful takes no PDF), at most 150 MB; the server reads its size from the PNG header. Orders and files live in memory for now; Firestore and a Cloud Storage bucket come before launch, with the owner's OK to create them.
 - Payment return links use `SITE_URL` when set; the request's origin only in development. Why: behind a proxy the Host header must not build links that a payment provider sends buyers to.
+
+## Legal pages · 2026-12-30
+
+- `/terms`, `/privacy` and `/credits` exist, linked from the home page's footer and from each other. Terms and Privacy are drafts: each page says "Draft … not in force" and has `noindex, nofollow` until a lawyer checks it. Why: the shop needs them before launch (Interline's terms ask for end-user terms that disclaim our data suppliers' liability), and drafts let the owner and a lawyer work on real text.
+- The texts live in `src/legal/terms.ts` and `privacy.ts` as Markdown, rendered by our own small renderer (`markdown.tsx`: headings, paragraphs, lists, bold; `[PLACEHOLDERS]` highlighted). It builds React elements, never HTML strings. Why: no new package and no way for the text to inject markup.
+- The Terms name each data supplier (Interline/Transitland, feed publishers, OpenStreetMap contributors, OpenFreeMap, Geoapify), give the data "as is", and say the suppliers have no liability to the user. The Privacy Policy lists what each supplier receives (OpenFreeMap sees the browser's IP address because the browser loads its tiles).
+- Credits lists the map, data and place-search sources, the main software packages and the fonts, with licenses read from each package.
