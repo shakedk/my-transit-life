@@ -488,3 +488,11 @@ Decision, then why. How each was built is in the sections below.
 - The address is checked by `addressSchema` (`src/shop/address.ts`) in the browser and on the server: a list of countries we ship to (no CU, IR, KP, SY, RU, BY); state and postal code required in the US, Canada and Australia; postal code optional elsewhere. `Address.postalCode` may now be null.
 - The public order gets `free: true` for an invite order; the order page says "Free, with an invite code" and "Waiting for approval".
 - Place search shows "Far away? Add the city name." under live results, because places near the map come first (owner's decision).
+
+## Printful adapter · 2026-12-31
+
+- `src/server/shop/printful.ts` talks to Printful's API v1 with the owner's private token (one store, "Transit Life", manual/API; scopes: orders, files, webhooks; expires 2027-12-31). One `POST /orders` per order: `confirm=false` makes a draft (free phase), `confirm=true` a paid order. `external_id` is our order id, so a retry finds the first order instead of making a second.
+- Products → "Enhanced Matte Paper Poster (cm)" variants: A4 → 21×30 cm (8947), A2 → 19516, A1 → 19515. Print prices: $8.25, $12.95, $17.95 (Prodigi: $12, $16, $33). The A2 and A1 print files match ours exactly; 21×30 is 3 mm longer than A4, so Printful scales our A4 file about 1% to cover it.
+- The recipient uses state codes in the US, Canada and Australia (names typed in the form are mapped, such as "New York" → NY), and the state name elsewhere.
+- Tested live once with the owner's OK: one draft made, a retry found the same draft, the draft canceled (Printful keeps canceled drafts in the list). The live test is skipped unless `PRINTFUL_LIVE=1`.
+- The server uses real Printful only when `PRINTFUL_API_TOKEN` is set **and** print files have a public URL (`PrintFileStore.publicUrls`). Memory files have none, so Printful stays fake until the Cloud Storage bucket exists. Why: Printful downloads the print file by URL; a draft with an unreachable file is useless.

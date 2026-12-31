@@ -21,15 +21,15 @@ No print partner can take the payment for us (Printful's Quick Stores are US-onl
 
 ### Print partners (API, no store platform needed)
 
-|                               | Printful                                                 | Prodigi                                                                      | Gelato                               |
-| ----------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------ |
-| Sandbox                       | No (draft orders, never confirmed in tests)              | Yes                                                                          | Test orders                          |
-| File                          | PNG/JPG by URL, ≤ 200 MB, ≤ 20,000 px a side; **no PDF** | JPG/PNG/PDF by URL, ≤ 100 MB                                                 | JPG/PNG/PDF by URL                   |
-| Sizes that match our A-series | 21×30 (≈ A4), A2, A1                                     | Many; A-sizes _unverified_                                                   | Many                                 |
-| Paper                         | Enhanced matte; framed option                            | 200 gsm giclée, fine art, Hahnemühle; frames                                 | 170/200 gsm; frames                  |
-| Ships to Israel               | Yes ("Worldwide" rate)                                   | Worldwide (Israel not named)                                                 | 200+ countries (Israel _unverified_) |
-| Price, 50×70 matte            | $13.75 + shipping ($4.99 US, $5.79 EU, $11.99 IL)        | Needs an account                                                             | Needs an account                     |
-| Price, A-sizes (print only)   | Not listed for A-sizes yet                               | A4 $12, A3 $13, A2 $16, A1 $33, A0 $14 (owner, from the account, 2026-12-31) | Needs an account                     |
+|                               | Printful                                                            | Prodigi                                                                      | Gelato                               |
+| ----------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------ |
+| Sandbox                       | No (draft orders, never confirmed in tests)                         | Yes                                                                          | Test orders                          |
+| File                          | PNG/JPG by URL, ≤ 200 MB, ≤ 20,000 px a side; **no PDF**            | JPG/PNG/PDF by URL, ≤ 100 MB                                                 | JPG/PNG/PDF by URL                   |
+| Sizes that match our A-series | 21×30 (≈ A4), A2, A1                                                | Many; A-sizes _unverified_                                                   | Many                                 |
+| Paper                         | Enhanced matte; framed option                                       | 200 gsm giclée, fine art, Hahnemühle; frames                                 | 170/200 gsm; frames                  |
+| Ships to Israel               | Yes ("Worldwide" rate)                                              | Worldwide (Israel not named)                                                 | 200+ countries (Israel _unverified_) |
+| Price, 50×70 matte            | $13.75 + shipping ($4.99 US, $5.79 EU, $11.99 IL)                   | Needs an account                                                             | Needs an account                     |
+| Price, A-sizes (print only)   | 21×30 $8.25, A2 $12.95, A1 $17.95 (catalog product 268, 2026-12-31) | A4 $12, A3 $13, A2 $16, A1 $33, A0 $14 (owner, from the account, 2026-12-31) | Needs an account                     |
 
 The owner checked the Prodigi prices in the account: USD, print only, before shipping and tax.
 A0 below A1 is as listed (owner: "both are right"); check the paper for each when the adapter
