@@ -81,6 +81,7 @@ export function toPosterRoute(
   const line = longestLine(geometry.geometry.coordinates) ?? geometry.geometry.coordinates[0]!;
   return {
     id: route.id,
+    networkId: route.networkId,
     onestopId: route.onestopId,
     shortName: route.shortName,
     name: route.longName || route.shortName,

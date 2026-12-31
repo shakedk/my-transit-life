@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toPosterNetwork } from '@/data/to-poster';
 import { parsePoster } from '@/domain/poster';
 import {
   addRoute,
@@ -12,7 +13,15 @@ import {
   updateSticker,
 } from './actions';
 import { changesMapFrame, COALESCE_MS, createEditorStore, HISTORY_LIMIT } from './store';
-import { fixturePosterRoute, fixturePosterStops, testPoster } from './testing/fixtures';
+import {
+  fixturePosterRoute,
+  fixturePosterStops,
+  SAMPLE_NETWORK,
+  testPoster,
+} from './testing/fixtures';
+
+/** The test poster with the sample network on it (its text untouched), so routes can be added. */
+const networkPoster = () => ({ ...testPoster(), networks: [toPosterNetwork(SAMPLE_NETWORK)] });
 
 function setup() {
   let time = 1_000_000;
@@ -21,7 +30,7 @@ function setup() {
       time += ms;
     },
   };
-  const store = createEditorStore({ poster: testPoster(), now: () => time });
+  const store = createEditorStore({ poster: networkPoster(), now: () => time });
   return { store, clock };
 }
 
@@ -199,7 +208,7 @@ describe('editor store', () => {
 
   it('follows the routes after opening a fitted poster, not a moved one', () => {
     const { store } = setup();
-    const poster = addRoute(testPoster(), fixturePosterRoute(0), fixturePosterStops(0));
+    const poster = addRoute(networkPoster(), fixturePosterRoute(0), fixturePosterStops(0));
     store.getState().load(poster);
     expect(store.getState().autoFit).toBe(true);
     store.getState().load(setView(poster, { ...poster.view, zoom: poster.view.zoom + 1 }));
@@ -236,7 +245,7 @@ describe('editor store', () => {
 
   it('opens a poster following its routes as remembered, else as its map looks', () => {
     const { store } = setup();
-    const poster = addRoute(testPoster(), fixturePosterRoute(0), fixturePosterStops(0));
+    const poster = addRoute(networkPoster(), fixturePosterRoute(0), fixturePosterStops(0));
     store.getState().load(poster, { autoFit: false });
     expect(store.getState().autoFit).toBe(false);
     expect(store.getState().savedAt).toBe(poster.updatedAt);
@@ -245,7 +254,7 @@ describe('editor store', () => {
   });
 
   it('refits when the room labels need changes: label size, labels shown', () => {
-    const poster = addRoute(testPoster(), fixturePosterRoute(0), fixturePosterStops(0));
+    const poster = addRoute(networkPoster(), fixturePosterRoute(0), fixturePosterStops(0));
     const bigger = { ...poster, style: { ...poster.style, labelSize: 30 } };
     expect(changesMapFrame(poster, bigger)).toBe(true);
     const hidden = {

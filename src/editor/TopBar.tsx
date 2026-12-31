@@ -124,7 +124,7 @@ function PropertiesToggle() {
 
 /** `viewOnly` (a phone): only what looking at and exporting a poster needs. */
 export function TopBar({ viewOnly = false }: { viewOnly?: boolean } = {}) {
-  const network = useEditorStore((s) => s.poster.network);
+  const networks = useEditorStore((s) => s.poster.networks);
   const canUndo = useEditorStore((s) => s.canUndo);
   const canRedo = useEditorStore((s) => s.canRedo);
   const undo = useEditorStore((s) => s.undo);
@@ -154,10 +154,11 @@ export function TopBar({ viewOnly = false }: { viewOnly?: boolean } = {}) {
         </Link>
         <span className={styles.divider} aria-hidden="true" />
         <PosterName />
-        {network ? (
+        {networks.length > 0 ? (
           <span className={styles.network}>
-            <span className={styles.networkName}>{network.name}</span>
-            {network.source === 'sample' ? (
+            <span className={styles.networkName}>{networks.map((n) => n.name).join(' + ')}</span>
+            {/* Any sample network makes it sample data: trimmed, not every route. */}
+            {networks.some((n) => n.source === 'sample') ? (
               <Badge tone="sample">Sample data</Badge>
             ) : (
               <Badge tone="live">Live data</Badge>

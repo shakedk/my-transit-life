@@ -5,6 +5,7 @@ import {
   createPoster,
   PLAIN_BASEMAP,
   type Poster,
+  type PosterNetwork,
   type PosterRoute,
   type PosterStop,
 } from '@/domain/poster';
@@ -15,9 +16,18 @@ const shared: [number, number][] = [
   [13.4, 52.52],
 ];
 
+/** The tiny poster's network. */
+export const TINY_NETWORK: PosterNetwork = {
+  source: 'sample',
+  id: 'o-u33d-berlinerverkehrsbetriebe',
+  name: 'BVG',
+  attribution: 'Data: test feed',
+};
+
 export const TINY_ROUTES: PosterRoute[] = [
   {
     id: 'r-a',
+    networkId: TINY_NETWORK.id,
     onestopId: null,
     shortName: 'A1',
     name: '',
@@ -37,6 +47,7 @@ export const TINY_ROUTES: PosterRoute[] = [
   },
   {
     id: 'r-b',
+    networkId: TINY_NETWORK.id,
     onestopId: null,
     shortName: 'B2',
     name: 'Bee line',
@@ -77,12 +88,7 @@ export function tinyPoster(overrides: Partial<Poster> = {}): Poster {
   });
   return {
     ...base,
-    network: {
-      source: 'sample',
-      id: 'o-u33d-berlinerverkehrsbetriebe',
-      name: 'BVG',
-      attribution: 'Data: test feed',
-    },
+    networks: [TINY_NETWORK],
     routes: TINY_ROUTES,
     stops: TINY_STOPS,
     text: { title: 'Tiny lines', subtitle: 'Two routes, one street' },

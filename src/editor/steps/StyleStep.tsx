@@ -11,6 +11,7 @@ import { ORIENTATIONS, PAPER_SIZES } from '@/domain/paper';
 import {
   BASEMAP_LABELS,
   BASEMAP_TONES,
+  currentNetwork,
   DOT_SHAPES,
   LAYOUT_IDS,
   POSTER_LIMITS,
@@ -297,11 +298,12 @@ function BackgroundSection() {
 function ColorsSection() {
   const palette = useEditorStore((s) => s.poster.palette);
   const routes = useEditorStore((s) => s.poster.routes);
-  const network = useEditorStore((s) => s.poster.network);
+  const network = useEditorStore((s) => currentNetwork(s.poster));
   const edit = useEdit();
   const name = useId();
   const provider = useNetworkProvider();
-  // The feed's own colors, for "Network colors" (the provider caches the route list).
+  // The feed's own colors, for "Network colors" (the provider caches the route list). Only the
+  // current network's list is read: routes of other networks keep their colors.
   const networkRoutes = useRoutes(routes.length > 0 ? (network?.id ?? null) : null, { provider });
 
   const feedColors = useMemo(() => {

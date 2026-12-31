@@ -12,7 +12,7 @@ import {
 } from './fit-frame';
 import type { LegendEntry, TextStyle } from './layout-spec';
 import { LAYOUT_IDS } from '@/domain/poster';
-import { tinyPoster } from './test-poster';
+import { TINY_NETWORK, tinyPoster } from './test-poster';
 
 /** A monospace font: every character is half the size wide. */
 const mono: Measure = (text, font) => graphemes(text).length * font.size * (0.5 + font.tracking);
@@ -122,7 +122,7 @@ describe('fitText', () => {
         const doc = {
           ...poster,
           layout: { ...poster.layout, id: layout, orientation },
-          network: poster.network ? { ...poster.network, attribution: credit } : poster.network,
+          networks: [{ ...TINY_NETWORK, attribution: credit }],
         };
         const fitted = fitFrame(
           computeFrame(doc, { mapBackground: '#ffffff', mapAttribution: null }),

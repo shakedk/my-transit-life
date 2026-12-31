@@ -2,17 +2,19 @@
 // Step 1: pick the network (operator). The data layer's useNetworks debounces the search and
 // cancels stale requests; with an empty search it lists recent networks and the bundled sample
 // networks (no key needed), and its `notice` says when live data is off. A picked network is
-// loaded with getNetwork first, for the full credit its data's license asks for. Switching to
-// another network removes the routes on the poster, so it asks first. The poster's text follows
-// the network unless the user wrote their own (setNetwork), and the map moves to the network's
-// city as soon as one of its lines' stops has loaded (frameNetwork).
+// loaded with getNetwork first, for the full credit its data's license asks for. Picking another
+// network adds it to the poster and keeps the routes already there (addNetwork: up to
+// POSTER_LIMITS.networks systems on one poster). The poster's text follows the network unless the
+// user wrote their own, and the map moves to the network's city as soon as one of its lines'
+// stops has loaded, if the poster has no routes yet (frameNetwork).
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { errorMessage, useNetworks, type AsyncState } from '@/data/hooks';
 import type { AppNetworkProvider } from '@/data/provider';
 import type { LonLat } from '@/domain/geo';
 import type { NetworkSummary, RouteMode, RouteSummary } from '@/domain/network';
-import { frameNetwork, setNetwork } from '../actions';
+import { currentNetwork } from '@/domain/poster';
+import { addNetwork, addNetworkProblem, frameNetwork } from '../actions';
 import { useNetworkProvider } from '../data/network-data';
 import { recentNetworks, rememberNetwork } from '../persistence/prefs';
 import { useEditorStore } from '../store';
@@ -147,22 +149,24 @@ function NetworkList({
   );
 }
 
+/** Toasts why `next` can't go on the poster (too many networks); true when it can. */
+function allowed(next: NetworkSummary): boolean {
+  const problem = addNetworkProblem(useEditorStore.getState().poster, next);
+  if (problem) toast(problem, 'error');
+  return problem === null;
+}
+
 export function NetworkStep() {
-  const network = useEditorStore((s) => s.poster.network);
-  const routeCount = useEditorStore((s) => s.poster.routes.length);
+  const network = useEditorStore((s) => currentNetwork(s.poster));
+  const networks = useEditorStore((s) => s.poster.networks);
   const update = useEditorStore((s) => s.update);
   const setStep = useUiStore((s) => s.setStep);
   const [search, setSearch] = useState('');
   const [retry, setRetry] = useState(0);
   const [recent, setRecent] = useState<NetworkSummary[]>([]);
-  const [confirm, setConfirm] = useState<NetworkSummary | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const openRequest = useRef<AbortController | null>(null);
   const searchId = useId();
-  const confirmButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (confirm) confirmButton.current?.focus();
-  }, [confirm]);
 
   const provider = useNetworkProvider();
   const results = useNetworks(search, { provider, retry });
@@ -195,7 +199,7 @@ export function NetworkStep() {
     void networkPlaces(provider, picked.id)
       .then((places) => {
         const { poster, amend } = useEditorStore.getState();
-        if (poster.network?.id !== picked.id || poster.view !== before) return;
+        if (currentNetwork(poster)?.id !== picked.id || poster.view !== before) return;
         // Part of picking the network: no undo step of its own.
         amend((p) => frameNetwork(p, places));
       })
@@ -205,7 +209,7 @@ export function NetworkStep() {
   };
 
   const choose = async (next: NetworkSummary) => {
-    setConfirm(null);
+    if (!allowed(next)) return;
     openRequest.current?.abort();
     const request = new AbortController();
     openRequest.current = request;
@@ -216,8 +220,9 @@ export function NetworkStep() {
         provider.getNetwork(next.id, { signal: request.signal }),
         currentSummary(request.signal),
       ]);
-      if (request.signal.aborted) return;
-      update((p) => setNetwork(p, full, previous));
+      // Routes may have changed while it loaded.
+      if (request.signal.aborted || !allowed(full)) return;
+      update((p) => addNetwork(p, full, previous));
       frame(full);
       void rememberNetwork(full).then(setRecent);
       setStep('routes');
@@ -233,11 +238,8 @@ export function NetworkStep() {
     }
   };
 
-  const pick = (next: NetworkSummary) => {
-    const switching = network !== null && network.id !== next.id && routeCount > 0;
-    if (switching) setConfirm(next);
-    else void choose(next);
-  };
+  const pick = (next: NetworkSummary) => void choose(next);
+  const others = networks.filter((n) => n.id !== network?.id);
 
   const searching = search.trim().length > 0;
   const recentState: AsyncState<NetworkSummary[]> = { status: 'success', data: recent };
@@ -265,30 +267,17 @@ export function NetworkStep() {
             {network.attribution ? (
               <p className={styles.attribution}>{network.attribution}</p>
             ) : null}
+            {others.length > 0 ? (
+              <p className={styles.sampleNote} data-testid="other-networks">
+                <Icon name="info" size={14} />
+                <span>
+                  Also on this poster: {others.map((n) => n.name).join(', ')}. Pick one of them
+                  again to add more of its routes.
+                </span>
+              </p>
+            ) : null}
           </div>
         </Section>
-      ) : null}
-
-      {confirm ? (
-        <div className={styles.confirm} role="alertdialog" aria-labelledby={`${searchId}-confirm`}>
-          <p id={`${searchId}-confirm`}>
-            Switch to <strong>{confirm.name}</strong>? This removes the {routeCount}{' '}
-            {routeCount === 1 ? 'route' : 'routes'} on your poster. You can undo it.
-          </p>
-          <div className={styles.confirmActions}>
-            <Button size="sm" variant="ghost" onClick={() => setConfirm(null)}>
-              Cancel
-            </Button>
-            <Button
-              ref={confirmButton}
-              size="sm"
-              variant="primary"
-              onClick={() => void choose(confirm)}
-            >
-              Switch network
-            </Button>
-          </div>
-        </div>
       ) : null}
 
       <Section title="Find a network">
