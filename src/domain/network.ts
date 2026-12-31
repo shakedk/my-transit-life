@@ -73,8 +73,15 @@ export const networkSummarySchema = z.object({
    * line). Null when none is required.
    */
   attribution: z.string().max(500).nullable(),
+  /**
+   * May prints made with this data be sold? From the feeds' licenses (commercial use and
+   * derived products): `allowed` when every feed says yes, `forbidden` when one says no,
+   * `unknown` otherwise. Only a full network answer (getNetwork) has it; search results do not.
+   */
+  saleUse: z.enum(['allowed', 'forbidden', 'unknown']).optional(),
 });
 export type NetworkSummary = z.infer<typeof networkSummarySchema>;
+export type SaleUse = NonNullable<NetworkSummary['saleUse']>;
 
 /** A route of a network, without its geometry (lists stay small). */
 export const routeSummarySchema = z.object({

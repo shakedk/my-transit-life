@@ -165,6 +165,8 @@ export function samplePlans(extracts: ReadonlyMap<string, SampleExtract>): Sampl
         shortName: 'BVG',
         place: 'Berlin, Germany',
         attribution: `${delfi} ${VBB_COLORS}`,
+        // DELFI and VBB: CC BY 4.0 (commercial use and derived products allowed with credit).
+        saleUse: 'allowed',
       },
       files: ['berlin-ubahn.json', 'berlin-tram.json', 'berlin-bus.json'],
     },

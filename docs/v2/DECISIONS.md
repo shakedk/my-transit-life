@@ -426,3 +426,10 @@ Decision, then why. How each was built is in the sections below.
 - The card is on (`currentLook`) only while the palette, the map and the fonts all match the look. Changing any part turns it off; the other controls work as before. Why: an honest state, no hidden link between controls.
 - New palette preset "Atlas" (cream paper, brown ink, rust accent) for the Atlas look.
 - Look names differ from the map and palette names in the same step (Night, not Midnight or Noir). Why: the same name twice in one step is confusing, and screen readers read the names alone.
+
+## Feed licenses for the shop · 2026-12-30
+
+- `getNetwork` now reads each feed's `commercial_use_allowed` and `create_derived_product` and gives the network a `saleUse`: `forbidden` when a feed says "no" to either; `allowed` when every feed says "yes" to both and no feed was missed; else `unknown`. Search results have no `saleUse`. Why: Transitland's terms make each feed's license our job, and the shop sells products made with the data.
+- An empty answer counts as "yes" when the feed's license is open: an SPDX id in `OPEN_LICENSES` (CC0, PDDL, CC BY 2.0–4.0, ODC-By, ODbL, OGL-UK 3.0, DL-DE BY/Zero 2.0, Etalab 2.0) or a Creative Commons BY or CC0 URL. An explicit "no" always wins. Why: many feeds fill in the license id but not the flags; live BVG has VBB's feed (CC-BY-4.0, empty commercial flag), so a strict rule would block Berlin. ODbL is in because a poster is a "Produced Work", not a derived database.
+- `saleProblem` (`src/shop/license.ts`) is the one rule for the shop: every system on the poster must be `allowed`; `unknown` and missing count as not allowed. The server checks it again at order time with fresh answers. Why: safe by default; see QUESTIONS.md.
+- The bundled samples (DELFI and VBB, CC BY 4.0) are `allowed`.

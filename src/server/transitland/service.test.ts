@@ -95,6 +95,8 @@ describe('getNetwork', () => {
     expect(network.attribution).toContain('unternehmen.vbb.de, CC-BY-4.0');
     expect(network.attribution?.endsWith(TRANSITLAND_CREDIT)).toBe(true);
     expect(attributionComplete).toBe(true);
+    // DELFI says yes to both; VBB's flags are partly empty, but it is CC-BY-4.0.
+    expect(network.saleUse).toBe('allowed');
     // The operator, then two feeds (the realtime feed is skipped).
     expect(fetchMock).toHaveBeenCalledTimes(3);
     await service.getNetwork(BVG);

@@ -11,7 +11,7 @@
 //   - route_type uses the extended GTFS codes (700 bus, 900 tram, 400 U-Bahn) or the basic ones.
 
 import type { HexColor } from '@/domain/geo';
-import { TRANSITLAND_CREDIT } from '@/domain/network';
+import { TRANSITLAND_CREDIT, type SaleUse } from '@/domain/network';
 import { networkIdSchema, routeOnestopIdSchema, stopOnestopIdSchema } from '@/domain/ids';
 import {
   MAX_LIST_RESULTS,
@@ -213,6 +213,56 @@ export function networkCredit({ operatorName, operatorId, feeds, missing }: Cred
   const room = Math.max(0, MAX_ATTRIBUTION - note.length - 1);
   const text = `${capAttribution(credit, room)} ${note}`.trim();
   return { text: capAttribution(text, MAX_ATTRIBUTION), complete: false };
+}
+
+/**
+ * Open licenses that allow commercial use and derived works (with credit). A feed with one of
+ * these and an empty answer counts as "yes": many feeds fill in the license id but not the flags.
+ * ODbL is here because a poster is a "Produced Work", not a derived database.
+ */
+const OPEN_LICENSES = new Set([
+  'cc0-1.0',
+  'pddl-1.0',
+  'cc-by-2.0',
+  'cc-by-2.5',
+  'cc-by-3.0',
+  'cc-by-4.0',
+  'odc-by-1.0',
+  'odbl-1.0',
+  'ogl-uk-3.0',
+  'dl-de-by-2.0',
+  'dl-de-zero-2.0',
+  'etalab-2.0',
+]);
+
+/** Creative Commons Attribution (not NonCommercial, not NoDerivatives) or CC0, by URL. */
+const OPEN_LICENSE_URL =
+  /^https?:\/\/creativecommons\.org\/(?:licenses\/by\/\d|publicdomain\/zero\/)/iu;
+
+function isOpenLicense(license: RawFeed['license']): boolean {
+  const spdx = cleanText(license?.spdx_identifier).toLowerCase();
+  return OPEN_LICENSES.has(spdx) || OPEN_LICENSE_URL.test(cleanText(license?.url));
+}
+
+/**
+ * May prints made with an operator's data be sold? `forbidden` when a feed's license says no to
+ * commercial use or to derived products; `allowed` when every feed says yes to both (an empty
+ * answer counts as yes under an open license) and none was missed; else `unknown`.
+ */
+export function saleUse(feeds: readonly RawFeed[], missing: boolean): SaleUse {
+  let unknown = missing || feeds.length === 0;
+  for (const feed of feeds) {
+    const open = isOpenLicense(feed.license);
+    for (const answer of [
+      feed.license?.commercial_use_allowed,
+      feed.license?.create_derived_product,
+    ]) {
+      const value = cleanText(answer).toLowerCase();
+      if (value === 'no') return 'forbidden';
+      if (value !== 'yes' && !open) unknown = true;
+    }
+  }
+  return unknown ? 'unknown' : 'allowed';
 }
 
 // --- Routes ------------------------------------------------------------------------------------
