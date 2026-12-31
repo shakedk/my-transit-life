@@ -21,14 +21,19 @@ No print partner can take the payment for us (Printful's Quick Stores are US-onl
 
 ### Print partners (API, no store platform needed)
 
-|                               | Printful                                                 | Prodigi                                      | Gelato                               |
-| ----------------------------- | -------------------------------------------------------- | -------------------------------------------- | ------------------------------------ |
-| Sandbox                       | No (draft orders, never confirmed in tests)              | Yes                                          | Test orders                          |
-| File                          | PNG/JPG by URL, ≤ 200 MB, ≤ 20,000 px a side; **no PDF** | JPG/PNG/PDF by URL, ≤ 100 MB                 | JPG/PNG/PDF by URL                   |
-| Sizes that match our A-series | 21×30 (≈ A4), A2, A1                                     | Many; A-sizes _unverified_                   | Many                                 |
-| Paper                         | Enhanced matte; framed option                            | 200 gsm giclée, fine art, Hahnemühle; frames | 170/200 gsm; frames                  |
-| Ships to Israel               | Yes ("Worldwide" rate)                                   | Worldwide (Israel not named)                 | 200+ countries (Israel _unverified_) |
-| Price, 50×70 matte            | $13.75 + shipping ($4.99 US, $5.79 EU, $11.99 IL)        | Needs an account                             | Needs an account                     |
+|                               | Printful                                                 | Prodigi                                                                      | Gelato                               |
+| ----------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------ |
+| Sandbox                       | No (draft orders, never confirmed in tests)              | Yes                                                                          | Test orders                          |
+| File                          | PNG/JPG by URL, ≤ 200 MB, ≤ 20,000 px a side; **no PDF** | JPG/PNG/PDF by URL, ≤ 100 MB                                                 | JPG/PNG/PDF by URL                   |
+| Sizes that match our A-series | 21×30 (≈ A4), A2, A1                                     | Many; A-sizes _unverified_                                                   | Many                                 |
+| Paper                         | Enhanced matte; framed option                            | 200 gsm giclée, fine art, Hahnemühle; frames                                 | 170/200 gsm; frames                  |
+| Ships to Israel               | Yes ("Worldwide" rate)                                   | Worldwide (Israel not named)                                                 | 200+ countries (Israel _unverified_) |
+| Price, 50×70 matte            | $13.75 + shipping ($4.99 US, $5.79 EU, $11.99 IL)        | Needs an account                                                             | Needs an account                     |
+| Price, A-sizes (print only)   | Not listed for A-sizes yet                               | A4 $12, A3 $13, A2 $16, A1 $33, A0 $14 (owner, from the account, 2026-12-31) | Needs an account                     |
+
+The owner checked the Prodigi prices in the account: USD, print only, before shipping and tax.
+A0 below A1 is as listed (owner: "both are right"); check the paper for each when the adapter
+is built.
 
 All partners make us responsible for third-party rights in the print. The poster prints the
 credits the map and data licenses ask for.
@@ -60,6 +65,11 @@ No option lets us stop being the seller for designs made per user. PayPal cannot
 - Privacy: collect only what the courier needs (name, address, email, phone), show the notice,
   delete addresses after delivery, keep them out of logs.
 - No osek is needed while nothing is sold (accountant to confirm).
+- _Decided 2026-12-31 (owner):_ one-use invite codes that the owner makes with
+  `pnpm shop:invites <count>` (the server keeps only their hashes); our own address form; each
+  free order goes to **Printful as a draft**, and the owner approves it by confirming the draft in
+  Printful's dashboard. So free orders go to Printful only (Prodigi has no drafts), and we build
+  no admin page. Turn it on with `SHOP_MODE=free`.
 
 ### Recommendation (updated)
 
@@ -135,8 +145,10 @@ call back to the provider) and are idempotent: the same event twice changes noth
 
 ## Questions for the owner
 
-1. **Payment provider.** _Recommended now:_ a free first phase with invite codes and no payment
-   provider; at the paid launch, **Airwallex** (alternative: PayPal). See "More payment options".
+1. **Payment provider.** _Answered 2026-12-31:_ the free phase first (invite codes, our address
+   form, Printful drafts; see "Free first phase"). The paid provider is decided later, before
+   the paid launch (_recommended:_ **Airwallex**; alternative: PayPal). Ties between the print
+   partners stay with Printful.
 2. **Print partners.** _Answered 2026-12-31:_ both Printful and Prodigi, one chosen per order
    (DECISIONS, "Two print partners, one per order"). Needed: an account and API key for each.
 3. **Launch products and prices.** _Assumption meanwhile:_ unframed matte posters in three sizes
