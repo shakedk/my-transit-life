@@ -109,6 +109,17 @@ describe('input checks (the same with or without a key)', () => {
     }
     expect((await handlePlaces(get('/api/places?text=berlin&lang=de'), context)).status).toBe(200);
   });
+
+  it('takes a near point as lon,lat, and refuses anything else', async () => {
+    const { context } = setup();
+    const status = async (near: string) =>
+      (await handlePlaces(get(`/api/places?text=marais&near=${encodeURIComponent(near)}`), context))
+        .status;
+    expect(await status('2.5,49')).toBe(200);
+    expect(await status('-180,-90')).toBe(200);
+    const bad = ['2.5', '2.5,49,1', 'x,49', '181,0', '0,91', ''];
+    expect(await Promise.all(bad.map(status))).toEqual(bad.map(() => 400));
+  });
 });
 
 describe('without a Geoapify key', () => {

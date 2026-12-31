@@ -59,6 +59,19 @@ describe('searchPlaces', () => {
     expect(asked()[1]!.searchParams.get('lang')).toBe('de');
   });
 
+  it('ranks places near the map first: the point on a 0.5° grid, in the cache key too', async () => {
+    const { service, fetchMock, asked } = setup();
+    await service.searchPlaces('Le Marais', null, undefined, [2.3522, 48.8566]);
+    expect(asked()[0]!.searchParams.get('bias')).toBe('proximity:2.5,49');
+    // A view in the same grid cell shares the answer; another cell asks again.
+    await service.searchPlaces('Le Marais', null, undefined, [2.4, 48.9]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await service.searchPlaces('Le Marais', null, undefined, [13.4, 52.5]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await service.searchPlaces('Le Marais', null);
+    expect(asked()[2]!.searchParams.has('bias')).toBe(false);
+  });
+
   it('shares one call between identical searches at the same time', async () => {
     const { service, fetchMock } = setup();
     await Promise.all([service.searchPlaces('mitte', null), service.searchPlaces('Mitte', null)]);

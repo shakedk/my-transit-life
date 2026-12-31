@@ -8,8 +8,14 @@
 // ({ lon1, lat1, lon2, lat2 }). Everything is untrusted: a result we cannot use is dropped.
 //
 // The filter. Only areas a poster can show are kept (PLACE_KIND_BY_RESULT_TYPE):
-//   city → city (town when its `category` says town, village or hamlet), district → district,
-//   suburb → neighbourhood, county → region (boroughs and counties).
+//   city → city (town when its `category` says town, village, hamlet or populated_place: an OSM
+//   place point, often a hamlet, not a city boundary), district → district, suburb →
+//   neighbourhood, county → region (boroughs and counties).
+// The name. For a suburb, Geoapify sometimes puts the city in `name` and the area in `suburb`
+// (Brooklyn: name "New York", suburb "Brooklyn"; Le Marais: name "Paris"): then the area's own
+// field is the name.
+// Duplicates. A place point inside an area of the same name (the "Tel Aviv" point inside the
+// city "Tel-Aviv") is dropped.
 // Streets, amenities, buildings, postcodes and unknowns are not areas; states and countries are
 // far bigger than a poster's map. We do not send Geoapify's `type` parameter: it takes one type
 // at a time, and `city` would drop suburbs and districts.
@@ -28,6 +34,8 @@ export const rawPlaceResultSchema = z.object({
   address_line1: text,
   address_line2: text,
   city: text,
+  district: text,
+  suburb: text,
   state: text,
   country: text,
   category: text,
@@ -63,7 +71,10 @@ const KIND_LABEL: Readonly<Record<PlaceKind, string>> = {
 /** The kind of place, or null for a result the picker does not offer. */
 export function placeKind(result: RawPlaceResult): PlaceKind | null {
   const kind = PLACE_KIND_BY_RESULT_TYPE[result.result_type] ?? null;
-  if (kind === 'city' && /\b(?:town|village|hamlet)\b/iu.test(result.category ?? '')) {
+  if (
+    kind === 'city' &&
+    /\b(?:town|village|hamlet|populated_place)\b/iu.test(result.category ?? '')
+  ) {
     return 'town';
   }
   return kind;
@@ -86,12 +97,30 @@ export function placeBbox(result: RawPlaceResult): Place['bbox'] {
   return box.success ? box.data : null;
 }
 
+/**
+ * The area's own name when Geoapify names a suburb or district by its city (see the top), else
+ * null (use `name`).
+ */
+function areaName(result: RawPlaceResult): string | null {
+  const field =
+    result.result_type === 'suburb'
+      ? result.suburb
+      : result.result_type === 'district'
+        ? result.district
+        : null;
+  const own = cleanText(field);
+  const name = cleanText(result.name);
+  return own && name && name === cleanText(result.city) && own !== name ? own : null;
+}
+
 /** One result as a place, or null when it is not one the picker offers or is unusable. */
 export function toPlace(result: RawPlaceResult): Place | null {
   const kind = placeKind(result);
   const center = toLonLat([result.lon, result.lat]);
   if (!kind || !center) return null;
+  const own = areaName(result);
   const name =
+    own ||
     cleanText(result.name) ||
     cleanText(result.address_line1) ||
     cleanText(result.formatted?.split(',')[0]);
@@ -113,6 +142,19 @@ export function toPlace(result: RawPlaceResult): Place | null {
   };
 }
 
+/** A name for comparing: lower case, hyphens and spaces alike ("Tel-Aviv" = "tel aviv"). */
+const sameName = (name: string) => name.toLowerCase().replaceAll(/[\s‐-―-]+/gu, ' ');
+
+/** True when `place` lies inside an earlier place of the same name (a duplicate point). */
+function insideNamesake(place: Place, earlier: readonly Place[]): boolean {
+  const [lon, lat] = place.center;
+  return earlier.some((other) => {
+    if (!other.bbox || sameName(other.name) !== sameName(place.name)) return false;
+    const [west, south, east, north] = other.bbox;
+    return lon >= west && lon <= east && lat >= south && lat <= north;
+  });
+}
+
 /** The places in a Geoapify answer's results: kept kinds only, each once, at most MAX_PLACES. */
 export function toPlaces(results: readonly RawPlaceResult[]): Place[] {
   const seen = new Set<string>();
@@ -121,7 +163,7 @@ export function toPlaces(results: readonly RawPlaceResult[]): Place[] {
     const place = toPlace(result);
     if (!place) continue;
     const key = `${place.name}|${place.detail}`.toLowerCase();
-    if (seen.has(key)) continue;
+    if (seen.has(key) || insideNamesake(place, places)) continue;
     seen.add(key);
     places.push(place);
     if (places.length === MAX_PLACES) break;

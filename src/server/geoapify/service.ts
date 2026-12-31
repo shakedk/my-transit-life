@@ -1,10 +1,10 @@
 // What /api/places asks of Geoapify, answered in our contract's shape. One upstream call per
 // new search (Geoapify's free plan counts each autocomplete request as one credit, 3,000 a day).
-// Every answer is cached for a day by its search text (trimmed, spaces collapsed, lower case)
-// and language; identical searches at the same time share one call. Every call is charged to the
+// Every answer is cached for a day by its search text (trimmed, spaces collapsed, lower case),
+// language and `near` point (the map's center on a 0.5° grid, sent as Geoapify's proximity bias); identical searches at the same time share one call. Every call is charged to the
 // asking client and to the place-search budget (context.ts) first.
 
-import type { Place } from '@/domain/area';
+import { formatNear, roundNear, type Place } from '@/domain/area';
 import { NetworkError } from '@/domain/network';
 import { AsyncCache } from '../async-cache';
 import type { UpstreamCall } from '../transitland/service';
@@ -30,7 +30,12 @@ export interface PlacesService {
    * Places for `text` (already checked: 2 to 80 characters), names in `lang` when given (an ISO
    * 639-1 code). At most MAX_PLACES; empty when nothing matches.
    */
-  searchPlaces(text: string, lang: string | null, call?: UpstreamCall): Promise<Place[]>;
+  searchPlaces(
+    text: string,
+    lang: string | null,
+    call?: UpstreamCall,
+    near?: readonly [number, number] | null,
+  ): Promise<Place[]>;
 }
 
 export interface PlacesServiceOptions {
@@ -59,9 +64,12 @@ export function createPlacesService(options: PlacesServiceOptions): PlacesServic
   });
 
   return {
-    searchPlaces(text, lang, call = NOBODY) {
+    searchPlaces(text, lang, call = NOBODY, near = null) {
       const query = normalizePlaceText(text);
-      return searches.get(`${lang ?? '-'} ${query}`, async () => {
+      // Rounded again here: the cache key and Geoapify see only the grid point.
+      const point = near ? roundNear(near) : null;
+      const where = point ? formatNear(point) : '-';
+      return searches.get(`${lang ?? '-'} ${where} ${query}`, async () => {
         budget?.charge(call.client);
         const params: GeoapifyParams = {
           text: query,
@@ -69,6 +77,8 @@ export function createPlacesService(options: PlacesServiceOptions): PlacesServic
           format: 'json',
         };
         if (lang) params.lang = lang;
+        // Places near the poster's map first (a hint, not a filter).
+        if (point) params.bias = `proximity:${point[0]},${point[1]}`;
         const body = autocompleteEnvelope.safeParse(await client.get('autocomplete', params));
         if (!body.success) {
           throw new NetworkError('upstream', 'Place search sent an answer we could not read.');

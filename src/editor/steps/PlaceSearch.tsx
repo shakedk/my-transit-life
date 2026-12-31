@@ -15,6 +15,7 @@ import type { Place } from '@/domain/area';
 import { Spinner, cx } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { useNetworkProvider } from '../data/network-data';
+import { useEditorStore } from '../store';
 import styles from './steps.module.css';
 
 /** The place's name with the part that matches `query` in bold. */
@@ -48,7 +49,9 @@ export function PlaceSearch({
   const [retry, setRetry] = useState(0);
   const inputId = useId();
   const listId = useId();
-  const state = usePlaces(query, { provider, retry });
+  // Places near the poster's map come first.
+  const near = useEditorStore((s) => s.poster.view.center);
+  const state = usePlaces(query, { provider, retry, near });
 
   const places = state.status === 'success' ? state.data.places : [];
   const attribution = state.status === 'success' ? state.data.attribution : null;

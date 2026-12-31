@@ -123,3 +123,64 @@ describe('placeBbox', () => {
     expect(odd.bbox).toBeNull();
   });
 });
+
+describe('the live answers we saw (2026-12-31)', () => {
+  const base = { lon: 0, lat: 0, bbox: null, category: 'populated_place' } as const;
+
+  it('names a borough by its own field when Geoapify names it by its city', () => {
+    const brooklyn = toPlace(
+      result({
+        ...base,
+        result_type: 'suburb',
+        name: 'New York',
+        city: 'New York',
+        suburb: 'Brooklyn',
+        category: 'administrative',
+      }),
+    );
+    expect(brooklyn?.name).toBe('Brooklyn');
+    const marais = toPlace(
+      result({ ...base, result_type: 'suburb', name: 'Paris', city: 'Paris', suburb: 'Le Marais' }),
+    );
+    expect(marais?.name).toBe('Le Marais');
+    // A right name stays, even when `suburb` holds the parent area.
+    const meudon = toPlace(
+      result({
+        ...base,
+        result_type: 'suburb',
+        name: 'Le Marais',
+        city: 'Meudon',
+        suburb: 'Le Val',
+      }),
+    );
+    expect(meudon?.name).toBe('Le Marais');
+  });
+
+  it('calls an OSM place point a town, not a city', () => {
+    expect(placeKind(result({ ...base, result_type: 'city' }))).toBe('town');
+    expect(placeKind(result({ ...base, result_type: 'city', category: 'administrative' }))).toBe(
+      'city',
+    );
+  });
+
+  it('drops a point inside an area of the same name', () => {
+    const places = toPlaces([
+      result({
+        ...base,
+        result_type: 'city',
+        name: 'Tel-Aviv',
+        category: 'administrative',
+        lon: 34.78,
+        lat: 32.08,
+        bbox: { lon1: 34.74, lat1: 32.02, lon2: 34.85, lat2: 32.15 },
+      }),
+      result({ ...base, result_type: 'city', name: 'Tel Aviv', lon: 34.78, lat: 32.09 }),
+      // Same name far away: a different place, kept.
+      result({ ...base, result_type: 'city', name: 'Tel Aviv', lon: -80, lat: 40 }),
+    ]);
+    expect(places.map((p) => [p.name, p.center[0]])).toEqual([
+      ['Tel-Aviv', 34.78],
+      ['Tel Aviv', -80],
+    ]);
+  });
+});

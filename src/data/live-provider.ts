@@ -4,6 +4,8 @@
 
 import { z } from 'zod';
 import {
+  formatNear,
+  roundNear,
   areaBboxSchema,
   areaSystemListSchema,
   formatBbox,
@@ -58,6 +60,8 @@ export type LiveStatus = 'available' | 'unavailable' | 'unreachable';
 export interface PlaceSearchOptions extends CallOptions {
   /** Names in this language: a 2-letter ISO 639-1 code such as "de". Default: Geoapify's. */
   lang?: string;
+  /** Rank places near this point first (the poster map's center); rounded to NEAR_GRID_DEG. */
+  near?: readonly [number, number];
 }
 
 /** A place search's text as the server sees it: spaces collapsed, trimmed. */
@@ -367,11 +371,13 @@ export function createLiveProvider(settings: LiveProviderOptions = {}): LiveProv
       if (lang !== undefined && !/^[a-z]{2}$/u.test(lang)) {
         throw new NetworkError('invalid-input', 'Not a valid language code.');
       }
-      const key = `${lang ?? '-'} ${query.toLowerCase()}`;
+      const near = options?.near ? formatNear(roundNear(options.near)) : null;
+      const key = `${lang ?? '-'} ${near ?? '-'} ${query.toLowerCase()}`;
       const cached = placeLists.get(key);
       if (cached) return cached;
       const params: Record<string, string> = { text: query };
       if (lang) params['lang'] = lang;
+      if (near) params['near'] = near;
       const { data, bytes } = await get('/api/places', params, placeListSchema, options?.signal);
       return placeLists.set(key, data, bytes);
     },

@@ -21,6 +21,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
+  formatNear,
+  parseNear,
+  roundNear,
   formatBbox,
   roundBboxOutward,
   type AreaSystem,
@@ -240,22 +243,26 @@ export interface PlaceResults {
 /** Places for `text` (debounced), or idle under 2 characters. */
 export function usePlaces(
   text: string,
-  options: HookOptions & { lang?: string } = {},
+  options: HookOptions & { lang?: string; near?: readonly [number, number] | null } = {},
 ): AsyncState<PlaceResults> {
   const provider = options.provider ?? getNetworkProvider();
   const query = normalizePlaceSearch(text);
   const { lang } = options;
+  // On the grid, so small pans do not search again.
+  const nearKey = options.near ? formatNear(roundNear(options.near)) : null;
   const load = useCallback(
     async (signal: AbortSignal): Promise<Loaded<PlaceResults>> => {
+      const near = nearKey ? parseNear(nearKey) : null;
       const { places, attribution, notice } = await provider.searchPlaces(query, {
         signal,
         ...(lang ? { lang } : {}),
+        ...(near ? { near } : {}),
       });
       return { data: { places, attribution }, notice };
     },
-    [provider, query, lang],
+    [provider, query, lang, nearKey],
   );
-  const key = query.length < 2 ? null : `${lang ?? '-'} ${query.toLowerCase()}`;
+  const key = query.length < 2 ? null : `${lang ?? '-'} ${nearKey ?? '-'} ${query.toLowerCase()}`;
   return useAsync(attempt(key, options.retry), load, SEARCH_DEBOUNCE_MS);
 }
 

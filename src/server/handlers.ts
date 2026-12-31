@@ -8,7 +8,7 @@
 //   GET /api/route-geometry?route=<n>  → routeGeometrySchema (n: Transitland's numeric id)
 //   GET /api/stops?route=<n>           → stopListSchema      (in order along the route)
 //   GET /api/area?bbox=<w,s,e,n>       → areaSystemListSchema (degrees, at most 1° each way)
-//   GET /api/places?text=<t>[&lang=<l>] → placeListSchema    (2 to 80 characters; Geoapify)
+//   GET /api/places?text=<t>[&lang=<l>][&near=<lon,lat>] → placeListSchema    (2 to 80 characters; Geoapify; near ranks closer places first)
 
 import { z } from 'zod';
 import {
@@ -174,13 +174,40 @@ export function handleArea(request: Request, context: ApiContext): Promise<Respo
   });
 }
 
+/** `near=lon,lat`: two numbers, longitude −180…180, latitude −90…90. */
+const nearParamSchema = z
+  .string()
+  .max(40)
+  .transform((value, ctx): [number, number] => {
+    const parts = value.split(',');
+    const [lon, lat] = parts.map(Number);
+    if (
+      parts.length !== 2 ||
+      lon === undefined ||
+      lat === undefined ||
+      !Number.isFinite(lon) ||
+      !Number.isFinite(lat) ||
+      Math.abs(lon) > 180 ||
+      Math.abs(lat) > 90
+    ) {
+      ctx.addIssue({ code: 'custom', message: 'near must be lon,lat' });
+      return z.NEVER;
+    }
+    return [lon, lat];
+  });
+
 export function handlePlaces(request: Request, context: ApiContext): Promise<Response> {
   return runApiRoute(request, context, {
     source: GEOAPIFY,
-    query: z.strictObject({ text: placeTextSchema, lang: langSchema.optional() }),
+    query: z.strictObject({
+      text: placeTextSchema,
+      lang: langSchema.optional(),
+      near: nearParamSchema.optional(),
+    }),
     body: placeListSchema,
     cacheSeconds: CACHE_SECONDS.places,
-    load: (places, { text, lang }, call) => places.searchPlaces(text, lang ?? null, call),
+    load: (places, { text, lang, near }, call) =>
+      places.searchPlaces(text, lang ?? null, call, near ?? null),
     toBody: (places) => ({ places, attribution: PLACES_ATTRIBUTION }),
   });
 }
