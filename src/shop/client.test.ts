@@ -27,7 +27,9 @@ describe('the shop client', () => {
       'fetch',
       answer({ error: { code: 'not-found', message: 'There is no such order.' } }, 404),
     );
-    await expect(getOrder('x')).rejects.toThrow(new ShopError('There is no such order.'));
+    await expect(getOrder('x')).rejects.toThrow(
+      new ShopError('There is no such order.', 'not-found'),
+    );
   });
 
   it('refuses an answer that breaks the contract', async () => {

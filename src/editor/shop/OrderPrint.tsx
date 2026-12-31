@@ -4,7 +4,8 @@
 // makes the order (bot and license checks), the browser renders the print file with the export
 // code (PNG, the product's paper at 300 dpi), uploads it, and goes to the payment page. In the
 // free phase the buyer types an invite code and an address instead, and the dialog sends them
-// after the upload; a wrong code can be fixed and sent again with no new print file. The order
+// after the upload; a wrong code can be fixed and sent again with no new print file, also
+// after a page refresh (pending-order.ts keeps the uploaded order 24 hours). The order
 // page (/order/<id>) takes over from there.
 
 import { useEffect, useId, useRef, useState } from 'react';
@@ -27,7 +28,13 @@ import {
   redeemInput,
   type FreeForm,
 } from '@/shop/free-order';
-import type { Product, ProductId, ShopMode } from '@/shop/order';
+import type { Product, ShopMode } from '@/shop/order';
+import {
+  clearPendingOrder,
+  loadPendingOrder,
+  posterFingerprint,
+  savePendingOrder,
+} from '@/shop/pending-order';
 import { useStickerImageState } from '../canvas/useStickerImages';
 import { useEditorStore } from '../store';
 import { Badge, Button, IconButton, Segmented } from '../ui/controls';
@@ -74,8 +81,6 @@ function OrderDialog({ shop, onClose }: { shop: Shop; onClose: () => void }) {
     ...EMPTY_FREE_FORM,
     country: guessCountry(navigator.language),
   }));
-  /** A free order with its print file uploaded, waiting for a valid invite code. */
-  const uploaded = useRef<{ orderId: string; productId: ProductId } | null>(null);
 
   useEffect(() => {
     const element = dialog.current;
@@ -138,11 +143,28 @@ function OrderDialog({ shop, onClose }: { shop: Shop; onClose: () => void }) {
         setStep({ kind: 'error', message: problem });
         return;
       }
-      const previous = uploaded.current?.productId === chosen.id ? uploaded.current.orderId : null;
-      const id = previous ?? (await makeOrder(current, chosen, abort));
-      uploaded.current = { orderId: id, productId: chosen.id };
+      // A free order of this poster and size whose file is already uploaded (kept 24 h in the
+      // browser, so a refresh keeps it too): only the code is sent again.
+      const fingerprint = posterFingerprint(current);
+      const stored = loadPendingOrder({ productId: chosen.id, poster: fingerprint });
+      const upload = async () => {
+        const id = await makeOrder(current, chosen, abort);
+        savePendingOrder({ orderId: id, productId: chosen.id, poster: fingerprint });
+        return id;
+      };
+      let id = stored?.orderId ?? (await upload());
       working('Checking your invite code…');
-      await redeemInvite(id, redeemInput(form));
+      try {
+        await redeemInvite(id, redeemInput(form));
+      } catch (error) {
+        // The server lost the stored order (a restart): make it again, once.
+        if (!stored || !(error instanceof ShopError) || error.code !== 'not-found') throw error;
+        clearPendingOrder();
+        id = await upload();
+        working('Checking your invite code…');
+        await redeemInvite(id, redeemInput(form));
+      }
+      clearPendingOrder();
       window.location.assign(`/order/${encodeURIComponent(id)}`);
     } catch (error) {
       if (abort.signal.aborted) return;
