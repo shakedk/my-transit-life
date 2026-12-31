@@ -21,13 +21,9 @@ describe('saleProblem', () => {
     expect(problem).toMatch(/can't be sold: the data license of Metro A does not allow it/);
   });
 
-  it('refuses when a license is unknown or not read yet', () => {
-    expect(saleProblem([{ name: 'Metro B', saleUse: 'unknown' }])).toMatch(
-      /could not confirm that the data license of Metro B/,
-    );
-    expect(saleProblem([{ name: 'A' }, { name: 'B' }, { name: 'C' }])).toMatch(
-      /of A, B and C allows/,
-    );
+  it('allows a sale when a license is unknown or not read yet (the owner decided)', () => {
+    expect(saleProblem([{ name: 'Metro B', saleUse: 'unknown' }])).toBeNull();
+    expect(saleProblem([{ name: 'A' }, { name: 'B', saleUse: 'allowed' }])).toBeNull();
   });
 
   it('needs lines first', () => {
