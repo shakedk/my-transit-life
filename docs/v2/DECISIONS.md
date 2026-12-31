@@ -496,3 +496,11 @@ Decision, then why. How each was built is in the sections below.
 - The recipient uses state codes in the US, Canada and Australia (names typed in the form are mapped, such as "New York" → NY), and the state name elsewhere.
 - Tested live once with the owner's OK: one draft made, a retry found the same draft, the draft canceled (Printful keeps canceled drafts in the list). The live test is skipped unless `PRINTFUL_LIVE=1`.
 - The server uses real Printful only when `PRINTFUL_API_TOKEN` is set **and** print files have a public URL (`PrintFileStore.publicUrls`). Memory files have none, so Printful stays fake until the Cloud Storage bucket exists. Why: Printful downloads the print file by URL; a draft with an unreachable file is useless.
+
+## Print files in a Cloud Storage bucket · 2026-12-31
+
+- Owner's choice: a private bucket (`PRINT_FILES_BUCKET`), over our own signed route (files lost on restart) and over deciding later. `cloudFileStore` (`src/server/shop/cloud-files.ts`, with `@google-cloud/storage`, the official library).
+- The browser uploads straight to the bucket with a signed V4 PUT link: 30 minutes, `image/png`, and `x-goog-content-length-range: 0,<max>` in the signature, so the bucket refuses a larger file. Then it POSTs `/api/shop/orders/<id>/file`; the server reads the object's size and first 33 bytes and checks the PNG size as before. Why: Cloud Run takes at most 32 MB per request; an A1 PNG can be larger.
+- Printful gets a signed V4 GET link valid 7 days (the maximum); it copies the file when it gets the order. A lifecycle rule deletes files after 30 days.
+- The page's CSP `connect-src` allows `https://storage.googleapis.com` for the upload.
+- The bucket does not exist yet: creating it is a cloud resource and needs the owner's OK (DEPLOY.md, "Print files bucket"). Until then files stay in memory and Printful stays fake.

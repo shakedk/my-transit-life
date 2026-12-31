@@ -84,6 +84,54 @@ the rollout fails. When there is a key:
 4. Optional: set `GEOAPIFY_DAILY_BUDGET` (default 2,500 a day, under the free plan's 3,000).
 5. Roll out, then check that `/api/places?text=berlin` answers 200 with `attribution`.
 
+## Print files bucket (needs the owner's OK to create)
+
+The shop's print files go to a private Cloud Storage bucket (`src/server/shop/cloud-files.ts`).
+The browser uploads with a signed PUT link (Cloud Run takes at most 32 MB per request; an A1 file
+can be larger); Printful downloads with a signed GET link. Without `PRINT_FILES_BUCKET`, files stay
+in the server's memory and Printful stays fake. Steps, project `transitlife-67250`:
+
+1. Create the bucket, private, in the backend's region:
+
+   ```sh
+   gcloud storage buckets create gs://transitlife-67250-print-files \
+     --project=transitlife-67250 --location=europe-west4 \
+     --uniform-bucket-level-access --public-access-prevention
+   ```
+
+2. Let browsers on our site upload (CORS), and delete files after 30 days (lifecycle):
+
+   ```sh
+   cat > /tmp/cors.json <<'JSON'
+   [{"origin": ["https://transitlife.co", "http://localhost:3000"],
+     "method": ["PUT"],
+     "responseHeader": ["Content-Type", "x-goog-content-length-range"],
+     "maxAgeSeconds": 3600}]
+   JSON
+   cat > /tmp/lifecycle.json <<'JSON'
+   {"rule": [{"action": {"type": "Delete"}, "condition": {"age": 30}}]}
+   JSON
+   gcloud storage buckets update gs://transitlife-67250-print-files \
+     --cors-file=/tmp/cors.json --lifecycle-file=/tmp/lifecycle.json
+   ```
+
+3. Let the backend's service account use the bucket and sign links as itself (no key file):
+
+   ```sh
+   SA=firebase-app-hosting-compute@transitlife-67250.iam.gserviceaccount.com
+   gcloud storage buckets add-iam-policy-binding gs://transitlife-67250-print-files \
+     --member=serviceAccount:$SA --role=roles/storage.objectAdmin
+   gcloud iam service-accounts add-iam-policy-binding $SA \
+     --member=serviceAccount:$SA --role=roles/iam.serviceAccountTokenCreator
+   ```
+
+4. Add to `apphosting.yaml` under `env`: `PRINT_FILES_BUCKET` (value
+   `transitlife-67250-print-files`, runtime), and the Printful token as a secret (`firebase
+   apphosting:secrets:set printful-api-token`, then `grantaccess` like the Geoapify key).
+5. Local development: signing needs a service account. Use
+   `gcloud auth application-default login --impersonate-service-account=$SA` (your account needs
+   Service Account Token Creator on `$SA`), and set `PRINT_FILES_BUCKET` in `.env.local`.
+
 ## Roll back
 
 Firebase console → App Hosting → the backend → Rollouts → roll back to an earlier build.
