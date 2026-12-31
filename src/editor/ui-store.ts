@@ -51,6 +51,12 @@ interface UiState {
   /** Whether the user has seen (and moved past) the "the map is the search area" hint. */
   areaHintDone: boolean;
   setAreaHintDone: () => void;
+  /**
+   * Systems known to have no lines in an area (`area`: formatBbox of the rounded box), learned
+   * when the Lines step loads their lists. The steps hide them; no call is made to learn it.
+   */
+  emptySystems: { area: string; ids: readonly string[] } | null;
+  noteEmptySystems: (area: string, ids: readonly string[]) => void;
 }
 
 let nextToast = 1;
@@ -80,6 +86,14 @@ export const useUiStore = create<UiState>()((set, get) => ({
   setLongDistance: (longDistance) => set({ longDistance }),
   areaHintDone: false,
   setAreaHintDone: () => set({ areaHintDone: true }),
+  emptySystems: null,
+  noteEmptySystems: (area, ids) => {
+    const before = get().emptySystems;
+    const known = before?.area === area ? before.ids : [];
+    const merged = [...new Set([...known, ...ids])].toSorted();
+    if (before?.area === area && merged.length === known.length) return;
+    set({ emptySystems: { area, ids: merged } });
+  },
 }));
 
 /**

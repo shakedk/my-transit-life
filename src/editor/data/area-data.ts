@@ -2,8 +2,9 @@
 // The Place and Lines steps' search area (src/editor/area.ts) in the UI store, and the systems in
 // it. The area is per poster: another poster opened in the tab starts without one.
 
+import { useMemo } from 'react';
 import { useAreaSystems, type AsyncState } from '@/data/hooks';
-import type { AreaSystem } from '@/domain/area';
+import { formatBbox, roundBboxOutward, type AreaSystem, type Bbox } from '@/domain/area';
 import { posterArea, type PlaceName, type SearchArea } from '../area';
 import { useEditorStore } from '../store';
 import { useUiStore } from '../ui-store';
@@ -52,6 +53,19 @@ export function startSearchArea(search: boolean): void {
     bbox: search ? posterArea(poster) : null,
     view: poster.view,
   });
+}
+
+/** An area as the key of its known-empty systems (the grid the route lists use). */
+export const areaKey = (bbox: Bbox): string => formatBbox(roundBboxOutward(bbox));
+
+const NONE: ReadonlySet<string> = new Set();
+
+/** The systems known to have no lines in the open poster's search area (see noteEmptySystems). */
+export function useEmptySystems(): ReadonlySet<string> {
+  const area = useSearchArea();
+  const empty = useUiStore((s) => s.emptySystems);
+  const key = area?.bbox ? areaKey(area.bbox) : null;
+  return useMemo(() => (key && empty?.area === key ? new Set(empty.ids) : NONE), [key, empty]);
 }
 
 /** The systems in the open poster's search area (idle until something was searched). */

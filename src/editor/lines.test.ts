@@ -82,6 +82,15 @@ describe('systems by mode', () => {
     expect(open.find((g) => g.mode === 'rail')?.systems).toHaveLength(4);
   });
 
+  it('hides systems known to have no lines in the area', () => {
+    const all = [bvg, sbahn, flix];
+    expect(shownSystems(all, false, new Set([sbahn.id])).map(systemName)).toEqual(['BVG']);
+    expect(shownSystems(all, true, new Set([flix.id])).map(systemName)).toEqual([
+      'BVG',
+      'S-Bahn Berlin',
+    ]);
+  });
+
   it('names the first few folded systems, then how many more', () => {
     expect(foldedNames([flix, obb, ice, train])).toBe('Flixbus, ÖBB, DB Fernverkehr, +1');
     expect(foldedNames([flix, obb])).toBe('Flixbus, ÖBB');
