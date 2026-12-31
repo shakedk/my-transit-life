@@ -33,6 +33,49 @@ No print partner can take the payment for us (Printful's Quick Stores are US-onl
 All partners make us responsible for third-party rights in the print. The poster prints the
 credits the map and data licenses ask for.
 
+### More payment options (2026-12-31)
+
+| Option                                           | Israeli seller                                                                         | Physical goods | Cost                                                                                                                                  | Verdict                                                                |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| **Airwallex**                                    | Yes: Israeli payment licence (July 2025); sole proprietors sign up with a Teudat Zehut | Not limited    | No monthly fee; Israeli cards 1.15%, foreign cards 3.4%, + ₪1–1.25 per attempt; 1% to keep USD/EUR, 2% to convert; ₪60 per chargeback | **Best new option.** Card payments for Israel show "Beta": apply early |
+| Morning (GreenInvoice) clearing                  | Israeli (osek patur use not confirmed)                                                 | Yes            | ₪29/month add-on + 1.6% + ₪1.2; Bit +0.3%; Apple Pay, Google Pay (Grow behind it)                                                     | Good for Israeli buyers and Bit; foreign cards cost more               |
+| Payoneer Checkout                                | Not yet (Hong Kong companies only)                                                     | Yes            | 1.5% conversion                                                                                                                       | Watch                                                                  |
+| Rapyd                                            | Licensed acquirer in Israel                                                            | Not stated     | Quote only                                                                                                                            | Sales-led; poor fit at low volume                                      |
+| Shopify Payments, Mollie, Revolut, Wise, Gumroad | No (Israel not supported)                                                              | —              | —                                                                                                                                     | No                                                                     |
+| Adyen, Checkout.com                              | Enterprise only                                                                        | —              | —                                                                                                                                     | No                                                                     |
+| Global-e / Shopify Managed Markets               | No (merchant must be in US, CA or UK; Global-e targets large brands)                   | —              | —                                                                                                                                     | No                                                                     |
+
+No option lets us stop being the seller for designs made per user. PayPal cannot take a $0 order
+(`CANNOT_BE_ZERO_OR_NEGATIVE`).
+
+### Free first phase (owner: "first users will have it for free")
+
+- No payment provider. The buyer enters an **invite code** and a **shipping address** in our own
+  form. The server checks the code (one use each, a cap per country), then orders from the print
+  partner, and the owner's account pays.
+- Prodigi charges the card on the account per order (invoices later). Printful charges a prepaid
+  wallet (card or PayPal top-up) and may decline cards from outside the US: test the owner's card
+  early. Printful makes API orders as drafts and charges only on confirm: the owner can approve
+  each free order.
+- Privacy: collect only what the courier needs (name, address, email, phone), show the notice,
+  delete addresses after delivery, keep them out of logs.
+- No osek is needed while nothing is sold (accountant to confirm).
+
+### Recommendation (updated)
+
+1. **Free phase:** invite codes + our address form + the print partner's API, paid by the owner.
+2. **Paid launch:** **Airwallex** (licensed in Israel, sole proprietors, no monthly fee). Alternative:
+   PayPal. Add Morning or Grow later if Israeli buyers want Bit.
+
+Sources: https://www.airwallex.com/global/newsroom/airwallex-secures-payment-service-license-in-israel-enabling-global-payment-solutions ·
+https://help.airwallex.com/hc/en-gb/articles/14927547013775 · https://www.airwallex.com/il/terms/fee-schedule ·
+https://www.airwallex.com/docs/payments/payment-methods/global · https://www.greeninvoice.co.il/clearing/compare/ecommerce ·
+https://payoneer.custhelp.com/app/answers/detail/a_id/40689 · https://help.shopify.com/en/manual/payments/shopify-payments/supported-countries ·
+https://help.shopify.com/en/manual/international/managed-markets/requirements-and-considerations ·
+https://help.prodigi.com/support/solutions/articles/35000149763-how-often-am-i-charged- ·
+https://help.printful.com/hc/en-us/articles/360014007680 · https://developers.printful.com/docs/v2-beta/ ·
+https://developer.paypal.com/api/rest/integration/orders-api/troubleshooting
+
 ### Bot protection
 
 Cloudflare Turnstile: free, no Cloudflare proxy needed, one server call (`siteverify`). Firebase App
@@ -92,12 +135,10 @@ call back to the provider) and are idempotent: the same event twice changes noth
 
 ## Questions for the owner
 
-1. **Payment provider.** _Recommended: PayPal Checkout_ (works in Israel today, no setup cost,
-   hosted page). Alternatives: Grow (Israeli, monthly fee, foreign-card fee); Stripe through a US
-   company (best checkout, $500 + yearly costs + US filings).
-2. **Print partner.** _Recommended: Printful_ (public prices, A4/A2/A1-like sizes, ships to Israel,
-   PNG by URL). Alternative: Prodigi (real sandbox, PDF with bleed, fine-art papers; prices need an
-   account).
+1. **Payment provider.** _Recommended now:_ a free first phase with invite codes and no payment
+   provider; at the paid launch, **Airwallex** (alternative: PayPal). See "More payment options".
+2. **Print partners.** _Answered 2026-12-31:_ both Printful and Prodigi, one chosen per order
+   (DECISIONS, "Two print partners, one per order"). Needed: an account and API key for each.
 3. **Launch products and prices.** _Assumption meanwhile:_ unframed matte posters in three sizes
    that match our A-series: A4 (21×30), A2 and A1; one price per size, shipping included, in USD.
    The owner sets the prices.
