@@ -84,7 +84,12 @@ the rollout fails. When there is a key:
 4. Optional: set `GEOAPIFY_DAILY_BUDGET` (default 2,500 a day, under the free plan's 3,000).
 5. Roll out, then check that `/api/places?text=berlin` answers 200 with `attribution`.
 
-## Print files bucket (needs the owner's OK to create)
+## Print files bucket (created 2026-12-31, owner's OK)
+
+Done on 2026-12-31: steps 1–3 below, plus Service Account Token Creator on `$SA` for
+`transitlifeco@gmail.com` (local signing, step 5). Not done yet: step 4 (no backend runs now).
+`gcloud` on the owner's Mac is in `~/google-cloud-sdk` with its own Python
+(`~/.local/bin/gcloud` sets `CLOUDSDK_PYTHON`), logged in as `transitlifeco@gmail.com`.
 
 The shop's print files go to a private Cloud Storage bucket (`src/server/shop/cloud-files.ts`).
 The browser uploads with a signed PUT link (Cloud Run takes at most 32 MB per request; an A1 file
