@@ -9,6 +9,7 @@ import {
   productsResponseSchema,
   type CreateOrderRequest,
   type PublicOrder,
+  type RedeemInput,
   type Upload,
 } from './order';
 import type { z } from 'zod';
@@ -68,6 +69,15 @@ export async function confirmOrder(orderId: string, ref: string): Promise<Public
   const response = await fetch(
     `/api/shop/orders/${encodeURIComponent(orderId)}/confirm`,
     jsonPost({ ref }),
+  );
+  return (await read(response, orderResponseSchema)).order;
+}
+
+/** The free phase: the invite code and the shipping address. */
+export async function redeemInvite(orderId: string, request: RedeemInput): Promise<PublicOrder> {
+  const response = await fetch(
+    `/api/shop/orders/${encodeURIComponent(orderId)}/redeem`,
+    jsonPost(request),
   );
   return (await read(response, orderResponseSchema)).order;
 }

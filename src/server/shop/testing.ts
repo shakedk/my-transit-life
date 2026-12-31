@@ -2,6 +2,7 @@
 // a shop service with fake parts.
 
 import type { SaleUse } from '@/domain/network';
+import type { Address } from '@/shop/address';
 import { memoryFileStore } from './files';
 import { fakePaymentProvider, fakePrintPartner, type PrintPartner } from './providers';
 import { createShopService, type ShopDeps } from './service';
@@ -49,3 +50,14 @@ export function testShop(overrides: Partial<ShopDeps> & { print?: PrintPartner }
   });
   return { shop, store, files };
 }
+
+/** A checked address for free-phase tests (an Israeli one: no state, no partner region). */
+export const TEST_ADDRESS: Address = {
+  name: 'Free Buyer',
+  line1: '1 Example Street',
+  line2: null,
+  city: 'Tel Aviv',
+  state: null,
+  postalCode: '6100000',
+  country: 'IL',
+};

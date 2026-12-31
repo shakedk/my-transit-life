@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { NetworkError } from '@/domain/network';
 import type { CreateOrderRequest } from '@/shop/order';
 import { pngSize } from './files';
-import { FAKE_BUYER, type PrintPartner } from './providers';
+import { hashInviteCode, memoryInviteStore } from './invites';
+import { FAKE_BUYER, fakePrintPartner, type PrintPartner } from './providers';
 import { printPixels } from './service';
-import { pngHeader, testShop } from './testing';
+import { pngHeader, TEST_ADDRESS, testShop } from './testing';
 
 const URLS = { returnUrl: 'http://localhost/order/x', cancelUrl: 'http://localhost/order/x?c=1' };
 const A4 = printPixels({ productId: 'print-a4-matte', orientation: 'portrait' });
@@ -136,6 +137,94 @@ describe('the shop service', () => {
     const ref = new URL((await shop.checkout(id, URLS)).redirectUrl).searchParams.get('ref') ?? '';
     expect((await shop.confirm(id, ref)).status).toBe('failed');
     expect((await store.get(id))?.failure).toBe('print partner: out of paper');
+  });
+});
+
+const CODE = '7KQ2-M9XD-4TRB';
+const OTHER_CODE = '8KQ2-M9XD-4TRB';
+
+function freeShop(print: PrintPartner = fakePrintPartner('printful')) {
+  const invites = memoryInviteStore([CODE, OTHER_CODE].map((code) => hashInviteCode(code) ?? ''));
+  return testShop({ free: { invites, print } });
+}
+
+const redeemOf = (code: string) => ({
+  code,
+  email: 'free@example.com',
+  address: TEST_ADDRESS,
+});
+
+describe('the free phase', () => {
+  it('sends an order with a valid invite code to Printful as a draft, to wait for approval', async () => {
+    const { shop, store } = freeShop();
+    expect(shop.mode()).toBe('free');
+    const id = await orderWithFile(shop);
+    const done = await shop.redeem(id, redeemOf(CODE.toLowerCase()));
+    expect(done).toMatchObject({ status: 'awaiting_approval', free: true });
+    const saved = await store.get(id);
+    expect(saved?.buyer).toEqual({ email: 'free@example.com', address: TEST_ADDRESS });
+    expect(saved?.print).toEqual({ partner: 'printful', ref: `printful-draft-${id}` });
+    // The order keeps the code's hash, never the code.
+    expect(saved?.payment).toEqual({ provider: 'invite', ref: hashInviteCode(CODE) });
+    expect(JSON.stringify(saved)).not.toContain('7KQ2');
+    expect(JSON.stringify(await shop.order(id))).not.toContain('free@example.com');
+  });
+
+  it('refuses unknown codes and codes another order used, and keeps the print file', async () => {
+    const { shop } = freeShop();
+    const first = await orderWithFile(shop);
+    const second = await orderWithFile(shop);
+    await expect(shop.redeem(first, redeemOf('0000-0000-0000'))).rejects.toThrow(/not valid/);
+    await expect(shop.redeem(first, redeemOf('not a code'))).rejects.toThrow(/not valid/);
+    await shop.redeem(first, redeemOf(CODE));
+    await expect(shop.redeem(second, redeemOf(CODE))).rejects.toThrow(/already used/);
+    // The buyer fixes the code: the same order goes on.
+    expect((await shop.redeem(second, redeemOf(OTHER_CODE))).status).toBe('awaiting_approval');
+  });
+
+  it('sends one draft when the same order sends its code twice at once', async () => {
+    const submit = vi.fn<PrintPartner['submit']>(() => Promise.resolve({ ref: 'draft-1' }));
+    const { shop } = freeShop({ name: 'printful', submit });
+    const id = await orderWithFile(shop);
+    const [a, b] = await Promise.all([
+      shop.redeem(id, redeemOf(CODE)),
+      shop.redeem(id, redeemOf(CODE)),
+    ]);
+    expect([a.status, b.status]).toEqual(['awaiting_approval', 'awaiting_approval']);
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit.mock.calls[0]?.[4]).toEqual({ draft: true });
+    // A later repeat changes nothing either.
+    await shop.redeem(id, redeemOf(OTHER_CODE));
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the order failed when Printful refuses the draft', async () => {
+    const { shop, store } = freeShop({
+      name: 'printful',
+      submit: () => Promise.reject(new Error('bad address')),
+    });
+    const id = await orderWithFile(shop);
+    expect((await shop.redeem(id, redeemOf(CODE))).status).toBe('failed');
+    expect((await store.get(id))?.failure).toBe('print partner (draft): bad address');
+  });
+
+  it('takes a code only after the print file, and no payments', async () => {
+    const { shop } = freeShop();
+    const { order } = await shop.createOrder({
+      productId: 'print-a4-matte',
+      orientation: 'portrait',
+      networkIds: ['o-u33d-ok'],
+      turnstileToken: 't',
+    });
+    await expect(shop.redeem(order.id, redeemOf(CODE))).rejects.toThrow(/awaiting file/);
+    await expect(shop.checkout(order.id, URLS)).rejects.toThrow(/invite codes, not payments/);
+  });
+
+  it('is off in the paid shop', async () => {
+    const { shop } = testShop();
+    expect(shop.mode()).toBe('paid');
+    const id = await orderWithFile(shop);
+    await expect(shop.redeem(id, redeemOf(CODE))).rejects.toThrow(/payments, not invite codes/);
   });
 });
 

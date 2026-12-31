@@ -134,7 +134,7 @@ export function routedPrintPartner(
   const available = PARTNER_ORDER.filter((name) => partners[name]);
   return {
     name: 'routed',
-    async submit(order, product, fileUrl, address: Address) {
+    async submit(order, product, fileUrl, address: Address, options) {
       const ranked = rankPartners(address.country, product.id, available);
       if (ranked.length === 0) throw new Error(`No print partner makes ${product.id}`);
       const refusals: string[] = [];
@@ -144,7 +144,7 @@ export function routedPrintPartner(
         try {
           // One partner after another, on purpose: only one may take the order.
           // oxlint-disable-next-line no-await-in-loop
-          const { ref } = await partner.submit(order, product, fileUrl, address);
+          const { ref } = await partner.submit(order, product, fileUrl, address, options);
           return { ref, partner: choice.partner };
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);

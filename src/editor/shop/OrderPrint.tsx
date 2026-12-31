@@ -2,8 +2,10 @@
 // The top bar's "Order a print" (docs/v2/SHOP.md): shown only when this server has a shop
 // (GET /api/shop/products answers). The dialog lets the buyer pick a size, then: the server
 // makes the order (bot and license checks), the browser renders the print file with the export
-// code (PNG, the product's paper at 300 dpi), uploads it, and goes to the payment page. The
-// order page (/order/<id>) takes over from there.
+// code (PNG, the product's paper at 300 dpi), uploads it, and goes to the payment page. In the
+// free phase the buyer types an invite code and an address instead, and the dialog sends them
+// after the upload; a wrong code can be fixed and sent again with no new print file. The order
+// page (/order/<id>) takes over from there.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Poster } from '@/domain/poster';
@@ -13,19 +15,29 @@ import {
   formatPrice,
   getProducts,
   pngSizeOf,
+  redeemInvite,
   ShopError,
   startCheckout,
   uploadPrintFile,
 } from '@/shop/client';
-import type { Product } from '@/shop/order';
+import {
+  EMPTY_FREE_FORM,
+  freeFormProblem,
+  guessCountry,
+  redeemInput,
+  type FreeForm,
+} from '@/shop/free-order';
+import type { Product, ProductId, ShopMode } from '@/shop/order';
 import { useStickerImageState } from '../canvas/useStickerImages';
 import { useEditorStore } from '../store';
 import { Badge, Button, IconButton, Segmented } from '../ui/controls';
 import { screenLanes } from '../ui-store';
+import { FreeOrderForm } from './FreeOrderForm';
 
 interface Shop {
   products: readonly Product[];
   test: boolean;
+  mode: ShopMode;
 }
 
 type Step =
@@ -57,6 +69,13 @@ function OrderDialog({ shop, onClose }: { shop: Shop; onClose: () => void }) {
   const [step, setStep] = useState<Step>({ kind: 'choose' });
   const controller = useRef<AbortController | null>(null);
   const product = shop.products.find((p) => p.id === productId) ?? shop.products[0];
+  const free = shop.mode === 'free';
+  const [form, setForm] = useState<FreeForm>(() => ({
+    ...EMPTY_FREE_FORM,
+    country: guessCountry(navigator.language),
+  }));
+  /** A free order with its print file uploaded, waiting for a valid invite code. */
+  const uploaded = useRef<{ orderId: string; productId: ProductId } | null>(null);
 
   useEffect(() => {
     const element = dialog.current;
@@ -72,39 +91,59 @@ function OrderDialog({ shop, onClose }: { shop: Shop; onClose: () => void }) {
   const working = (message: string, fraction: number | null = null) =>
     setStep({ kind: 'working', message, fraction });
 
+  /** Makes the order and uploads its print file; returns the order's id. */
+  async function makeOrder(current: Poster, chosen: Product, abort: AbortController) {
+    working('Checking the order…');
+    const { order: created, upload } = await createOrder({
+      productId: chosen.id,
+      orientation: current.layout.orientation,
+      networkIds: [...new Set(current.routes.map((r) => r.networkId))],
+      // The Turnstile widget comes with its keys (docs/v2/SHOP.md, "Before launch").
+      turnstileToken: 'none',
+    });
+    working('Making the print file…', 0);
+    const { exportPoster } = await import('@/export/export-poster');
+    const file = await exportPoster(current, {
+      format: 'png',
+      paper: chosen.paper,
+      dpi: chosen.dpi,
+      signal: abort.signal,
+      stickerImages: images,
+      lanes: screenLanes.current,
+      onProgress: (p) => working(p.message, p.fraction),
+    });
+    const size = await pngSizeOf(file);
+    if (size?.width !== upload.width || size.height !== upload.height) {
+      throw new ShopError(
+        `This browser cannot make a ${chosen.paper} print file at ${chosen.dpi} dpi. Try a smaller size, or another computer.`,
+      );
+    }
+    working('Uploading the print file…');
+    await uploadPrintFile(upload, file);
+    return created.id;
+  }
+
   async function order(current: Poster, chosen: Product) {
     const abort = new AbortController();
     controller.current = abort;
     try {
-      working('Checking the order…');
-      const { order: created, upload } = await createOrder({
-        productId: chosen.id,
-        orientation: current.layout.orientation,
-        networkIds: [...new Set(current.routes.map((r) => r.networkId))],
-        // The Turnstile widget comes with its keys (docs/v2/SHOP.md, "Before launch").
-        turnstileToken: 'none',
-      });
-      working('Making the print file…', 0);
-      const { exportPoster } = await import('@/export/export-poster');
-      const file = await exportPoster(current, {
-        format: 'png',
-        paper: chosen.paper,
-        dpi: chosen.dpi,
-        signal: abort.signal,
-        stickerImages: images,
-        lanes: screenLanes.current,
-        onProgress: (p) => working(p.message, p.fraction),
-      });
-      const size = await pngSizeOf(file);
-      if (size?.width !== upload.width || size.height !== upload.height) {
-        throw new ShopError(
-          `This browser cannot make a ${chosen.paper} print file at ${chosen.dpi} dpi. Try a smaller size, or another computer.`,
-        );
+      if (!free) {
+        const id = await makeOrder(current, chosen, abort);
+        working('Opening the payment page…');
+        window.location.assign(await startCheckout(id));
+        return;
       }
-      working('Uploading the print file…');
-      await uploadPrintFile(upload, file);
-      working('Opening the payment page…');
-      window.location.assign(await startCheckout(created.id));
+      const problem = freeFormProblem(form);
+      if (problem) {
+        setStep({ kind: 'error', message: problem });
+        return;
+      }
+      const previous = uploaded.current?.productId === chosen.id ? uploaded.current.orderId : null;
+      const id = previous ?? (await makeOrder(current, chosen, abort));
+      uploaded.current = { orderId: id, productId: chosen.id };
+      working('Checking your invite code…');
+      await redeemInvite(id, redeemInput(form));
+      window.location.assign(`/order/${encodeURIComponent(id)}`);
     } catch (error) {
       if (abort.signal.aborted) return;
       setStep({
@@ -160,9 +199,19 @@ function OrderDialog({ shop, onClose }: { shop: Shop; onClose: () => void }) {
             </div>
             <div>
               <dt>Price</dt>
-              <dd>{formatPrice(product.price)}, shipping included</dd>
+              <dd>
+                {free
+                  ? 'Free, with your invite code'
+                  : `${formatPrice(product.price)}, shipping included`}
+              </dd>
             </div>
           </dl>
+        ) : null}
+        {free ? (
+          <fieldset className={styles.fieldset} disabled={running}>
+            <legend className={styles.visuallyHidden}>Invite and shipping address</legend>
+            <FreeOrderForm form={form} onChange={setForm} />
+          </fieldset>
         ) : null}
         {step.kind === 'working' ? (
           <div className={styles.progress}>
@@ -185,7 +234,10 @@ function OrderDialog({ shop, onClose }: { shop: Shop; onClose: () => void }) {
           </p>
         ) : null}
         <p className={styles.note}>
-          Payment and shipping address on the next page. By ordering you agree to the{' '}
+          {free
+            ? 'We check each free order by hand before it goes to print. '
+            : 'Payment and shipping address on the next page. '}
+          By ordering you agree to the{' '}
           <a href="/terms" target="_blank" rel="noopener">
             Terms of Use
           </a>
@@ -203,7 +255,11 @@ function OrderDialog({ shop, onClose }: { shop: Shop; onClose: () => void }) {
               if (product) void order(useEditorStore.getState().poster, product);
             }}
           >
-            {product ? `Order for ${formatPrice(product.price)}` : 'Order'}
+            {free
+              ? 'Order for free'
+              : product
+                ? `Order for ${formatPrice(product.price)}`
+                : 'Order'}
           </Button>
         </div>
       </div>

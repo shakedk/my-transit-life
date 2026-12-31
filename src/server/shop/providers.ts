@@ -27,6 +27,14 @@ export interface PaymentProvider {
   confirm(ref: string): Promise<{ paid: true; email: string; address: Address } | { paid: false }>;
 }
 
+export interface SubmitOptions {
+  /**
+   * A draft: the partner keeps the order but does not print or charge until the owner confirms
+   * it in the partner's dashboard (the free phase's approval step; Printful has drafts).
+   */
+  draft?: boolean;
+}
+
 export interface PrintPartner {
   readonly name: string;
   /**
@@ -38,6 +46,7 @@ export interface PrintPartner {
     product: Product,
     fileUrl: string,
     address: Address,
+    options?: SubmitOptions,
   ): Promise<{ ref: string; partner?: string }>;
 }
 
@@ -80,8 +89,8 @@ export function fakePaymentProvider(): PaymentProvider {
 export function fakePrintPartner(name = 'fake'): PrintPartner {
   return {
     name,
-    submit(order) {
-      return Promise.resolve({ ref: `${name}-print-${order.id}` });
+    submit(order, _product, _fileUrl, _address, options) {
+      return Promise.resolve({ ref: `${name}-${options?.draft ? 'draft' : 'print'}-${order.id}` });
     },
   };
 }

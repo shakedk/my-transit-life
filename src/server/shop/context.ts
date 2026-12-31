@@ -1,7 +1,9 @@
 // The shop's context for the route handlers, built once per server process from the
-// environment. The shop is off unless SHOP_ENABLED=1. Until the owner picks real providers
-// (docs/v2/SHOP.md) it always uses the fake payment provider and print partner, which take no
-// money; orders and print files live in this process's memory.
+// environment. The shop is off unless SHOP_ENABLED=1. SHOP_MODE=free is the free phase: invite
+// codes (from SHOP_INVITES_FILE) instead of payments, and drafts at Printful for the owner to
+// approve. Until the owner has partner accounts (docs/v2/SHOP.md) it always uses fake providers
+// and print partners, which take no money and print nothing; orders and print files live in
+// this process's memory.
 
 import { isSampleNetworkId, sampleIndexSchema } from '@/data/sample-provider';
 import sampleIndexJson from '../../../public/samples/index.json';
@@ -10,6 +12,7 @@ import { trustProxyFromEnv } from '../client-address';
 import { RateLimiter } from '../rate-limit';
 import { memoryFileStore } from './files';
 import type { ShopContext } from './handlers';
+import { DEFAULT_INVITES_FILE, fileInviteStore } from './invites';
 import { fakePaymentProvider, fakePrintPartner } from './providers';
 import { routedPrintPartner } from './routing';
 import { createShopService, type SystemLookup } from './service';
@@ -41,6 +44,7 @@ export function shopContext(): ShopContext {
   if (shared) return shared;
   const enabled = process.env['SHOP_ENABLED'] === '1';
   const secret = process.env['TURNSTILE_SECRET_KEY']?.trim();
+  const free = process.env['SHOP_MODE']?.trim() === 'free';
   const shop = enabled
     ? createShopService({
         store: memoryOrderStore(),
@@ -54,10 +58,22 @@ export function shopContext(): ShopContext {
         turnstile: secret ? turnstile(secret) : NO_TURNSTILE,
         systems: lookupSystem,
         uploadUrl: (id) => `/api/shop/orders/${id}/file`,
+        // Free orders go to Printful only: its drafts are the owner's approval step.
+        free: free
+          ? {
+              invites: fileInviteStore(
+                process.env['SHOP_INVITES_FILE']?.trim() || DEFAULT_INVITES_FILE,
+              ),
+              print: fakePrintPartner('printful'),
+            }
+          : undefined,
+        test: true,
         log,
       })
     : null;
-  if (shop) log('The shop is on, with fake providers: nothing is sold or printed.');
+  if (shop) {
+    log(`The shop is on (${shop.mode()}), with fake providers: nothing is sold or printed.`);
+  }
   shared = {
     shop,
     limiter: new RateLimiter(SHOP_LIMIT),

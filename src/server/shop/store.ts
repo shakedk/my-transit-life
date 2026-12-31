@@ -2,20 +2,14 @@
 // instance) and Firestore (before launch, with the owner's OK to create the database).
 
 import type { Orientation } from '@/domain/paper';
+import type { Address } from '@/shop/address';
 import type { OrderStatus, ProductId, PublicOrder } from '@/shop/order';
 import { productById } from './products';
 
-/** A shipping address, as the payment provider gives it. Never in a public answer. */
-export interface Address {
-  name: string;
-  line1: string;
-  line2: string | null;
-  city: string;
-  state: string | null;
-  postalCode: string;
-  /** ISO 3166-1 alpha-2. */
-  country: string;
-}
+export type { Address };
+
+/** The payment record of a free-phase order: provider `invite`, ref the code's hash. */
+export const INVITE_PROVIDER = 'invite';
 
 export interface Order {
   id: string;
@@ -27,6 +21,7 @@ export interface Order {
   updatedAt: string;
   /** The checked print file, once uploaded. */
   file: { key: string; bytes: number; width: number; height: number } | null;
+  /** The payment, or in the free phase the invite (provider `invite`, ref: the code's hash). */
   payment: { provider: string; ref: string } | null;
   buyer: { email: string; address: Address } | null;
   print: { partner: string; ref: string } | null;
@@ -75,6 +70,7 @@ export function publicOrder(order: Order): PublicOrder {
     status: order.status,
     product: productById(order.productId),
     createdAt: order.createdAt,
+    free: order.payment?.provider === INVITE_PROVIDER,
     tracking: order.tracking,
   };
 }

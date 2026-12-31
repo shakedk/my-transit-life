@@ -150,6 +150,12 @@ export function PlaceSearch({
         {expanded && state.status === 'success' && places.length === 0 ? (
           <p className={styles.comboEmpty}>No places match “{query.trim()}”.</p>
         ) : null}
+        {/* Places near the map come first, so a far place may need its city. */}
+        {expanded && state.status === 'success' && attribution ? (
+          <p className={styles.comboHint} data-testid="places-hint">
+            Far away? Add the city name.
+          </p>
+        ) : null}
         {expanded && state.status === 'error' ? (
           <p className={styles.comboEmpty} role="alert">
             {state.error}{' '}

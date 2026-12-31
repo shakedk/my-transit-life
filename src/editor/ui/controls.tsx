@@ -204,6 +204,8 @@ export function TextField({
   hideLabel = false,
   multiline = false,
   onBlur,
+  autoComplete = 'off',
+  type = 'text',
 }: {
   label: string;
   value: string;
@@ -213,6 +215,9 @@ export function TextField({
   hideLabel?: boolean;
   multiline?: boolean;
   onBlur?: () => void;
+  /** Such as `shipping address-line1` (forms the browser may fill in). */
+  autoComplete?: string;
+  type?: 'text' | 'email';
 }) {
   const id = useId();
   const counter = maxLength !== undefined && value.length > maxLength * 0.8;
@@ -250,10 +255,52 @@ export function TextField({
           placeholder={placeholder}
           onChange={change}
           onBlur={onBlur}
-          autoComplete="off"
+          type={type}
+          autoComplete={autoComplete}
           spellCheck={false}
         />
       )}
+    </div>
+  );
+}
+
+export interface SelectOption {
+  value: string;
+  label: string;
+}
+
+export function SelectField({
+  label,
+  value,
+  options,
+  onChange,
+  autoComplete = 'off',
+}: {
+  label: string;
+  value: string;
+  options: readonly SelectOption[];
+  onChange: (value: string) => void;
+  autoComplete?: string;
+}) {
+  const id = useId();
+  return (
+    <div className={styles.field}>
+      <label htmlFor={id} className={styles.label}>
+        {label}
+      </label>
+      <select
+        id={id}
+        className={styles.input}
+        value={value}
+        autoComplete={autoComplete}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
