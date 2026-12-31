@@ -48,7 +48,7 @@ describe('the shop service', () => {
     expect(JSON.stringify(await shop.order(id))).not.toContain(FAKE_BUYER.email);
   });
 
-  it('refuses a failed bot check, and systems whose license does not allow sales', async () => {
+  it('refuses a failed bot check, and systems whose license says no to sales', async () => {
     const { shop } = testShop({ turnstile: { verify: () => Promise.resolve(false) } });
     const request: CreateOrderRequest = {
       productId: 'print-a4-matte',
@@ -61,13 +61,13 @@ describe('the shop service', () => {
     await expect(open.createOrder({ ...request, networkIds: ['o-u33d-nc'] })).rejects.toThrow(
       /Closed Metro does not allow it/,
     );
-    await expect(open.createOrder({ ...request, networkIds: ['o-u33d-unk'] })).rejects.toThrow(
-      /could not confirm/,
-    );
-    // A system the server cannot look up counts as unknown, by its id.
-    await expect(open.createOrder({ ...request, networkIds: ['o-u33d-gone'] })).rejects.toThrow(
-      /o-u33d-gone/,
-    );
+    // Unknown, and a system the server cannot look up, are allowed (the owner decided).
+    await expect(
+      open.createOrder({ ...request, networkIds: ['o-u33d-unk'] }),
+    ).resolves.toBeTruthy();
+    await expect(
+      open.createOrder({ ...request, networkIds: ['o-u33d-gone'] }),
+    ).resolves.toBeTruthy();
   });
 
   it('takes only a PNG of the exact print size, once', async () => {

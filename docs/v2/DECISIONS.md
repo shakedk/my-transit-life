@@ -468,3 +468,7 @@ Decision, then why. How each was built is in the sections below.
   - A place point inside an earlier area of the same name (hyphens and case ignored: the "Tel Aviv" point inside the city "Tel-Aviv") is dropped.
 - Place search ranks places near the poster map's center first: the browser sends `near=lon,lat` rounded to 0.5° (`roundNear`), the server rounds again and sends Geoapify `bias=proximity:lon,lat`; the server and browser caches key on it. Why: Le Marais in Paris did not come up among French hamlets of the same name; with the bias it is first. The grid keeps the exact view private and lets nearby views share answers. A place far from the map may need its city in the search ("Le Marais Paris").
 - QUESTIONS.md "Place-search filter on live data" is answered: no `type` filter is needed.
+
+## Unknown licenses allow sales · 2026-12-31
+
+- `saleProblem` blocks a sale only when a system's license says "no" to commercial use or derived products (`forbidden`). `unknown`, a system not read yet, and a system the server cannot look up at order time are allowed. Why: the owner's decision ("just allow, it's public data"). This replaces the "unknown counts as not allowed" rule of "Feed licenses for the shop" above; QUESTIONS.md "Selling prints when a feed's license is unknown" is answered.
