@@ -3,6 +3,9 @@ import {
   areaBboxSchema,
   areaSystemListSchema,
   formatBbox,
+  formatNear,
+  parseNear,
+  roundNear,
   MAX_AREA_SYSTEMS,
   placeListSchema,
   roundBboxOutward,
@@ -55,6 +58,18 @@ describe('roundBboxOutward', () => {
 
   it('formats with two decimals', () => {
     expect(formatBbox([13.3, 52, 13.45, 52.5])).toBe('13.30,52.00,13.45,52.50');
+  });
+});
+
+describe('roundNear', () => {
+  it('rounds to the 0.5° grid, wraps longitude and caps latitude', () => {
+    expect(roundNear([2.3522, 48.8566])).toEqual([2.5, 49]);
+    expect(roundNear([-73.94, 40.65])).toEqual([-74, 40.5]);
+    expect(roundNear([181, 89])).toEqual([-179, 85]);
+    expect(roundNear([-179.9, 0])).toEqual([180, 0]);
+    expect(parseNear(formatNear([2.5, 49]))).toEqual([2.5, 49]);
+    expect(parseNear('1,2,3')).toBeNull();
+    expect(parseNear('a,b')).toBeNull();
   });
 });
 

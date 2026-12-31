@@ -113,6 +113,33 @@ export type PlaceKind = z.infer<typeof placeKindSchema>;
 /** Most places one search returns. */
 export const MAX_PLACES = 6;
 
+/**
+ * Place search ranks places near this point first (the poster map's center). It is rounded to
+ * NEAR_GRID_DEG, so the cache is shared by nearby views and the exact view never leaves the
+ * browser.
+ */
+export const NEAR_GRID_DEG = 0.5;
+
+const toNearGrid = (v: number): number => Math.round(v / NEAR_GRID_DEG) * NEAR_GRID_DEG;
+
+/** A point rounded to the place search's grid (longitude wrapped to −180…180, latitude ±85). */
+export function roundNear(point: readonly [number, number]): [number, number] {
+  const wrapped = toNearGrid(((((point[0] + 180) % 360) + 360) % 360) - 180);
+  return [wrapped === -180 ? 180 : wrapped, Math.max(-85, Math.min(85, toNearGrid(point[1])))];
+}
+
+/** "lon,lat", the /api/places `near` parameter. */
+export function formatNear(near: readonly [number, number]): string {
+  return `${near[0]},${near[1]}`;
+}
+
+/** The point in a formatNear string, or null. */
+export function parseNear(text: string): [number, number] | null {
+  const [x, y, ...rest] = text.split(',').map(Number);
+  if (rest.length > 0 || x === undefined || y === undefined) return null;
+  return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
+}
+
 /** The credit place search must show (Geoapify's free plan asks for it, and OSM's). */
 export const PLACES_ATTRIBUTION = 'Powered by Geoapify · © OpenStreetMap contributors';
 

@@ -459,3 +459,12 @@ Decision, then why. How each was built is in the sections below.
 - `/order/<id>` is the receipt: it confirms the payment once when the buyer comes back with `?ref=` (or PayPal's `?token=`), then shows the status and checks again every 5 s while the order is moving. It has `noindex` and `no-referrer`. A reload confirms nothing twice.
 - The Turnstile widget is not in the dialog yet (the dialog sends a placeholder token); it comes with its keys and a CSP change for `challenges.cloudflare.com`. Why: no keys yet; the fake shop takes no money.
 - The e2e server runs with `SHOP_ENABLED=1`, so e2e checks a whole order with the fake providers.
+
+## Place search on live data · 2026-12-31
+
+- Tested with the owner's key (Kreuzberg, Brooklyn, Tel Aviv, Shoreditch, Le Marais). Three fixes:
+  - A suburb or district that Geoapify names by its city (Brooklyn: `name` "New York", `suburb` "Brooklyn"; Le Marais: `name` "Paris") takes its own field as the name. Only when `name` equals `city`: some suburbs carry their parent area in `suburb`.
+  - A `city` result with category `populated_place` (an OSM place point, mostly hamlets) shows as "Town", not "City".
+  - A place point inside an earlier area of the same name (hyphens and case ignored: the "Tel Aviv" point inside the city "Tel-Aviv") is dropped.
+- Place search ranks places near the poster map's center first: the browser sends `near=lon,lat` rounded to 0.5° (`roundNear`), the server rounds again and sends Geoapify `bias=proximity:lon,lat`; the server and browser caches key on it. Why: Le Marais in Paris did not come up among French hamlets of the same name; with the bias it is first. The grid keeps the exact view private and lets nearby views share answers. A place far from the map may need its city in the search ("Le Marais Paris").
+- QUESTIONS.md "Place-search filter on live data" is answered: no `type` filter is needed.
