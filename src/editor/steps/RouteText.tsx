@@ -1,7 +1,7 @@
 // A network route's name and detail line in a list: "Mode · city", or "System · city" when the
 // list already says the mode (the Lines step's tabs). Text from the feed may be Hebrew or
-// Arabic: each piece takes its own direction (dir="auto") and is cut with an ellipsis at the end
-// of its own reading direction.
+// Arabic: each piece takes its own direction (dir="auto"). The name wraps in full; the detail
+// line is cut with an ellipsis at the end of its own reading direction.
 
 import type { RouteSummary } from '@/domain/network';
 import { MODE_LABELS } from '../modes';

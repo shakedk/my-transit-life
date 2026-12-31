@@ -67,6 +67,12 @@ export function formatBbox(bbox: Bbox): string {
   return bbox.map((value) => value.toFixed(2)).join(',');
 }
 
+/** formatBbox's text back as a box. */
+export function parseBboxKey(text: string): Bbox {
+  const [west = 0, south = 0, east = 0, north = 0] = text.split(',').map(Number);
+  return [west, south, east, north];
+}
+
 // --- /api/area ---------------------------------------------------------------------------------
 
 /**

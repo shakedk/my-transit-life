@@ -133,10 +133,11 @@ export function handleNetwork(request: Request, context: ApiContext): Promise<Re
 export function handleRoutes(request: Request, context: ApiContext): Promise<Response> {
   return runApiRoute(request, context, {
     source: TRANSITLAND,
-    query: z.strictObject({ network: networkIdSchema }),
+    // `bbox`: only the routes that run in this area (a national operator lists thousands).
+    query: z.strictObject({ network: networkIdSchema, bbox: bboxParamSchema.optional() }),
     body: routeListSchema,
     cacheSeconds: CACHE_SECONDS.routes,
-    load: (service, { network }, call) => service.listRoutes(network, call),
+    load: (service, { network, bbox }, call) => service.listRoutes(network, call, bbox),
     toBody: (routes) => ({ routes }),
   });
 }

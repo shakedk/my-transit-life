@@ -1,5 +1,6 @@
-// Runs in real Chromium: a Hebrew route name and city take their own direction and are cut with
-// an ellipsis at the end of their reading direction (the left), beside the English mode.
+// Runs in real Chromium: a Hebrew route name and city take their own direction. The name wraps
+// in full; the city is cut with an ellipsis at the end of its reading direction (the left),
+// beside the English mode.
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
 import type { RouteSummary } from '@/domain/network';
@@ -36,10 +37,12 @@ describe('RouteText', () => {
     const title = screen.getByText(israeli.endpoints).element();
     expect(title.getAttribute('dir')).toBe('auto');
     expect(style(title).direction).toBe('rtl');
-    expect(style(title).textOverflow).toBe('ellipsis');
-    // Too long for 180 px: cut, not wrapped.
-    expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
-    expect(title.getClientRects()).toHaveLength(1);
+    // Too long for 180 px: wrapped in full, not cut.
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth);
+    // Two lines or more: taller than about two lines of its font size.
+    expect(title.getBoundingClientRect().height).toBeGreaterThan(
+      Number.parseFloat(style(title).fontSize) * 1.8,
+    );
 
     const city = screen.getByTestId('route-city').element();
     expect(city.textContent).toBe(israeli.city);

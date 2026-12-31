@@ -194,6 +194,29 @@ describe('without a key', () => {
 });
 
 describe('with a key (fake Transitland)', () => {
+  it('lists only the routes in an area, with the box rounded outward to the grid', async () => {
+    const seen: URL[] = [];
+    const { context } = liveContext({
+      answer: (url) => {
+        seen.push(url);
+        return transitland(url);
+      },
+    });
+    const response = await handleRoutes(
+      get(`/api/routes?network=${BVG}&bbox=34.741,32.031,34.819,32.119`),
+      context,
+    );
+    expect(response.status).toBe(200);
+    const routesCall = seen.find((url) => url.pathname.endsWith('/routes'));
+    expect(routesCall?.searchParams.get('bbox')).toBe('34.74,32.03,34.82,32.12');
+    expect(routesCall?.searchParams.get('limit')).toBe('1000');
+    await expectError(
+      await handleRoutes(get(`/api/routes?network=${BVG}&bbox=1,2,3`), context),
+      400,
+      'invalid-input',
+    );
+  });
+
   it('searches networks', async () => {
     const response = await handleNetworks(get('/api/networks?search=BVG'), liveContext().context);
     expect(response.status).toBe(200);

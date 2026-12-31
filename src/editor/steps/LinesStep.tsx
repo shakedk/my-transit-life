@@ -1,7 +1,8 @@
 'use client';
 // Step 2: pick the lines. One tab per mode in the search area (the Place step's systems, plus the
-// poster's own systems). A tab loads the route lists of its systems only when it opens (the
-// provider caches each list), and "Find a … line" filters them in the browser: no call per
+// poster's own systems). A tab loads the route lists of its systems only when it opens, each
+// cut to the lines that run in the search area (the provider caches each list), and "Find a …
+// line" filters them in the browser: no call per
 // keystroke. Adding a line loads its shape and stops (loadPosterRoute), then adds its system
 // when it is not on the poster yet (addLineSystem, at most POSTER_LIMITS.networks) and the line,
 // in one undo step. "On the poster" lists every line, of every mode and system: a badge selects
@@ -230,6 +231,7 @@ export function LinesStep() {
   // The Lines step needs an area: the map as it is, when the Place step set none.
   useEffect(() => startSearchArea(true), []);
   const areaState = usePosterAreaSystems(retry);
+  const searchArea = useSearchArea();
   const listed = useMemo(
     () => (areaState.status === 'success' ? shownSystems(areaState.data, longDistance) : []),
     [areaState, longDistance],
@@ -239,9 +241,11 @@ export function LinesStep() {
   const modes = groups.map((g) => g.mode);
   const mode = linesMode && modes.includes(linesMode) ? linesMode : modes[0];
   const tabSystems = groups.find((g) => g.mode === mode)?.systems ?? [];
+  // Only the lines that run in the search area: a national operator (Egged, Kavim) runs
+  // thousands across the country.
   const lists = useRouteLists(
     tabSystems.map((s) => s.id),
-    { provider, retry },
+    { provider, retry, area: searchArea?.bbox ?? null },
   );
   const lines = useMemo(
     () =>

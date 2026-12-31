@@ -313,9 +313,8 @@
 .rowTitle {
   font-size: var(--text-md);
   color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* Long names (Israeli feeds: "from ↔ to" in full) wrap instead of being cut. */
+  overflow-wrap: anywhere;
 }
 
 .rowDetail {

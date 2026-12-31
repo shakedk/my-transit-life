@@ -3,6 +3,7 @@ import {
   areaBboxSchema,
   areaSystemListSchema,
   formatBbox,
+  parseBboxKey,
   formatNear,
   parseNear,
   roundNear,
@@ -58,6 +59,12 @@ describe('roundBboxOutward', () => {
 
   it('formats with two decimals', () => {
     expect(formatBbox([13.3, 52, 13.45, 52.5])).toBe('13.30,52.00,13.45,52.50');
+  });
+
+  it('reads its own format back', () => {
+    expect(parseBboxKey(formatBbox([34.74, 32.03, 34.82, 32.12]))).toEqual([
+      34.74, 32.03, 34.82, 32.12,
+    ]);
   });
 });
 
