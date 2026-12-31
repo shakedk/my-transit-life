@@ -9,12 +9,15 @@ export interface PrintFileStore {
   get(key: string): Promise<Uint8Array | null>;
   /** A URL the print partner can fetch the file from. */
   partnerUrl(key: string): string;
+  /** True when partnerUrl gives a URL the print partner can reach from the internet. */
+  readonly publicUrls: boolean;
 }
 
 /** Files in memory, at most `maxFiles` (the oldest go first). For development and tests only. */
 export function memoryFileStore(maxFiles = 20): PrintFileStore {
   const files = new Map<string, Uint8Array>();
   return {
+    publicUrls: false,
     put(orderId, bytes) {
       const key = `print-files/${orderId}.png`;
       files.delete(key);

@@ -13,6 +13,7 @@ import { RateLimiter } from '../rate-limit';
 import { memoryFileStore } from './files';
 import type { ShopContext } from './handlers';
 import { DEFAULT_INVITES_FILE, fileInviteStore } from './invites';
+import { printfulPartner } from './printful';
 import { fakePaymentProvider, fakePrintPartner } from './providers';
 import { routedPrintPartner } from './routing';
 import { createShopService, type SystemLookup } from './service';
@@ -45,16 +46,24 @@ export function shopContext(): ShopContext {
   const enabled = process.env['SHOP_ENABLED'] === '1';
   const secret = process.env['TURNSTILE_SECRET_KEY']?.trim();
   const free = process.env['SHOP_MODE']?.trim() === 'free';
+  const token = process.env['PRINTFUL_API_TOKEN']?.trim();
+  const files = memoryFileStore();
+  // Real Printful needs a print file URL it can download: memory files have none.
+  const realPrintful = Boolean(token) && files.publicUrls;
+  if (enabled && token && !realPrintful) {
+    log(
+      'PRINTFUL_API_TOKEN is set, but print files have no public URL (no bucket): Printful stays fake.',
+    );
+  }
+  const printful =
+    token && realPrintful ? printfulPartner({ token }) : fakePrintPartner('printful');
   const shop = enabled
     ? createShopService({
         store: memoryOrderStore(),
-        files: memoryFileStore(),
+        files,
         payment: fakePaymentProvider(),
-        // Both partners, one chosen per order (routing.ts); fake until their keys exist.
-        print: routedPrintPartner(
-          { printful: fakePrintPartner('printful'), prodigi: fakePrintPartner('prodigi') },
-          log,
-        ),
+        // Both partners, one chosen per order (routing.ts); Prodigi is fake until its key exists.
+        print: routedPrintPartner({ printful, prodigi: fakePrintPartner('prodigi') }, log),
         turnstile: secret ? turnstile(secret) : NO_TURNSTILE,
         systems: lookupSystem,
         uploadUrl: (id) => `/api/shop/orders/${id}/file`,
@@ -64,15 +73,20 @@ export function shopContext(): ShopContext {
               invites: fileInviteStore(
                 process.env['SHOP_INVITES_FILE']?.trim() || DEFAULT_INVITES_FILE,
               ),
-              print: fakePrintPartner('printful'),
+              print: printful,
             }
           : undefined,
-        test: true,
+        // Nothing real happens while the parts the shop uses are fake.
+        test: !(free && realPrintful),
         log,
       })
     : null;
   if (shop) {
-    log(`The shop is on (${shop.mode()}), with fake providers: nothing is sold or printed.`);
+    log(
+      shop.isTest()
+        ? `The shop is on (${shop.mode()}), with fake providers: nothing is sold or printed.`
+        : `The shop is on (${shop.mode()}), with real Printful drafts.`,
+    );
   }
   shared = {
     shop,

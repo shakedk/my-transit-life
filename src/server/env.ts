@@ -41,6 +41,7 @@ export const ServerEnvSchema = z.object({
   SHOP_ENABLED: optional(flag),
   SHOP_MODE: optional(z.enum(['paid', 'free'], { error: 'must be paid or free' })),
   SHOP_INVITES_FILE: optional(z.string().max(500)),
+  PRINTFUL_API_TOKEN: optional(z.string()),
   TURNSTILE_SECRET_KEY: optional(z.string()),
   SITE_URL: optional(
     z.url({
