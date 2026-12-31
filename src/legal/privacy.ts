@@ -25,6 +25,14 @@ Our server keeps short-lived caches and rate limits in memory only.
 
 When you search for a place, our server receives the search text. When you load transit lines, our server receives the map area.
 
+### Usage statistics (analytics)
+
+We count how people use the app, so we can make it better. For example: which places people choose, which lines and styles they add, and whether an export or order works. We send only a short list of fixed events. We do not record what you type, your posters, your name, your email or your address.
+
+Each visit gets a random number that stays only in the memory of your browser tab. It goes away when you close or reload the page. We do not use cookies or browser storage for this, and we cannot tell when you come back.
+
+Your browser sends the events to our server. Our server sends them to PostHog (in the EU) without your IP address. If your browser sends "Do Not Track" or "Global Privacy Control", we send nothing.
+
 ### When you order a print (when the shop is open)
 
 We collect:
@@ -39,12 +47,13 @@ We collect:
 
 - Our server does not set cookies.
 - We do not show ads.
-- We do not use analytics at this time.
+- Our analytics uses no cookies, no stored identifiers and no IP addresses (see "Usage statistics").
 - We do not sell your personal data.
 
 ## 4. Why we use your data
 
 - **Logs:** to keep the app secure and stop abuse. Legal basis (GDPR): our legitimate interests.
+- **Usage statistics:** to learn which parts of the app work and improve them. Legal basis (GDPR): our legitimate interests. [Lawyer: confirm no consent is needed for cookieless, IP-free analytics.]
 - **Orders:** to make, send and support your order. Legal basis (GDPR): performance of a contract.
 - **Order records:** to meet tax and accounting laws. Legal basis (GDPR): legal obligation.
 
@@ -53,6 +62,7 @@ We collect:
 - **Google Cloud** (Firebase App Hosting, Cloud Run, Cloud Logging, Firestore) hosts our server, logs and order database. Google receives all data that goes through our server.
 - **Transitland / Interline Technologies** receives the map area and search text. Our server does not send personal data.
 - **Geoapify** receives the place search text. Our server does not forward your IP address.
+- **PostHog** (EU cloud) receives the usage events from our server, with the random visit number and without your IP address.
 - **OpenFreeMap** sends map tiles straight to your browser from tiles.openfreemap.org. For this reason, OpenFreeMap sees your IP address and normal request data.
 - **Cloudflare Turnstile** (when the shop is open) protects checkout from bots. It processes some technical data from your browser.
 - **[PAYMENT PROVIDER]** (when the shop is open) receives your payment data and shipping address.
@@ -70,6 +80,7 @@ The European Commission recognizes Israel as a country with adequate data protec
 
 - **Request logs:** [30 days — check Cloud Logging retention setting].
 - **Memory caches and rate limits:** minutes to hours. They go away on restart.
+- **Usage statistics:** 12 months, then deleted.
 - **Order records:** 7 years, for tax and accounting laws in Israel. [check with accountant]
 - **Print files:** [period — set a shorter period if possible].
 
