@@ -9,7 +9,7 @@
 
 import { z } from 'zod';
 import type { ProductId } from '@/shop/order';
-import type { PrintPartner } from './providers';
+import type { PartnerOrderState, PrintPartner } from './providers';
 import type { Address } from './store';
 
 export const PRINTFUL_API = 'https://api.printful.com';
@@ -138,6 +138,59 @@ export function printfulRecipient(address: Address, email: string | null) {
 }
 
 const okSchema = z.object({ result: z.object({ id: z.number(), status: z.string() }) });
+
+const orderStateSchema = z.object({
+  result: z.object({
+    status: z.string(),
+    shipments: z
+      .array(
+        z.object({
+          carrier: z.string().nullish(),
+          service: z.string().nullish(),
+          tracking_url: z.string().nullish(),
+        }),
+      )
+      .nullish(),
+  }),
+});
+
+/**
+ * Printful's order status as ours. draft → awaiting_approval; pending, inprocess, onhold, partial
+ * → submitted; fulfilled → shipped; canceled, archived → cancelled; failed → failed.
+ */
+export function printfulStatus(status: string): PartnerOrderState['status'] | null {
+  switch (status) {
+    case 'draft':
+      return 'awaiting_approval';
+    case 'pending':
+    case 'inprocess':
+    case 'onhold':
+    case 'partial':
+      return 'submitted';
+    case 'fulfilled':
+      return 'shipped';
+    case 'canceled':
+    case 'archived':
+      return 'cancelled';
+    case 'failed':
+      return 'failed';
+    default:
+      return null;
+  }
+}
+
+/** The first shipment with an https tracking link, as our tracking. */
+function trackingOf(
+  shipments: NonNullable<z.infer<typeof orderStateSchema>['result']['shipments']>,
+): PartnerOrderState['tracking'] {
+  for (const shipment of shipments) {
+    const url = shipment.tracking_url;
+    if (!url || !url.startsWith('https://') || url.length > 500) continue;
+    const carrier = (shipment.carrier || shipment.service || 'Carrier').slice(0, 80);
+    return { carrier, url };
+  }
+  return null;
+}
 const errorSchema = z.object({
   code: z.number().optional(),
   result: z.unknown().optional(),
@@ -182,6 +235,15 @@ export function printfulPartner(options: PrintfulOptions): PrintPartner {
 
   return {
     name: 'printful',
+    async lookup(orderId) {
+      const response = await request(`/orders/@${encodeURIComponent(printfulExternalId(orderId))}`);
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error(await problem(response));
+      const { result } = orderStateSchema.parse(await response.json());
+      const status = printfulStatus(result.status);
+      if (!status) throw new Error(`Printful: unknown order status ${result.status}`);
+      return { status, tracking: trackingOf(result.shipments ?? []) };
+    },
     async submit(order, product, fileUrl, address, submitOptions) {
       const variant = PRINTFUL_VARIANTS[product.id];
       const body = {

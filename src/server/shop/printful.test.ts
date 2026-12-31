@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PRODUCT_IDS } from '@/shop/order';
 import { productById } from './products';
-import { PRINTFUL_VARIANTS, printfulPartner, printfulRecipient, printfulState } from './printful';
+import {
+  PRINTFUL_VARIANTS,
+  printfulPartner,
+  printfulRecipient,
+  printfulState,
+  printfulStatus,
+} from './printful';
 import type { Order } from './store';
 import { TEST_ADDRESS } from './testing';
 
@@ -113,6 +119,65 @@ describe('the Printful partner', () => {
 
   it('has a variant for every product', () => {
     for (const id of PRODUCT_IDS) expect(PRINTFUL_VARIANTS[id]).toBeGreaterThan(0);
+  });
+});
+
+describe('reading a Printful order back', () => {
+  it('maps its status and takes the first https tracking link', async () => {
+    const fetch = fakeFetch(() =>
+      reply(200, {
+        result: {
+          status: 'fulfilled',
+          shipments: [
+            { carrier: 'X', tracking_url: 'http://insecure.example' },
+            { carrier: 'USPS', tracking_url: 'https://tools.usps.com/go/1' },
+          ],
+        },
+      }),
+    );
+    const state = await printfulPartner({ token: 't', fetch }).lookup?.(ORDER.id);
+    expect(state).toEqual({
+      status: 'shipped',
+      tracking: { carrier: 'USPS', url: 'https://tools.usps.com/go/1' },
+    });
+    expect(fetch.mock.calls[0]?.[0]).toBe(`https://api.printful.com/orders/@tl-${ORDER.id}`);
+  });
+
+  it('knows no order on a 404, and refuses statuses it does not know', async () => {
+    const missing = fakeFetch(() => reply(404, { code: 404, result: 'Not found' }));
+    expect(await printfulPartner({ token: 't', fetch: missing }).lookup?.(ORDER.id)).toBeNull();
+    const odd = fakeFetch(() => reply(200, { result: { status: 'teleported' } }));
+    await expect(printfulPartner({ token: 't', fetch: odd }).lookup?.(ORDER.id)).rejects.toThrow(
+      /unknown order status teleported/u,
+    );
+  });
+
+  it('maps every Printful status', () => {
+    expect(
+      [
+        'draft',
+        'pending',
+        'inprocess',
+        'onhold',
+        'partial',
+        'fulfilled',
+        'canceled',
+        'archived',
+        'failed',
+        'x',
+      ].map(printfulStatus),
+    ).toEqual([
+      'awaiting_approval',
+      'submitted',
+      'submitted',
+      'submitted',
+      'submitted',
+      'shipped',
+      'cancelled',
+      'cancelled',
+      'failed',
+      null,
+    ]);
   });
 });
 

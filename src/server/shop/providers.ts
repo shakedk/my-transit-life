@@ -35,8 +35,23 @@ export interface SubmitOptions {
   draft?: boolean;
 }
 
+/** Where an order is at the print partner, as our statuses (webhook.ts maps them). */
+export interface PartnerOrderState {
+  /**
+   * `awaiting_approval`: still a draft. `submitted`: confirmed, being made. `shipped`: sent.
+   * `cancelled`: canceled or deleted. `failed`: the partner could not make it.
+   */
+  status: 'awaiting_approval' | 'submitted' | 'shipped' | 'cancelled' | 'failed';
+  tracking: { carrier: string; url: string } | null;
+}
+
 export interface PrintPartner {
   readonly name: string;
+  /**
+   * Reads an order back from the partner (after a webhook: never trust its body), or null when
+   * the partner has no such order. Partners that cannot be asked leave it out.
+   */
+  lookup?(orderId: string): Promise<PartnerOrderState | null>;
   /**
    * Orders the print; returns the partner's order reference, and the partner that took it when
    * this one chose among several (routing.ts).
