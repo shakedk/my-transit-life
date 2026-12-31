@@ -5,7 +5,15 @@
 // Searching lists live matches first, then sample ones. When live data is off or fails, a
 // search still answers with the samples and says why in `notice`. Nothing here turns live data
 // off for the rest of the page: only the server saying it has no key does (see liveStatus).
+//
+// The place picker's two questions work the same way:
+//   - searchPlaces: Geoapify places through /api/places; when that fails (no key, a limit), the
+//     samples' cities (SAMPLE_PLACES) and the server's reason in `notice`;
+//   - getAreaSystems: live systems in the map area through /api/area; when live data is off or
+//     fails, the sample networks in that area and a notice. Never both: a sample BVG beside the
+//     live BVG would list the same network twice.
 
+import type { AreaSystem, Bbox, Place } from '@/domain/area';
 import {
   NetworkError,
   type CallOptions,
@@ -15,17 +23,35 @@ import {
 import {
   MIN_SEARCH_LENGTH,
   LIVE_ROUTE_ID,
+  normalizePlaceSearch,
   type LiveProvider,
   type LiveStatus,
+  type PlaceSearchOptions,
 } from './live-provider';
 import { withRouteEnds, type ListedRoute } from './route-city';
 import { isSampleNetworkId, type SampleProvider } from './sample-provider';
 
-export type { LiveStatus } from './live-provider';
+export type { LiveStatus, PlaceSearchOptions } from './live-provider';
 
 /** Networks for a search, and a sentence for the user when live data could not be used. */
 export interface NetworkSearchResult {
   networks: NetworkSummary[];
+  notice: string | null;
+}
+
+/**
+ * Places for a search. `attribution` is the credit to show with them (null for the built-in
+ * sample places); `notice` says why place search could not be used.
+ */
+export interface PlaceSearchResult {
+  places: Place[];
+  attribution: string | null;
+  notice: string | null;
+}
+
+/** The systems in a map area, and a sentence for the user when live data could not be used. */
+export interface AreaSystemsResult {
+  systems: AreaSystem[];
   notice: string | null;
 }
 
@@ -45,6 +71,13 @@ export interface AppNetworkProvider extends NetworkProvider {
   getNetwork(networkId: string, options?: CallOptions): Promise<NetworkSummary>;
   /** Whether live Transitland data can be used (see LiveProvider.liveStatus). */
   liveStatus(options?: CallOptions): Promise<LiveStatus>;
+  /** Places for `text` (2 or more characters; fewer: none, no call). See the top. */
+  searchPlaces(text: string, options?: PlaceSearchOptions): Promise<PlaceSearchResult>;
+  /**
+   * The transit systems in the map area `bbox`, local first. Rejects with
+   * NetworkError('invalid-input') when the area is bad or bigger than 1° each way.
+   */
+  getAreaSystems(bbox: Bbox, options?: CallOptions): Promise<AreaSystemsResult>;
 }
 
 export const LIVE_OFF_NOTICE =
@@ -95,6 +128,43 @@ export function createAppProvider(live: LiveProvider, sample: SampleProvider): A
     }
   }
 
+  async function searchPlaces(
+    text: string,
+    options?: PlaceSearchOptions,
+  ): Promise<PlaceSearchResult> {
+    if (normalizePlaceSearch(text).length < MIN_SEARCH_LENGTH) {
+      return { places: [], attribution: null, notice: null };
+    }
+    try {
+      const { places, attribution } = await live.searchPlaces(text, options);
+      return { places, attribution, notice: null };
+    } catch (error) {
+      if (isAbort(error, options?.signal)) throw error;
+      if (error instanceof NetworkError && error.code === 'invalid-input') throw error;
+      const places = await sample.searchPlaces(text, options);
+      const reason = error instanceof NetworkError ? error.message : 'Place search failed.';
+      return { places, attribution: null, notice: reason };
+    }
+  }
+
+  async function getAreaSystems(bbox: Bbox, options?: CallOptions): Promise<AreaSystemsResult> {
+    const status = await liveStatus(options);
+    if (status === 'available') {
+      try {
+        return { systems: await live.getAreaSystems(bbox, options), notice: null };
+      } catch (error) {
+        if (isAbort(error, options?.signal)) throw error;
+        if (error instanceof NetworkError && error.code === 'invalid-input') throw error;
+        return {
+          systems: await sample.listAreaSystems(bbox, options),
+          notice: failureNotice(error),
+        };
+      }
+    }
+    const systems = await sample.listAreaSystems(bbox, options);
+    return { systems, notice: status === 'unavailable' ? LIVE_OFF_NOTICE : UNREACHABLE_NOTICE };
+  }
+
   return {
     /** Live data unless the server said it has none; the samples answer whatever is theirs. */
     get source() {
@@ -102,6 +172,8 @@ export function createAppProvider(live: LiveProvider, sample: SampleProvider): A
     },
     searchNetworks,
     liveStatus,
+    searchPlaces,
+    getAreaSystems,
 
     async listNetworks(search, options) {
       return (await searchNetworks(search, options)).networks;

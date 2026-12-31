@@ -3,6 +3,17 @@
 // NetworkError with a message safe to show. An aborted call rejects with the AbortError.
 
 import { z } from 'zod';
+import {
+  areaBboxSchema,
+  areaSystemListSchema,
+  formatBbox,
+  placeListSchema,
+  PLACES_ATTRIBUTION,
+  roundBboxOutward,
+  type AreaSystem,
+  type Bbox,
+  type PlaceList,
+} from '@/domain/area';
 import { networkIdSchema } from '@/domain/ids';
 import {
   apiErrorSchema,
@@ -27,6 +38,8 @@ export const LIVE_ROUTE_ID = /^[0-9]{1,15}$/u;
 /** Searches shorter than this are not sent (the server refuses them). */
 export const MIN_SEARCH_LENGTH = 2;
 export const MAX_SEARCH_LENGTH = 64;
+/** Place searches longer than this are refused (the server's limit). */
+export const MAX_PLACE_SEARCH_LENGTH = 80;
 
 /** How long one call to our API may take (a big route list pages for a while on the server). */
 export const CLIENT_TIMEOUT_MS = 60_000;
@@ -41,6 +54,17 @@ export const STATUS_RETRY_DELAYS_MS: readonly number[] = [500, 1500];
  */
 export type LiveStatus = 'available' | 'unavailable' | 'unreachable';
 
+/** Settings for one place search. */
+export interface PlaceSearchOptions extends CallOptions {
+  /** Names in this language: a 2-letter ISO 639-1 code such as "de". Default: Geoapify's. */
+  lang?: string;
+}
+
+/** A place search's text as the server sees it: spaces collapsed, trimmed. */
+export function normalizePlaceSearch(text: string): string {
+  return text.replaceAll(/\s+/gu, ' ').trim();
+}
+
 export interface LiveProvider extends NetworkProvider {
   readonly source: 'transitland';
   /** One network, with the credit its feeds' licenses ask for (search results carry a generic one). */
@@ -50,6 +74,17 @@ export interface LiveProvider extends NetworkProvider {
    * retried with a backoff and, if it still fails, answered `unreachable` and NOT kept.
    */
   liveStatus(options?: CallOptions): Promise<LiveStatus>;
+  /**
+   * Places for `text` (cities, districts, neighbourhoods) and the credit to show with them.
+   * Shorter than 2 characters: no places, no call. Throws NetworkError('unavailable') when the
+   * server has no place search.
+   */
+  searchPlaces(text: string, options?: PlaceSearchOptions): Promise<PlaceList>;
+  /**
+   * The transit systems in the map area `bbox`, local ones first. Throws
+   * NetworkError('invalid-input') for a bad or too big area (at most 1° each way), before any call.
+   */
+  getAreaSystems(bbox: Bbox, options?: CallOptions): Promise<AreaSystem[]>;
 }
 
 export interface LiveProviderOptions {
@@ -90,6 +125,8 @@ const CACHE_BYTES = {
   routeLists: 8 << 20,
   geometries: 16 << 20,
   stopLists: 4 << 20,
+  places: 256 * 1024,
+  areas: 1 << 20,
 } as const;
 
 function isAbort(error: unknown): boolean {
@@ -152,6 +189,8 @@ export function createLiveProvider(settings: LiveProviderOptions = {}): LiveProv
   const routeLists = new BoundedMap<RouteSummary[]>(CACHE_BYTES.routeLists);
   const geometries = new BoundedMap<RouteGeometry>(CACHE_BYTES.geometries);
   const stopLists = new BoundedMap<StopSummary[]>(CACHE_BYTES.stopLists);
+  const placeLists = new BoundedMap<PlaceList>(CACHE_BYTES.places);
+  const areas = new BoundedMap<AreaSystem[]>(CACHE_BYTES.areas);
 
   /**
    * GETs one of our API routes and checks the answer against `schema`. Also returns the answer's
@@ -316,6 +355,46 @@ export function createLiveProvider(settings: LiveProviderOptions = {}): LiveProv
         options?.signal,
       );
       return stopLists.set(routeId, data.stops, bytes);
+    },
+
+    async searchPlaces(text, options) {
+      const query = normalizePlaceSearch(text);
+      if (query.length < MIN_SEARCH_LENGTH) return { places: [], attribution: PLACES_ATTRIBUTION };
+      if (query.length > MAX_PLACE_SEARCH_LENGTH) {
+        throw new NetworkError('invalid-input', 'That search is too long.');
+      }
+      const lang = options?.lang;
+      if (lang !== undefined && !/^[a-z]{2}$/u.test(lang)) {
+        throw new NetworkError('invalid-input', 'Not a valid language code.');
+      }
+      const key = `${lang ?? '-'} ${query.toLowerCase()}`;
+      const cached = placeLists.get(key);
+      if (cached) return cached;
+      const params: Record<string, string> = { text: query };
+      if (lang) params['lang'] = lang;
+      const { data, bytes } = await get('/api/places', params, placeListSchema, options?.signal);
+      return placeLists.set(key, data, bytes);
+    },
+
+    async getAreaSystems(bbox, options) {
+      const checked = areaBboxSchema.safeParse(bbox);
+      if (!checked.success) {
+        throw new NetworkError(
+          'invalid-input',
+          checked.error.issues[0]?.message ?? 'Not a valid map area.',
+        );
+      }
+      // The server rounds the same way: one URL per grid cell, so the browser cache helps too.
+      const key = formatBbox(roundBboxOutward(checked.data));
+      const cached = areas.get(key);
+      if (cached) return cached;
+      const { data, bytes } = await get(
+        '/api/area',
+        { bbox: key },
+        areaSystemListSchema,
+        options?.signal,
+      );
+      return areas.set(key, data.systems, bytes);
     },
   };
 }

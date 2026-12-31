@@ -36,12 +36,22 @@ describe('network ids (operator Onestop ids)', () => {
       'o-u33d-a"b',
       'o-u33d-a\nb',
       `o-u33d-${'a'.repeat(MAX_ID_LENGTH)}`,
+      'o-~~~', // a name needs a letter or a digit
+      'o-db~regio/x',
+      `o-${'a'.repeat(MAX_ID_LENGTH)}`,
     ];
     expect(accepts(networkIdSchema, bad)).toEqual(bad.map((v) => [v, false]));
   });
 
   it('accept real ids from Transitland', () => {
-    const good = ['o-u33d-berlinerverkehrsbetriebe', 'o-gcpv-londonundergroundtfl'];
+    const good = [
+      'o-u33d-berlinerverkehrsbetriebe',
+      'o-gcpv-londonundergroundtfl',
+      // Hand-picked ids with no geohash.
+      'o-db~regio~nordost',
+      'o-db~fernverkehr',
+      'o-pol~regio',
+    ];
     expect(accepts(networkIdSchema, good)).toEqual(good.map((v) => [v, true]));
   });
 });

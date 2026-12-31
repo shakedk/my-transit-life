@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { PLACES_ATTRIBUTION, type AreaSystem, type Place } from '@/domain/area';
 import { NetworkError, type NetworkSummary, type RouteSummary } from '@/domain/network';
 import { abortable, createLiveProvider, STATUS_RETRY_DELAYS_MS } from './live-provider';
 import { requestUrl } from './test-samples';
@@ -314,5 +315,101 @@ describe('abortable', () => {
     await expect(
       abortable(Promise.reject(new Error('x')), new AbortController().signal),
     ).rejects.toThrow('x');
+  });
+});
+
+const kreuzberg: Place = {
+  name: 'Kreuzberg',
+  detail: 'Neighbourhood · Berlin, Germany',
+  kind: 'neighbourhood',
+  center: [13.4, 52.5],
+  bbox: [13.37, 52.48, 13.45, 52.51],
+};
+const bvgSystem: AreaSystem = {
+  source: 'transitland',
+  id: BVG,
+  name: 'Berliner Verkehrsbetriebe',
+  shortName: 'BVG',
+  modes: ['subway', 'tram', 'bus'],
+  scope: 'local',
+  place: 'Berlin, Germany',
+};
+
+describe('live provider: place search', () => {
+  it('sends the search with spaces collapsed, and its language; caches by both', async () => {
+    const { provider, fetchMock } = setup(() =>
+      Response.json({ places: [kreuzberg], attribution: PLACES_ATTRIBUTION }),
+    );
+    const found = await provider.searchPlaces('  Kreuz   berg ', { lang: 'de' });
+    expect(found).toEqual({ places: [kreuzberg], attribution: PLACES_ATTRIBUTION });
+    const url = new URL(requestUrl(fetchMock.mock.calls[0]![0]), 'http://app');
+    expect(url.pathname).toBe('/api/places');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ text: 'Kreuz berg', lang: 'de' });
+    expect(await provider.searchPlaces('kreuz berg', { lang: 'de' })).toBe(found);
+    await provider.searchPlaces('kreuz berg');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips short searches and refuses long ones or a bad language, before any request', async () => {
+    const { provider, fetchMock } = setup(() => Response.json({}));
+    expect(await provider.searchPlaces(' k ')).toEqual({
+      places: [],
+      attribution: PLACES_ATTRIBUTION,
+    });
+    expect((await failure(provider.searchPlaces('x'.repeat(81)))).code).toBe('invalid-input');
+    expect((await failure(provider.searchPlaces('berlin', { lang: 'DE' }))).code).toBe(
+      'invalid-input',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("passes on the server's reason when place search is off", async () => {
+    const { provider } = setup(() =>
+      Response.json(
+        { error: { code: 'unavailable', message: 'Place search is unavailable.' } },
+        { status: 503 },
+      ),
+    );
+    const error = await failure(provider.searchPlaces('berlin'));
+    expect([error.code, error.message]).toEqual(['unavailable', 'Place search is unavailable.']);
+  });
+
+  it('refuses an answer that breaks the contract', async () => {
+    const { provider } = setup(() => Response.json({ places: [{ name: 'x' }], attribution: '' }));
+    expect((await failure(provider.searchPlaces('berlin'))).code).toBe('upstream');
+  });
+});
+
+describe('live provider: systems in an area', () => {
+  it('sends the area rounded to the 0.01° grid, and asks once per grid cell', async () => {
+    const { provider, fetchMock } = setup(() => Response.json({ systems: [bvgSystem] }));
+    expect(await provider.getAreaSystems([13.3512, 52.4901, 13.4488, 52.5399])).toEqual([
+      bvgSystem,
+    ]);
+    const url = new URL(requestUrl(fetchMock.mock.calls[0]![0]), 'http://app');
+    expect(url.pathname).toBe('/api/area');
+    expect(url.searchParams.get('bbox')).toBe('13.35,52.49,13.45,52.54');
+    await provider.getAreaSystems([13.355, 52.495, 13.445, 52.535]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a bad or too big area before any request, saying why', async () => {
+    const { provider, fetchMock } = setup(() => Response.json({ systems: [] }));
+    const tooBig = await failure(provider.getAreaSystems([13, 52, 14.5, 52.5]));
+    expect([tooBig.code, tooBig.message]).toEqual([
+      'invalid-input',
+      'The area is too big: zoom in to at most 1° each way',
+    ]);
+    expect((await failure(provider.getAreaSystems([13.4, 52.5, 13.3, 52.6]))).code).toBe(
+      'invalid-input',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses an answer that breaks the contract', async () => {
+    const { provider } = setup(() => Response.json({ systems: [{ ...bvgSystem, modes: [] }] }));
+    expect((await failure(provider.getAreaSystems([13.35, 52.49, 13.45, 52.54]))).code).toBe(
+      'upstream',
+    );
   });
 });

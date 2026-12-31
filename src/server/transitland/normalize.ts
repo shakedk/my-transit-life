@@ -15,6 +15,7 @@ import { TRANSITLAND_CREDIT } from '@/domain/network';
 import { networkIdSchema, routeOnestopIdSchema, stopOnestopIdSchema } from '@/domain/ids';
 import {
   MAX_LIST_RESULTS,
+  MODE_ORDER,
   NetworkError,
   routeModeFromGtfs,
   type NetworkSummary,
@@ -255,21 +256,6 @@ export function routeKey(route: RawRoute): string {
   return `${mode}|${short}|${long}`;
 }
 
-/** Display order of modes in a route list. */
-const MODE_ORDER: readonly RouteMode[] = [
-  'subway',
-  'rail',
-  'monorail',
-  'tram',
-  'cable-tram',
-  'trolleybus',
-  'bus',
-  'coach',
-  'ferry',
-  'funicular',
-  'aerial-lift',
-  'other',
-];
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
 /** Sorts for display: by mode, then short name ("M2" before "M10"; empty names last). */

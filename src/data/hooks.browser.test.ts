@@ -2,12 +2,15 @@
 // and a fake /api stands in for our server.
 import { describe, expect, it } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
+import { PLACES_ATTRIBUTION, type Bbox } from '@/domain/area';
 import type { RouteSummary } from '@/domain/network';
 import { createAppProvider, LIVE_OFF_NOTICE } from './app-provider';
 import {
+  useAreaSystems,
   useLiveStatus,
   useNetwork,
   useNetworks,
+  usePlaces,
   useRoutes,
   useStops,
   type AsyncState,
@@ -177,5 +180,84 @@ describe('useNetwork and useLiveStatus', () => {
 
     const live = await renderHook(() => useLiveStatus({ provider }));
     await expect.poll(() => live.result.current).toBe('unavailable');
+  });
+});
+
+describe('usePlaces', () => {
+  it('is idle under 2 characters, then searches once for the last text', async () => {
+    const { provider, requests } = fakeApi(() =>
+      Promise.resolve(Response.json({ places: [], attribution: PLACES_ATTRIBUTION })),
+    );
+    const { result, rerender } = await renderHook(
+      (props?: { text: string }) => usePlaces(props?.text ?? '', { provider }),
+      { initialProps: { text: 'k' } },
+    );
+    expect(result.current).toEqual({ status: 'idle' });
+    await rerender({ text: 'kr' });
+    await rerender({ text: 'kreuz' });
+    await expect.poll(() => statusOf(result.current)).toBe('success');
+    expect(result.current).toEqual({
+      status: 'success',
+      data: { places: [], attribution: PLACES_ATTRIBUTION },
+    });
+    expect(requests.map((r) => r.url.searchParams.get('text'))).toEqual(['kreuz']);
+  });
+
+  it("offers the samples' cities and says why when place search is off", async () => {
+    const { provider } = noKey();
+    const { result } = await renderHook(() => usePlaces('berlin', { provider }));
+    await expect.poll(() => statusOf(result.current)).toBe('success');
+    if (result.current.status !== 'success') throw new Error('not loaded');
+    expect(result.current.data.places.map((p) => p.name)).toEqual(['Berlin']);
+    expect(result.current.data.attribution).toBeNull();
+    expect(result.current.notice).toBe('No key.');
+  });
+});
+
+describe('useAreaSystems', () => {
+  it('is idle without an area, then lists the sample network in Berlin', async () => {
+    const { provider } = noKey();
+    const none: { bbox: Bbox | null } = { bbox: null };
+    const { result, rerender } = await renderHook(
+      (props?: { bbox: Bbox | null }) => useAreaSystems(props?.bbox ?? null, { provider }),
+      { initialProps: none },
+    );
+    expect(result.current).toEqual({ status: 'idle' });
+    await rerender({ bbox: [13.35, 52.49, 13.45, 52.54] });
+    await expect.poll(() => statusOf(result.current)).toBe('success');
+    if (result.current.status !== 'success') throw new Error('not loaded');
+    expect(result.current.data.map((s) => s.id)).toEqual([BVG_SAMPLE]);
+    expect(result.current.notice).toBe(LIVE_OFF_NOTICE);
+  });
+
+  it('asks once while the map moves inside the same grid cells', async () => {
+    const { provider, requests } = fakeApi((url) =>
+      Promise.resolve(
+        url.pathname === '/api/status'
+          ? Response.json({ live: true })
+          : Response.json({ systems: [] }),
+      ),
+    );
+    const { result, rerender } = await renderHook(
+      (props?: { bbox: Bbox }) =>
+        useAreaSystems(props?.bbox ?? [13.351, 52.491, 13.449, 52.539], { provider }),
+      { initialProps: { bbox: [13.351, 52.491, 13.449, 52.539] } },
+    );
+    await rerender({ bbox: [13.352, 52.492, 13.448, 52.538] });
+    await expect.poll(() => statusOf(result.current)).toBe('success');
+    await rerender({ bbox: [13.353, 52.493, 13.447, 52.537] });
+    expect(result.current.status).toBe('success');
+    const asked = requests.filter((r) => r.url.pathname === '/api/area');
+    expect(asked.map((r) => r.url.searchParams.get('bbox'))).toEqual(['13.35,52.49,13.45,52.54']);
+  });
+
+  it('says to zoom in when the area is too big', async () => {
+    const { provider } = noKey();
+    const { result } = await renderHook(() => useAreaSystems([13, 52, 15, 53], { provider }));
+    await expect.poll(() => statusOf(result.current)).toBe('error');
+    expect(result.current).toEqual({
+      status: 'error',
+      error: 'The area is too big: zoom in to at most 1° each way',
+    });
   });
 });

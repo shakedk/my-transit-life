@@ -1,9 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { Bbox } from '@/domain/area';
 import { UpstreamBudget } from '../upstream-budget';
 import { createTransitlandClient } from './client';
 import { LICENSE_CHECK_NOTE, TRANSITLAND_CREDIT } from './normalize';
 import { operatorsEnvelope, rawOperatorSchema, routesEnvelope } from './schemas';
-import { createTransitlandService, MAX_LICENSE_FEEDS, SERVER_TTL_MS } from './service';
+import {
+  createTransitlandService,
+  MAX_AREA_PAGES,
+  MAX_LICENSE_FEEDS,
+  SERVER_TTL_MS,
+} from './service';
 import { fixture, networkFailure, urlOf } from './test-fixtures';
 
 const BVG = 'o-u33d-berlinerverkehrsbetriebe';
@@ -16,7 +22,12 @@ const VBB = 'f-u3-günterangergüterverkehrsgmbh~coomnibusvermietungkg~fritzbeh'
  */
 function setup(
   answer: (url: URL) => unknown,
-  options: { maxPages?: number; budget?: UpstreamBudget; now?: () => number } = {},
+  options: {
+    maxPages?: number;
+    budget?: UpstreamBudget;
+    now?: () => number;
+    allowBods?: boolean;
+  } = {},
 ) {
   const logs: string[] = [];
   const fetchMock = vi.fn<typeof fetch>((input) => {
@@ -256,5 +267,109 @@ describe('the upstream budget', () => {
     expect(routes.length).toBeGreaterThan(100);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(calledUrl(fetchMock, 1).searchParams.has('after')).toBe(true);
+  });
+});
+
+const berlinArea = () => operatorsEnvelope.parse(fixture('operatorsBerlinArea'));
+
+describe('listAreaSystems', () => {
+  const MITTE: Bbox = [13.35, 52.49, 13.45, 52.54];
+  const FLIXBUS_BODS = 'o-gc-flixbus';
+
+  it('asks for the operators in the box once, and caches the answer for a day', async () => {
+    let time = 0;
+    const { service, fetchMock } = setup(() => fixture('operatorsBerlinArea'), {
+      now: () => time,
+    });
+    const first = await service.listAreaSystems(MITTE);
+    expect(first[0]?.shortName).toBe('BVG');
+    expect(path(calledUrl(fetchMock, 0))).toBe('operators');
+    expect(Object.fromEntries(calledUrl(fetchMock, 0).searchParams)).toEqual({
+      bbox: '13.35,52.49,13.45,52.54',
+      limit: '100',
+    });
+    time += SERVER_TTL_MS.area - 1;
+    expect(await service.listAreaSystems([13.35, 52.49, 13.45, 52.54])).toBe(first);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    time += 2;
+    await service.listAreaSystems(MITTE);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('hides BODS-only operators, like searchNetworks, unless allowBods', async () => {
+    const hidden = setup(() => fixture('operatorsBerlinArea'));
+    const ids = (await hidden.service.listAreaSystems(MITTE)).map((s) => s.id);
+    expect(ids).toHaveLength(9);
+    expect(ids).not.toContain(FLIXBUS_BODS);
+    // FlixBus-de comes from DELFI, not BODS: it stays.
+    expect(ids).toContain('o-u-flixbus~de');
+
+    const shown = setup(() => fixture('operatorsBerlinArea'), { allowBods: true });
+    expect((await shown.service.listAreaSystems(MITTE)).map((s) => s.id)).toContain(FLIXBUS_BODS);
+  });
+
+  it(`pages through meta.after, at most ${MAX_AREA_PAGES} pages`, async () => {
+    const { operators } = berlinArea();
+    const { service, fetchMock, logs } = setup((url) => {
+      const after = Number(url.searchParams.get('after') ?? 0);
+      return { operators: [operators[after]], meta: { after: after + 1 } };
+    });
+    const systems = await service.listAreaSystems(MITTE);
+    expect(fetchMock).toHaveBeenCalledTimes(MAX_AREA_PAGES);
+    expect(systems.map((s) => s.shortName ?? s.name)).toEqual([
+      'BVG',
+      'S-Bahn Berlin',
+      'DB Regio Bus Ost GmbH1',
+    ]);
+    expect(calledUrl(fetchMock, 2).searchParams.get('after')).toBe('2');
+    expect(logs).toEqual([`area: stopped after ${MAX_AREA_PAGES} pages`]);
+  });
+
+  it('stops at an empty page', async () => {
+    const { service, fetchMock } = setup((url) =>
+      url.searchParams.has('after')
+        ? { operators: [], meta: { after: 9 } }
+        : { ...berlinArea(), meta: { after: 5 } },
+    );
+    expect(await service.listAreaSystems(MITTE)).toHaveLength(9);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('charges every page to the budget, and keeps no list cut short by it', async () => {
+    const { service, fetchMock } = setup(
+      (url) =>
+        url.searchParams.has('after')
+          ? fixture('operatorsBerlinArea')
+          : { operators: [], meta: null },
+      { budget: budget(1) },
+    );
+    const { service: paged, fetchMock: pagedFetch } = setup(
+      (url) =>
+        url.searchParams.has('after')
+          ? fixture('operatorsBerlinArea')
+          : { ...berlinArea(), meta: { after: 1 } },
+      { budget: budget(1) },
+    );
+    // An empty first page: done after one call.
+    expect(await service.listAreaSystems(MITTE, { client: 'a' })).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // Two pages and one token: page 2 is refused, and nothing is kept.
+    expect((await networkFailure(paged.listAreaSystems(MITTE, { client: 'a' }))).code).toBe(
+      'rate-limited',
+    );
+    expect(pagedFetch).toHaveBeenCalledTimes(1);
+    // A caller with no per-client limit reads both pages again.
+    expect(await paged.listAreaSystems(MITTE, { client: null })).toHaveLength(9);
+    expect(pagedFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('answers "upstream" for an answer it cannot read, and asks again next time', async () => {
+    let calls = 0;
+    const { service, fetchMock } = setup(() =>
+      ++calls === 1 ? { operators: 'junk' } : fixture('operatorsBerlinArea'),
+    );
+    expect((await networkFailure(service.listAreaSystems(MITTE))).code).toBe('upstream');
+    expect(await service.listAreaSystems(MITTE)).toHaveLength(9);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

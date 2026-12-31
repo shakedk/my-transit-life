@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { NetworkSummary, RouteSummary } from '@/domain/network';
+import { PLACES_ATTRIBUTION, type AreaSystem, type Bbox, type Place } from '@/domain/area';
+import { NetworkError, type NetworkSummary, type RouteSummary } from '@/domain/network';
 import { createAppProvider, LIVE_OFF_NOTICE, UNREACHABLE_NOTICE } from './app-provider';
 import { createLiveProvider } from './live-provider';
+import { SAMPLE_PLACES } from './sample-provider';
 import { BVG_SAMPLE, diskSampleProvider, requestUrl } from './test-samples';
 
 const BVG = 'o-u33d-berlinerverkehrsbetriebe';
@@ -194,5 +196,123 @@ describe('app provider: route cities', () => {
     const samples = await provider.listRoutes(BVG_SAMPLE);
     expect(samples).toHaveLength(24);
     expect(samples.some((r) => 'city' in r || 'endpoints' in r)).toBe(false);
+  });
+});
+
+const MITTE: Bbox = [13.35, 52.49, 13.45, 52.54];
+const livePlace: Place = {
+  name: 'Kreuzberg',
+  detail: 'Neighbourhood · Berlin, Germany',
+  kind: 'neighbourhood',
+  center: [13.4, 52.5],
+  bbox: null,
+};
+const liveSystem: AreaSystem = {
+  source: 'transitland',
+  id: BVG,
+  name: 'Berliner Verkehrsbetriebe',
+  shortName: 'BVG',
+  modes: ['subway'],
+  scope: 'local',
+  place: 'Berlin, Germany',
+};
+
+const placesAndArea: Api = (path) => {
+  if (path === '/api/places') {
+    return Response.json({ places: [livePlace], attribution: PLACES_ATTRIBUTION });
+  }
+  if (path === '/api/area') return Response.json({ systems: [liveSystem] });
+  return withKey(path, new URL(path, 'http://app'));
+};
+
+async function rejection(promise: Promise<unknown>): Promise<unknown> {
+  return promise.then(
+    () => null,
+    (error: unknown) => error,
+  );
+}
+
+describe('app provider: place search', () => {
+  it('answers Geoapify places with their credit', async () => {
+    const { provider } = setup(placesAndArea);
+    expect(await provider.searchPlaces('kreuzberg')).toEqual({
+      places: [livePlace],
+      attribution: PLACES_ATTRIBUTION,
+      notice: null,
+    });
+  });
+
+  it("falls back to the samples' cities with the server's reason", async () => {
+    const { provider } = setup(noKey);
+    expect(await provider.searchPlaces('Berl')).toEqual({
+      places: [SAMPLE_PLACES[0]],
+      attribution: null,
+      notice: 'No key.',
+    });
+  });
+
+  it('asks nothing under 2 characters, and passes on a refused search', async () => {
+    const { provider, fetchMock } = setup(placesAndArea);
+    expect(await provider.searchPlaces(' b ')).toEqual({
+      places: [],
+      attribution: null,
+      notice: null,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    const error = await rejection(provider.searchPlaces('x'.repeat(81)));
+    expect(error).toBeInstanceOf(NetworkError);
+  });
+
+  it('passes an abort through instead of falling back', async () => {
+    const live = createLiveProvider({
+      fetch: (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('aborted', 'AbortError'));
+          });
+        }),
+    });
+    const provider = createAppProvider(live, diskSampleProvider());
+    const controller = new AbortController();
+    const pending = rejection(provider.searchPlaces('berlin', { signal: controller.signal }));
+    controller.abort();
+    expect(await pending).toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('app provider: systems in an area', () => {
+  it('answers the live systems only when live data is on', async () => {
+    const { provider } = setup(placesAndArea);
+    expect(await provider.getAreaSystems(MITTE)).toEqual({ systems: [liveSystem], notice: null });
+  });
+
+  it('answers the sample networks in the area when the server has no key', async () => {
+    const { provider } = setup(noKey);
+    const result = await provider.getAreaSystems(MITTE);
+    expect(result.systems.map((s) => [s.id, s.source])).toEqual([[BVG_SAMPLE, 'sample']]);
+    expect(result.notice).toBe(LIVE_OFF_NOTICE);
+  });
+
+  it('answers the samples with a notice when the live call fails or the server is unreachable', async () => {
+    const failing = setup((path, url) =>
+      path === '/api/area'
+        ? Response.json({ error: { code: 'upstream', message: 'Busy.' } }, { status: 502 })
+        : placesAndArea(path, url),
+    );
+    const result = await failing.provider.getAreaSystems(MITTE);
+    expect(result.systems.map((s) => s.id)).toEqual([BVG_SAMPLE]);
+    expect(result.notice).toBe('Busy. Showing the sample networks only.');
+
+    const down = setup(() => new Response('down', { status: 500 }));
+    expect((await down.provider.getAreaSystems(MITTE)).notice).toBe(UNREACHABLE_NOTICE);
+  });
+
+  it('refuses a too big area, live or not', async () => {
+    for (const api of [placesAndArea, noKey]) {
+      const { provider } = setup(api);
+      // oxlint-disable-next-line no-await-in-loop -- one after the other
+      const error = await rejection(provider.getAreaSystems([13, 52, 15, 53]));
+      expect(error).toMatchObject({ code: 'invalid-input' });
+    }
   });
 });
