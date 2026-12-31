@@ -182,7 +182,8 @@ describe('listRoutes', () => {
     const second = calledUrl(fetchMock, 1);
     expect(second.searchParams.get('after')).toBe('174089380');
     expect(second.searchParams.get('operator_onestop_id')).toBe(BVG);
-    expect(second.searchParams.get('limit')).toBe('100');
+    expect(second.searchParams.get('limit')).toBe('1000');
+    expect(second.searchParams.has('bbox')).toBe(false);
     expect(routes.length).toBeGreaterThan(100);
     expect(routes.every((r) => r.networkId === BVG)).toBe(true);
     await service.listRoutes(BVG);
@@ -202,6 +203,23 @@ describe('listRoutes', () => {
     await endless.service.listRoutes(BVG);
     expect(endless.fetchMock).toHaveBeenCalledTimes(3);
     expect(endless.logs).toContain('routes: stopped after 3 pages');
+  });
+
+  it('asks for the routes in an area only, and keeps each area apart in the cache', async () => {
+    const { service, fetchMock } = setup(() => fixture('routesLastPage'));
+    const telAviv: Bbox = [34.74, 32.03, 34.82, 32.12];
+    const area = await service.listRoutes(BVG, undefined, telAviv);
+    const first = calledUrl(fetchMock, 0);
+    expect(first.searchParams.get('bbox')).toBe('34.74,32.03,34.82,32.12');
+    expect(first.searchParams.get('operator_onestop_id')).toBe(BVG);
+    expect(area.length).toBeGreaterThan(0);
+    // The same area again: cached. Another area, or none: a new question.
+    await service.listRoutes(BVG, undefined, telAviv);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await service.listRoutes(BVG, undefined, [34.7, 32, 34.9, 32.2]);
+    await service.listRoutes(BVG);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(calledUrl(fetchMock, 2).searchParams.has('bbox')).toBe(false);
   });
 
   it('returns an empty list for a network without routes', async () => {

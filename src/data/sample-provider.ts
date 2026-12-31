@@ -239,6 +239,7 @@ export function createSampleProvider(load: SampleLoader = fetchSampleFile): Samp
       );
     },
 
+    // Sample networks are one city each: the area changes nothing.
     listRoutes(networkId, options): Promise<RouteSummary[]> {
       return abortable(
         loadNetwork(networkId).then((routes) => [...routes.values()].map((r) => r.route)),

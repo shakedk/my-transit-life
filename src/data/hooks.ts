@@ -7,7 +7,8 @@
 //   useNetworks(search)     networks for a search (debounced); `notice` says when live data is off
 //   useNetwork(networkId)   one network with its full license credit (for poster.networks)
 //   useRoutes(networkId)    a network's routes, sorted for display, with their cities if known
-//   useRouteLists(ids)      the routes of several networks at once; one that fails is listed
+//   useRouteLists(ids, area) the routes of several networks at once (in an area, when given);
+//                           one that fails is listed
 //                           in `failed`, the others still show
 //   useStops(routeId)       a route's stops in order along it
 //   useLiveStatus()         'checking' | 'available' | 'unavailable' | 'unreachable'
@@ -25,6 +26,7 @@ import {
   parseNear,
   roundNear,
   formatBbox,
+  parseBboxKey,
   roundBboxOutward,
   type AreaSystem,
   type Bbox,
@@ -177,15 +179,18 @@ export interface RouteLists {
  */
 export function useRouteLists(
   networkIds: readonly string[],
-  options: HookOptions = {},
+  options: HookOptions & { area?: Bbox | null | undefined } = {},
 ): AsyncState<RouteLists> {
   const provider = options.provider ?? getNetworkProvider();
   const ids = [...new Set(networkIds)].toSorted().join(' ');
+  // Rounded to the server's grid: a tiny map move asks nothing new.
+  const areaKey = options.area ? formatBbox(roundBboxOutward(options.area)) : null;
   const load = useCallback(
     async (signal: AbortSignal): Promise<Loaded<RouteLists>> => {
       const wanted = ids.split(' ');
+      const area = areaKey ? parseBboxKey(areaKey) : undefined;
       const settled = await Promise.allSettled(
-        wanted.map((id) => provider.listRoutes(id, { signal })),
+        wanted.map((id) => provider.listRoutes(id, { signal, area })),
       );
       if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
       const lists = new Map<string, ListedRoute[]>();
@@ -202,9 +207,9 @@ export function useRouteLists(
       if (lists.size === 0) throw firstError;
       return { data: { lists, failed } };
     },
-    [provider, ids],
+    [provider, ids, areaKey],
   );
-  return useAsync(attempt(ids === '' ? null : ids, options.retry), load);
+  return useAsync(attempt(ids === '' ? null : `${ids}|${areaKey ?? ''}`, options.retry), load);
 }
 
 /** A route's stops in order along it, or idle while `routeId` is null. */

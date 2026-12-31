@@ -7,6 +7,7 @@
 // The API routes return exactly these shapes, and the browser checks them with these schemas.
 
 import { z } from 'zod';
+import type { Bbox } from './area';
 import { hexColorSchema, lonLatSchema, multiLineStringSchema } from './geo';
 import {
   networkIdSchema,
@@ -170,6 +171,14 @@ export interface CallOptions {
   signal?: AbortSignal;
 }
 
+export interface RouteListOptions extends CallOptions {
+  /**
+   * Only the routes that run in this area (`west,south,east,north`). Without it, every route of
+   * the network: a national operator (Egged) has thousands.
+   */
+  area?: Bbox | undefined;
+}
+
 /**
  * A source of network data. Every method validates its input (ids are Onestop ids) and throws a
  * NetworkError on failure. Results are already checked against the schemas above.
@@ -179,10 +188,11 @@ export interface NetworkProvider {
   /** Networks whose name matches `search` (case-insensitive). An empty search lists featured ones. */
   listNetworks(search: string, options?: CallOptions): Promise<NetworkSummary[]>;
   /**
-   * Every route of a network, sorted for display (by mode, then short name), duplicates merged.
-   * Colors are often null in feeds: the editor assigns a palette color then.
+   * Every route of a network (in `options.area` only, when given), sorted for display (by mode,
+   * then short name), duplicates merged. Colors are often null in feeds: the editor assigns a
+   * palette color then.
    */
-  listRoutes(networkId: string, options?: CallOptions): Promise<RouteSummary[]>;
+  listRoutes(networkId: string, options?: RouteListOptions): Promise<RouteSummary[]>;
   /** A route's geometry. */
   getRouteGeometry(routeId: string, options?: CallOptions): Promise<RouteGeometry>;
   /**

@@ -17,6 +17,7 @@ import type { AreaSystem, Bbox, Place } from '@/domain/area';
 import {
   NetworkError,
   type CallOptions,
+  type RouteListOptions,
   type NetworkProvider,
   type NetworkSummary,
 } from '@/domain/network';
@@ -61,7 +62,7 @@ export interface AppNetworkProvider extends NetworkProvider {
    * A network's routes in display order, each with its city and end stops when its name has
    * them (route-city.ts; Israeli feeds). Live and sample routes alike.
    */
-  listRoutes(networkId: string, options?: CallOptions): Promise<ListedRoute[]>;
+  listRoutes(networkId: string, options?: RouteListOptions): Promise<ListedRoute[]>;
   /** Live and sample networks for `search`, with a notice when live data was not used. */
   searchNetworks(search: string, options?: CallOptions): Promise<NetworkSearchResult>;
   /**

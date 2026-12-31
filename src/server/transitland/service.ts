@@ -7,8 +7,10 @@
 // Upstream calls per question (cached afterwards):
 //   searchNetworks   1   /operators?search=
 //   getNetwork       1 + one per GTFS feed (licenses; each cached a day)
-//   listRoutes       one per 100 route records (BVG: 6 pages); each page is cached on its own
-//                    for an hour, so a list cut short by the budget resumes where it stopped
+//   listRoutes       one per 1,000 route records (BVG: 1 page); each page is cached on its own
+//                    for an hour, so a list cut short by the budget resumes where it stopped.
+//                    With an area, only the routes that run in it (national operators, such as
+//                    Egged with 1,400 routes, list about 200 in Tel Aviv)
 //   getRouteGeometry + listStops   1 together: /routes/{id} has both the shape and the stops
 //   listAreaSystems  one per 100 operators in the box (/operators?bbox=), at most MAX_AREA_PAGES
 
@@ -82,10 +84,12 @@ export const SERVER_CACHE_BYTES = {
   area: 4 * MB,
 } as const;
 
-/** Route records per page (Transitland's maximum). */
+/** Operator records per page. */
 export const PAGE_SIZE = 100;
-/** Most pages read for one operator: 2,500 route records, far above any real city. */
-export const DEFAULT_MAX_PAGES = 25;
+/** Route records per page (Transitland's maximum for /routes: 1,000). */
+export const ROUTE_PAGE_SIZE = 1000;
+/** Most pages read for one operator: 5,000 route records, far above any real city. */
+export const DEFAULT_MAX_PAGES = 5;
 /** Most pages of operators read for one area: 300 operators, far above any real city. */
 export const MAX_AREA_PAGES = 3;
 /** Most feeds whose license we read for one network. */
@@ -110,7 +114,11 @@ export interface TransitlandService {
   searchNetworks(search: string, call?: UpstreamCall): Promise<NetworkSummary[]>;
   /** One network, with the attribution its feeds' licenses ask for. */
   getNetwork(networkId: string, call?: UpstreamCall): Promise<NetworkDetail>;
-  listRoutes(networkId: string, call?: UpstreamCall): Promise<RouteSummary[]>;
+  /**
+   * The routes of a network; with `area` (already checked and rounded: see roundBboxOutward),
+   * only the routes that run in it.
+   */
+  listRoutes(networkId: string, call?: UpstreamCall, area?: Bbox): Promise<RouteSummary[]>;
   getRouteGeometry(routeId: string, call?: UpstreamCall): Promise<RouteGeometry>;
   listStops(routeId: string, call?: UpstreamCall): Promise<StopSummary[]>;
   /**
@@ -211,10 +219,15 @@ export function createTransitlandService(options: TransitlandServiceOptions): Tr
   function routePage(
     call: UpstreamCall,
     networkId: string,
+    area: string | null,
     after: number | undefined,
   ): Promise<RoutePage> {
-    return routePages.get(`${networkId} ${after ?? 'first'}`, async () => {
-      const params: UpstreamParams = { operator_onestop_id: networkId, limit: String(PAGE_SIZE) };
+    return routePages.get(`${networkId} ${area ?? 'all'} ${after ?? 'first'}`, async () => {
+      const params: UpstreamParams = {
+        operator_onestop_id: networkId,
+        limit: String(ROUTE_PAGE_SIZE),
+      };
+      if (area) params.bbox = area;
       if (after !== undefined) params.after = String(after);
       const body = routesEnvelope.safeParse(await upstream(call, 'routes', params));
       if (!body.success) throw unreadable();
@@ -224,13 +237,17 @@ export function createTransitlandService(options: TransitlandServiceOptions): Tr
     });
   }
 
-  async function allRoutePages(call: UpstreamCall, networkId: string): Promise<RawRoute[]> {
+  async function allRoutePages(
+    call: UpstreamCall,
+    networkId: string,
+    area: string | null,
+  ): Promise<RawRoute[]> {
     const records: RawRoute[] = [];
     let after: number | undefined;
     for (let page = 0; page < maxPages; page++) {
       // Each page needs the cursor from the one before, so they can't run in parallel.
       // oxlint-disable-next-line no-await-in-loop
-      const { routes, next } = await routePage(call, networkId, after);
+      const { routes, next } = await routePage(call, networkId, area, after);
       records.push(...routes);
       if (next === null || next === after) return records;
       after = next;
@@ -324,9 +341,10 @@ export function createTransitlandService(options: TransitlandServiceOptions): Tr
       return networks.get(networkId, () => network(call, networkId));
     },
 
-    listRoutes(networkId, call = NOBODY) {
-      return routeLists.get(networkId, async () => {
-        const records = await allRoutePages(call, networkId);
+    listRoutes(networkId, call = NOBODY, area) {
+      const box = area ? formatBbox(area) : null;
+      return routeLists.get(`${networkId} ${box ?? 'all'}`, async () => {
+        const records = await allRoutePages(call, networkId, box);
         const shown = allowBods ? records : records.filter((r) => !isBodsRoute(r));
         if (records.length > 0 && shown.length === 0) throw bodsHidden('network');
         return normalizeRoutes(shown, networkId);

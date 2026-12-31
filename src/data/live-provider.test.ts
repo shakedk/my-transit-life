@@ -148,6 +148,19 @@ describe('live provider: answers', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('asks for an area rounded to the grid, and keeps each area apart', async () => {
+    const { provider, fetchMock } = setup(() => Response.json({ routes: [route] }));
+    await provider.listRoutes(BVG, { area: [34.741, 32.031, 34.819, 32.119] });
+    // A tiny move inside the same grid cells: no new request.
+    await provider.listRoutes(BVG, { area: [34.742, 32.032, 34.818, 32.118] });
+    await provider.listRoutes(BVG);
+    const urls = fetchMock.mock.calls.map(([input]) => requestUrl(input));
+    expect(urls).toEqual([
+      `/api/routes?network=${BVG}&bbox=34.74%2C32.03%2C34.82%2C32.12`,
+      `/api/routes?network=${BVG}`,
+    ]);
+  });
+
   it('refuses answers that break the contract, or are for another route', async () => {
     const wrong = setup(() => Response.json({ routes: [{ id: 'x y' }] }));
     expect((await failure(wrong.provider.listRoutes(BVG))).code).toBe('upstream');

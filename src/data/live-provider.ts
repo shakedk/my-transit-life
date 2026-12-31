@@ -321,15 +321,18 @@ export function createLiveProvider(settings: LiveProviderOptions = {}): LiveProv
 
     async listRoutes(networkId, options) {
       checkNetworkId(networkId);
-      const cached = routeLists.get(networkId);
+      // The area on the server's grid: nearby views share one entry here and on the server.
+      const area = options?.area ? formatBbox(roundBboxOutward(options.area)) : null;
+      const key = `${networkId} ${area ?? 'all'}`;
+      const cached = routeLists.get(key);
       if (cached) return cached;
       const { data, bytes } = await get(
         '/api/routes',
-        { network: networkId },
+        area ? { network: networkId, bbox: area } : { network: networkId },
         routeListSchema,
         options?.signal,
       );
-      return routeLists.set(networkId, data.routes, bytes);
+      return routeLists.set(key, data.routes, bytes);
     },
 
     async getRouteGeometry(routeId, options) {
