@@ -8,6 +8,7 @@ import {
   toDeckViewState,
   unproject,
   unwrapLongitudes,
+  viewBounds,
 } from './view';
 
 describe('poster view <-> deck view', () => {
@@ -193,5 +194,39 @@ describe('unwrapLongitudes', () => {
       [135, 0],
     ];
     expect(unwrapLongitudes(even)).toEqual(even);
+  });
+});
+
+describe('viewBounds', () => {
+  const box = { width: 900, height: 1200 };
+
+  it('is the box around what the map shows, centered on the view', () => {
+    const view = { center: [13.4, 52.5] as [number, number], zoom: 11, bearing: 0 };
+    const [west, south, east, north] = viewBounds(view, box);
+    expect((west + east) / 2).toBeCloseTo(13.4, 6);
+    // 900 units at zoom 11: 900 / (512 * 2^11) of the world's width.
+    expect(east - west).toBeCloseTo((900 / (512 * 2 ** 11)) * 360, 6);
+    expect(south).toBeLessThan(52.5);
+    expect(north).toBeGreaterThan(52.5);
+    // Fitting the box again gives the same view back.
+    const refit = fitView(
+      [
+        [west, south],
+        [east, north],
+      ],
+      box,
+      { padding: 0 },
+    );
+    expect(refit?.zoom).toBeCloseTo(11, 3);
+    expect(refit?.center[0]).toBeCloseTo(13.4, 5);
+  });
+
+  it('grows around a turned map', () => {
+    const view = { center: [13.4, 52.5] as [number, number], zoom: 11, bearing: 0 };
+    const [w0, s0, e0, n0] = viewBounds(view, box);
+    const [w1, s1, e1, n1] = viewBounds({ ...view, bearing: 30 }, box);
+    expect(e1 - w1).toBeGreaterThan(e0 - w0);
+    expect(n1 - s1).toBeLessThan(n0 - s0 + 1); // still a sane box
+    expect(s1).toBeLessThan(52.5);
   });
 });

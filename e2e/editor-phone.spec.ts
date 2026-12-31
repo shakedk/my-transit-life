@@ -129,7 +129,7 @@ test.describe('on a phone', () => {
   test('a tablet gets the whole editor, with no note', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 1024 });
     await page.goto('/editor?new=1&background=plain');
-    await expect(page.getByRole('heading', { name: 'Choose a network' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Where do you ride?' })).toBeVisible();
     await expect(page.getByTestId('phone-note')).toHaveCount(0);
   });
 });

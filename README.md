@@ -1,6 +1,6 @@
 # Transit Life
 
-Make a poster of your transit line, in the browser: pick a network, choose routes and stops,
+Make a poster of your transit line, in the browser: find your place, pick lines and stops,
 style the map, add stickers, and export a print-ready PNG or PDF from A4 to A0.
 
 This is v2, a rewrite (branch `v2`). Start with [docs/v2/BRIEF.md](docs/v2/BRIEF.md) and

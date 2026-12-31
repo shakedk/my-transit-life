@@ -129,6 +129,26 @@ Rules that follow from it:
 Picking a route (C) runs: `provider.getRouteGeometry(id)` and `provider.listStops(id)` →
 `toPosterRoute()` / `toPosterStops()` (A) → `update()` in the store (C) → `PosterView` redraws (B).
 
+### Editor steps
+
+The editor has five steps: **Place → Lines → Stops → Style → Stickers** (`src/editor/ui-store.ts`
+`STEPS`; the rail and panel are in `src/editor/Editor.tsx`).
+
+- **Place** (`steps/PlaceStep.tsx`): "Find a place" (`steps/PlaceSearch.tsx`, an ARIA combobox on
+  `usePlaces`, with Geoapify's credit) moves the poster's own map to the place (`framePlace`).
+  The map's frame is the search area (`src/editor/area.ts`: `viewBounds` of the layout's map box,
+  cut to 1° for `/api/area`). "Transit in this area" lists `useAreaSystems` by mode
+  (`src/editor/lines.ts`); long-distance systems are folded. The area is searched only when a
+  place is picked or the user presses "Search this area" over the map (`canvas/PosterCanvas.tsx`).
+  "Search by operator name instead" shows `steps/OperatorSearch.tsx` (the old network search).
+- **Lines** (`steps/LinesStep.tsx`): one tab per mode of the area's systems and the poster's
+  own systems. A tab loads its systems' route lists (`useRouteLists`, cached per system) and
+  filters them in the browser. Adding a line loads it (`loadPosterRoute`), then adds its system
+  if needed (`addLineSystem`, at most 6) and the line in one undo step. "On the poster" lists every
+  line; a badge selects the line (color and details in the properties panel), × removes it.
+- The search area and the mode tab live in the UI store, per poster, for the page's life
+  (`src/editor/data/area-data.ts`). The poster schema does not store the place.
+
 ## 5. The contract in short (`src/domain`)
 
 - **Poster** (`poster.ts`): `schemaVersion: 4`, id/name/dates, `networks` (up to 6, each with
@@ -235,7 +255,7 @@ props/params). Placeholders compile today, so every branch builds from the start
     `redo`, `canUndo`, `canRedo`)
 - **Builds:**
   - The app shell: accessible labels, keyboard focus, contrast.
-  - Network, route and stop pickers on A's hooks and provider. Their placeholders return nothing
+  - Place, line and stop pickers on A's hooks and provider (see "Editor steps" in section 4). Their placeholders return nothing
     until A merges: build against the types, and test with posters you build in the test.
   - Style panel: basemap (`basemapChoices`), layout, paper, orientation, palette, fonts
     (`FONTS`), title and subtitle, line and dot styles.

@@ -13,6 +13,7 @@ import { groundToScreen, nearestOnLine } from '@/map/geo-math';
 import { labelSide } from '@/map/labels';
 import { fitView, type FitDecoration, type OffsetBox, type Padding } from '@/map/view';
 import { resolveBox } from './compute-frame';
+import type { Rect } from './layout-spec';
 import { layoutSpecFor } from './layouts';
 
 export interface FitOptions {
@@ -30,11 +31,16 @@ export interface FitOptions {
 /** A single stop (or a tiny route) still shows this much of its neighborhood, in meters. */
 const MIN_SPAN_METERS = 1200;
 
-/** The map box of the poster's layout, in poster units. */
-export function mapBox(poster: Poster, layoutId?: string): { width: number; height: number } {
+/** Where the layout puts the map on the poster, in poster units. */
+export function mapRect(poster: Poster, layoutId?: string): Rect {
   const size = posterUnits(poster.layout.paper, poster.layout.orientation);
   const spec = layoutSpecFor(layoutId ?? poster.layout.id);
-  const rect = resolveBox(spec.regions[poster.layout.orientation].map.box, size);
+  return resolveBox(spec.regions[poster.layout.orientation].map.box, size);
+}
+
+/** The map box of the poster's layout, in poster units. */
+export function mapBox(poster: Poster, layoutId?: string): { width: number; height: number } {
+  const rect = mapRect(poster, layoutId);
   return { width: rect.width, height: rect.height };
 }
 

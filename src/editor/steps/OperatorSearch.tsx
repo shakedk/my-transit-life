@@ -1,18 +1,24 @@
 'use client';
-// Step 1: pick the network (operator). The data layer's useNetworks debounces the search and
-// cancels stale requests; with an empty search it lists recent networks and the bundled sample
-// networks (no key needed), and its `notice` says when live data is off. A picked network is
-// loaded with getNetwork first, for the full credit its data's license asks for. Picking another
-// network adds it to the poster and keeps the routes already there (addNetwork: up to
-// POSTER_LIMITS.networks systems on one poster). The poster's text follows the network unless the
-// user wrote their own, and the map moves to the network's city as soon as one of its lines'
-// stops has loaded, if the poster has no routes yet (frameNetwork).
+// Search by operator name: the Place step's quiet "Search by operator name instead", for users who
+// know the system they want. The data layer's useNetworks debounces the search and cancels stale
+// requests; with an empty search it lists recent networks and the bundled sample networks (no key
+// needed), and its `notice` says when live data is off. A picked network is loaded with
+// getNetwork first, for the full credit its data's license asks for, and added to the poster
+// (addNetwork: up to POSTER_LIMITS.networks systems on one poster). The poster's text follows the
+// network unless the user wrote their own, and the map moves to the network's city as soon as one
+// of its lines' stops has loaded, if the poster has no routes yet (frameNetwork). Then the Lines
+// step opens on the network's first mode.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { errorMessage, useNetworks, type AsyncState } from '@/data/hooks';
 import type { AppNetworkProvider } from '@/data/provider';
 import type { LonLat } from '@/domain/geo';
-import type { NetworkSummary, RouteMode, RouteSummary } from '@/domain/network';
+import {
+  MODE_ORDER,
+  type NetworkSummary,
+  type RouteMode,
+  type RouteSummary,
+} from '@/domain/network';
 import { currentNetwork } from '@/domain/poster';
 import { addNetwork, addNetworkProblem, frameNetwork } from '../actions';
 import { useNetworkProvider } from '../data/network-data';
@@ -156,11 +162,16 @@ function allowed(next: NetworkSummary): boolean {
   return problem === null;
 }
 
-export function NetworkStep() {
+/** The first mode (in display order) of a network's routes, or null. */
+function firstMode(routes: readonly RouteSummary[]): RouteMode | null {
+  return MODE_ORDER.find((mode) => routes.some((r) => r.mode === mode)) ?? null;
+}
+
+export function OperatorSearch() {
   const network = useEditorStore((s) => currentNetwork(s.poster));
-  const networks = useEditorStore((s) => s.poster.networks);
   const update = useEditorStore((s) => s.update);
   const setStep = useUiStore((s) => s.setStep);
+  const setLinesMode = useUiStore((s) => s.setLinesMode);
   const [search, setSearch] = useState('');
   const [retry, setRetry] = useState(0);
   const [recent, setRecent] = useState<NetworkSummary[]>([]);
@@ -216,16 +227,19 @@ export function NetworkStep() {
     setOpening(next.id);
     try {
       // Search results carry a generic credit: the poster gets the network's full one.
-      const [full, previous] = await Promise.all([
+      const [full, previous, routes] = await Promise.all([
         provider.getNetwork(next.id, { signal: request.signal }),
         currentSummary(request.signal),
+        // Cached by the provider: the Lines step lists them next.
+        provider.listRoutes(next.id, { signal: request.signal }).catch(() => []),
       ]);
       // Routes may have changed while it loaded.
       if (request.signal.aborted || !allowed(full)) return;
       update((p) => addNetwork(p, full, previous));
       frame(full);
       void rememberNetwork(full).then(setRecent);
-      setStep('routes');
+      setLinesMode(firstMode(routes));
+      setStep('lines');
     } catch (error) {
       if (!request.signal.aborted) {
         toast(`${next.name} could not be opened. ${errorMessage(error)}`, 'error');
@@ -239,7 +253,6 @@ export function NetworkStep() {
   };
 
   const pick = (next: NetworkSummary) => void choose(next);
-  const others = networks.filter((n) => n.id !== network?.id);
 
   const searching = search.trim().length > 0;
   const recentState: AsyncState<NetworkSummary[]> = { status: 'success', data: recent };
@@ -248,43 +261,11 @@ export function NetworkStep() {
 
   return (
     <>
-      {network ? (
-        <Section title="Current network">
-          <div className={styles.currentNetwork}>
-            <div className={styles.currentHead}>
-              <span className={styles.networkTitle}>{network.name}</span>
-              <SourceBadge network={network} />
-            </div>
-            {network.source === 'sample' ? (
-              <p className={styles.sampleNote}>
-                <Icon name="info" size={14} />
-                <span>
-                  A bundled sample, trimmed to a few routes. It works offline; search for the live
-                  network to get every route.
-                </span>
-              </p>
-            ) : null}
-            {network.attribution ? (
-              <p className={styles.attribution}>{network.attribution}</p>
-            ) : null}
-            {others.length > 0 ? (
-              <p className={styles.sampleNote} data-testid="other-networks">
-                <Icon name="info" size={14} />
-                <span>
-                  Also on this poster: {others.map((n) => n.name).join(', ')}. Pick one of them
-                  again to add more of its routes.
-                </span>
-              </p>
-            ) : null}
-          </div>
-        </Section>
-      ) : null}
-
-      <Section title="Find a network">
+      <Section title="Find an operator">
         <div className={styles.searchBox}>
           <Icon name="search" size={16} className={styles.searchIcon} />
           <label htmlFor={searchId} className={styles.visuallyHidden}>
-            Search networks
+            Search operators
           </label>
           <input
             id={searchId}

@@ -1,25 +1,26 @@
-// Picking networks in the editor (plain background): the map moves to the network's city, the
-// poster's text follows the network unless the user wrote their own, a second network keeps the
-// first one's routes (one poster, several systems, both credited), and the route list shows each
-// route in the color it has on the poster. The one bundled sample is
+// Adding systems by operator name (the Place step's "Search by operator name instead"; plain
+// background): the map moves to the network's city, the poster's text follows the network unless
+// the user wrote their own, a second network keeps the first one's lines (one poster, several
+// systems, both credited), and the line list shows each line in the color it has on the poster.
+// The one bundled sample is
 // Berlin, so the other network is a live one: our /api answers are stubbed in the page (a tiny
 // made-up Bakerloo line), which also checks that a live network (here London) still works.
 import type { Page } from '@playwright/test';
+import { addLines, step } from './editor-steps';
 import { expect, test } from './fixtures';
 
-const step = (page: Page, n: number) =>
-  page.getByRole('button', { name: new RegExp(`^Step ${n}:`) });
-
-/** Picks a network: a bundled sample from its list, or a live one by searching for it. */
+/** Picks a network by operator: a bundled sample from its list, or a live one by searching. */
 async function pick(page: Page, name: RegExp, search?: string) {
   await step(page, 1).click();
+  const byOperator = page.getByRole('button', { name: 'Search by operator name instead' });
+  if ((await byOperator.getAttribute('aria-expanded')) !== 'true') await byOperator.click();
   let list = page.getByTestId('sample-networks');
   if (search) {
-    await page.getByRole('searchbox', { name: 'Search networks' }).fill(search);
+    await page.getByRole('searchbox', { name: 'Search operators' }).fill(search);
     list = page.getByTestId('search-results');
   }
   await list.getByRole('button', { name }).click();
-  await expect(page.getByRole('heading', { name: 'Pick routes' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pick your lines' })).toBeVisible();
 }
 
 const LIVE_ID = 'o-gcpv-londonundergroundtfl';
@@ -116,20 +117,24 @@ test('a picked network frames its city, and the text follows the network', async
   await expect(subtitle).toHaveValue('London Underground (TfL)');
 });
 
-test('the route list shows the color a route has on the poster', async ({ page }) => {
+test('the line list shows the color a line has on the poster', async ({ page }) => {
   await page.goto('/editor?new=1&background=plain');
   await pick(page, /Berliner Verkehrsbetriebe/);
-  const list = page.getByRole('list', { name: 'Routes of Berliner Verkehrsbetriebe' });
+  await page.getByRole('tab', { name: 'Tram' }).click();
+  const add = page.getByRole('button', { name: 'Add M1', exact: true });
+  const m1 = page
+    .getByRole('list', { name: 'Tram lines' })
+    .getByRole('listitem')
+    .filter({ has: add });
   // Trams have no color in the feed: no made-up badge color before one is picked.
-  const m1 = list.getByRole('listitem').filter({ hasText: /Tram M1$/ });
   const badge = m1.getByText('M1', { exact: true });
   await expect(badge).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await m1.getByRole('checkbox').click();
-  await expect(m1.getByRole('checkbox')).toBeChecked({ timeout: 15_000 });
+  await add.click();
+  await expect(add).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
   const onPoster = page
-    .getByRole('list', { name: 'Routes on this poster' })
+    .getByRole('list', { name: 'On the poster', exact: true })
     .getByText('M1', { exact: true })
-    .first(); // the badge (then the row's title)
+    .first(); // the badge
   const color = await onPoster.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(color).not.toBe('rgb(255, 255, 255)');
   await expect(badge).toHaveCSS('background-color', color);
@@ -141,27 +146,21 @@ test('a second network keeps the routes of the first, and both are credited', as
   const poster = page.getByTestId('poster-view');
 
   await pick(page, /London Underground/, 'London');
-  const bakerloo = page.getByRole('list', { name: /^Routes of London/ }).getByRole('checkbox');
-  await bakerloo.first().click();
-  await expect(bakerloo.first()).toBeChecked({ timeout: 15_000 });
+  const bakerloo = page.getByRole('button', { name: 'Add Bakerloo', exact: true });
+  await bakerloo.click();
+  await expect(bakerloo).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
 
   await pick(page, /Berliner Verkehrsbetriebe/);
   await expect(page.getByRole('banner')).toContainText(
     'London Underground (TfL) + Berliner Verkehrsbetriebe',
   );
-  const onPoster = page.getByRole('list', { name: 'Routes on this poster' });
+  const onPoster = page.getByRole('list', { name: 'On the poster', exact: true });
   await expect(onPoster).toContainText('Bakerloo');
   // Only London has routes: only its credit is on the poster.
   await expect(poster).toContainText('Test data. Via Transitland (transit.land/terms).');
   await expect(poster).not.toContainText('DELFI');
 
-  const u2 = page
-    .getByRole('list', { name: 'Routes of Berliner Verkehrsbetriebe' })
-    .getByRole('listitem')
-    .filter({ hasText: /^U2/ })
-    .getByRole('checkbox');
-  await u2.click();
-  await expect(u2).toBeChecked({ timeout: 15_000 });
+  await addLines(page, ['U2']);
   await expect(onPoster).toContainText('Bakerloo');
   // Each credit once; the Transitland credit once, at the end (networkCredit).
   await expect(poster).toContainText('Test data. · ');

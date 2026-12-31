@@ -4,6 +4,7 @@
 // old view. Sample Berlin U-Bahn, plain background, no network.
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
+import { addLines } from './editor-steps';
 import { expect, test } from './fixtures';
 
 /** Where `[r, g, b]` pixels sit inside `area` of a PNG, as fractions of the whole image. */
@@ -52,18 +53,7 @@ const U7: [number, number, number] = [0x00, 0x99, 0xd6];
 test('the print keeps the zoom and pan set in the editor', async ({ page }) => {
   test.setTimeout(150_000);
   await page.goto('/editor?new=1&background=plain');
-  await page
-    .getByTestId('sample-networks')
-    .getByRole('button', { name: /Berliner Verkehrsbetriebe/ })
-    .click();
-  const routes = page.getByRole('list', { name: 'Routes of Berliner Verkehrsbetriebe' });
-  for (const name of ['U2', 'U6', 'U7']) {
-    const box = routes.getByRole('checkbox', { name: new RegExp(`Metro ${name}$`) });
-    // oxlint-disable-next-line no-await-in-loop -- one route at a time, as a person ticks them
-    await box.click();
-    // oxlint-disable-next-line no-await-in-loop -- see above
-    await expect(box).toBeChecked({ timeout: 15_000 });
-  }
+  await addLines(page, ['U2', 'U6', 'U7']);
   const view = page.getByTestId('poster-view');
   const facts = view.getByText(/\d+ LINES · /i);
   await expect(facts).toBeVisible();

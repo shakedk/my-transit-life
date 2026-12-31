@@ -10,6 +10,10 @@
 // still show and drag every label; when the map reports labels too small to read, it says so and
 // offers to zoom in. When the other paper orientation would print the routes notably larger, a
 // quiet hint offers to switch (one click, one undo step).
+//
+// In the Place step the poster's map is the search area: after a pan or zoom, a "Search this
+// area" pill over the map asks again (never on its own: each area costs a call), and the first
+// time a hint says how it works.
 
 import {
   useCallback,
@@ -25,6 +29,7 @@ import type { LonLat } from '@/domain/geo';
 import { paperMm, posterUnits } from '@/domain/paper';
 import type { PosterView as MapView, Poster, Sticker, StopLabel } from '@/domain/poster';
 import { MIN_LABEL_PX } from '@/map/labels';
+import { mapRect } from '@/poster/fit';
 import {
   PosterView,
   suggestOrientation,
@@ -42,6 +47,8 @@ import {
   setView,
   updateSticker,
 } from '../actions';
+import { areaMoved } from '../area';
+import { searchThisArea, useSearchArea } from '../data/area-data';
 import { useEditorStore } from '../store';
 import { labelSpots, screenLanes, useUiStore, ZOOM_STEPS } from '../ui-store';
 import { Group } from '../ui/controls';
@@ -73,6 +80,48 @@ function statusNote(status: MapStatus | null): string | null {
     return `${n} label${n === 1 ? '' : 's'} hidden where ${n === 1 ? 'it' : 'they'} would overlap`;
   }
   return null;
+}
+
+/**
+ * Over the poster's map in the Place step: "Search this area" once the map moved since the last
+ * search, and the first time a hint that the map is the search area.
+ */
+function AreaOverlay({ poster }: { poster: Poster }) {
+  const step = useUiStore((s) => s.step);
+  const hintDone = useUiStore((s) => s.areaHintDone);
+  const setHintDone = useUiStore((s) => s.setAreaHintDone);
+  const area = useSearchArea();
+  const moved = areaMoved(area, poster.view);
+  // The hint has done its job once the user moved the map.
+  useEffect(() => {
+    if (moved && area?.bbox) setHintDone();
+  }, [moved, area?.bbox, setHintDone]);
+  if (step !== 'place') return null;
+  const hint = !hintDone && !moved && area?.bbox;
+  if (!moved && !hint) return null;
+  const units = posterUnits(poster.layout.paper, poster.layout.orientation);
+  const rect = mapRect(poster);
+  const box: CSSProperties = {
+    left: `${(rect.x / units.width) * 100}%`,
+    top: `${(rect.y / units.height) * 100}%`,
+    width: `${(rect.width / units.width) * 100}%`,
+    height: `${(rect.height / units.height) * 100}%`,
+  };
+  return (
+    <div className={styles.areaOverlay} style={box}>
+      {moved ? (
+        <button type="button" className={styles.areaPill} onClick={() => searchThisArea()}>
+          <Icon name="refresh" size={14} />
+          Search this area
+        </button>
+      ) : null}
+      {hint ? (
+        <p className={styles.areaHint} role="note">
+          The poster’s map is the search area. Pan or zoom, then search again.
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 /** The poster in the middle of the editor; `readOnly` (a phone) shows it without editing. */
@@ -217,6 +266,7 @@ export function PosterCanvas({ readOnly = false }: { readOnly?: boolean } = {}) 
               onMapStatus={setStatus}
               className={styles.poster}
             />
+            {readOnly ? null : <AreaOverlay poster={poster} />}
           </div>
         </div>
       </div>

@@ -5,7 +5,6 @@
 import type { ReactNode } from 'react';
 import { ROUTE_PALETTE } from '@/data/palette';
 import {
-  currentNetwork,
   DOT_SHAPES,
   TEXT_ANCHORS,
   type DotStyle,
@@ -33,7 +32,9 @@ import {
   updateSticker,
   type ZMove,
 } from './actions';
-import { networkCredit } from '@/poster/content';
+import { creditedNetworks, networkCredit } from '@/poster/content';
+import { placeLabel } from './area';
+import { useSearchArea } from './data/area-data';
 import { MODE_LABELS } from './modes';
 import { StickerThumb, stickerName } from './steps/StickersStep';
 import { RoutePill } from './steps/RoutePill';
@@ -113,7 +114,9 @@ function PosterPanel({ poster }: { poster: Poster }) {
   const close = useClosePanel();
   const mm = paperMm(poster.layout.paper, poster.layout.orientation);
   const shown = poster.stops.filter(isStopShown).length;
-  const network = currentNetwork(poster);
+  const area = useSearchArea();
+  // The systems with lines on the poster (those it credits).
+  const systems = poster.routes.length > 0 ? creditedNetworks(poster) : [];
   // The credit the poster prints (networkCredit), without the map's part.
   const credit = networkCredit(poster);
   return (
@@ -134,18 +137,22 @@ function PosterPanel({ poster }: { poster: Poster }) {
         />
         <dl className={styles.facts}>
           <div>
+            <dt>Place</dt>
+            <dd>{area?.place ? placeLabel(area.place) : '—'}</dd>
+          </div>
+          <div>
+            <dt>Systems</dt>
+            <dd>{systems.map((n) => n.name).join(', ') || '—'}</dd>
+          </div>
+          <div>
+            <dt>Lines</dt>
+            <dd>{poster.routes.length}</dd>
+          </div>
+          <div>
             <dt>Paper</dt>
             <dd>
               {poster.layout.paper} · {mm.width} × {mm.height} mm
             </dd>
-          </div>
-          <div>
-            <dt>{poster.networks.length > 1 ? 'Networks' : 'Network'}</dt>
-            <dd>{poster.networks.map((n) => n.name).join(', ') || '—'}</dd>
-          </div>
-          <div>
-            <dt>Routes</dt>
-            <dd>{poster.routes.length}</dd>
           </div>
           <div>
             <dt>Stops shown</dt>
@@ -163,8 +170,8 @@ function PosterPanel({ poster }: { poster: Poster }) {
             Fit map to routes
           </Button>
         ) : (
-          <Button variant="primary" onClick={() => setStep(network ? 'routes' : 'network')}>
-            {network ? 'Add routes' : 'Choose a network'}
+          <Button variant="primary" onClick={() => setStep(area?.bbox ? 'lines' : 'place')}>
+            {area?.bbox ? 'Pick lines' : 'Find a place'}
           </Button>
         )}
       </Section>

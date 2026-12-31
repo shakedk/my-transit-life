@@ -8,8 +8,10 @@ assumption in `docs/v2/DECISIONS.md` (one line, with why) and keep going.
 
 A modern web app for making transit-line posters (the product behind transitlife.co).
 
-1. **Pick a network** (an operator such as BVG, MTA or TfL) from a live API (Transitland).
-2. **Pick route(s)** of that network, then **stop(s)** to show on the map.
+1. **Find a place** (a city, a borough or a neighbourhood); the poster's map moves there, and the
+   transit systems in that area come from a live API (Transitland).
+2. **Pick line(s)** of those systems (one or more systems on one poster), then **stop(s)** to
+   show on the map.
 3. **Style the poster:** map background (basemap style), poster layout, colors, fonts.
 4. **Arrange by hand:** drag stops and stop labels; rename labels.
 5. **Stickers:** add custom icons or stickers (built-in set plus user-uploaded images), then

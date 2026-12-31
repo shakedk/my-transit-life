@@ -4,6 +4,7 @@
 // can't apply (over a cap, unknown id) returns the same poster object, which the store ignores.
 
 import { mergePosterStops, removeRouteStops, stopLabels, toPosterNetwork } from '@/data/to-poster';
+import type { Place } from '@/domain/area';
 import type { HexColor, LonLat } from '@/domain/geo';
 import type { NetworkSummary } from '@/domain/network';
 import { posterUnits, type Orientation, type PaperSize } from '@/domain/paper';
@@ -28,7 +29,8 @@ import {
 } from '@/domain/poster';
 import { countPoints } from '@/domain/geo';
 import type { PosterSelection } from '@/poster/PosterView';
-import { fitPosterView } from '@/poster/fit';
+import { fitPosterView, mapBox } from '@/poster/fit';
+import { fitView } from '@/map/view';
 import { layoutFonts } from '@/poster/layouts';
 import { nudgeLonLat, orderAlong } from './geo';
 
@@ -109,7 +111,7 @@ export function addNetworkProblem(
   network: Pick<NetworkSummary, 'id'>,
 ): string | null {
   if (keptNetworks(poster, network.id).length >= POSTER_LIMITS.networks) {
-    return `A poster can mix at most ${POSTER_LIMITS.networks} networks. Remove the routes of one first.`;
+    return `A poster can mix at most ${POSTER_LIMITS.networks} systems. Remove the lines of one first.`;
   }
   return null;
 }
@@ -174,6 +176,74 @@ export function frameNetwork(poster: Poster, places: readonly LonLat[]): Poster 
   }));
   const fitted = fitPosterView({ ...poster, stops });
   return setView(poster, { ...fitted, zoom: Math.min(fitted.zoom, NETWORK_FRAME_MAX_ZOOM) });
+}
+
+/**
+ * Adds the system of a line the Lines step adds, when it is not on the poster yet (addNetwork).
+ * Only the first system names the poster: its title becomes the picked place's name
+ * (`placeName`) when addNetwork would have set it (the user wrote none); later systems leave the
+ * title, subtitle and name alone. Over the systems limit nothing changes (addNetworkProblem).
+ */
+export function addLineSystem(
+  poster: Poster,
+  network: NetworkSummary,
+  placeName?: string | null,
+): Poster {
+  if (poster.networks.some((n) => n.id === network.id)) return poster;
+  const next = addNetwork(poster, network);
+  if (next === poster) return poster;
+  const first = !poster.networks.some((n) => hasRoutesOf(poster, n.id));
+  if (!first) return { ...next, name: poster.name, text: poster.text };
+  const place = placeName?.trim().slice(0, POSTER_LIMITS.title);
+  if (!place || next.text.title === poster.text.title) return next;
+  const renamed = next.name !== poster.name;
+  return {
+    ...next,
+    name: renamed ? place.slice(0, POSTER_LIMITS.name) : next.name,
+    text: { ...next.text, title: place },
+  };
+}
+
+/** How much of a place with no extent the map shows, in km across, by kind. */
+const PLACE_SPAN_KM: Readonly<Record<Place['kind'], number>> = {
+  city: 16,
+  town: 6,
+  district: 5,
+  neighbourhood: 3,
+  region: 60,
+};
+
+/** The closest a picked place is framed at (a tiny neighbourhood still shows its streets). */
+export const PLACE_FRAME_MAX_ZOOM = 15;
+
+/**
+ * Moves the map to a picked place: its extent fills the map box, or, with no extent, its
+ * center with a span that suits its kind (PLACE_SPAN_KM). The bearing stays.
+ */
+export function framePlace(poster: Poster, place: Place): Poster {
+  let points: [number, number][];
+  if (place.bbox) {
+    const [west, south, east, north] = place.bbox;
+    points = [
+      [west, south],
+      [east, north],
+    ];
+  } else {
+    const [lon, lat] = place.center;
+    const halfKm = PLACE_SPAN_KM[place.kind] / 2;
+    const dLat = halfKm / 111.32;
+    const dLon = halfKm / (111.32 * Math.max(0.05, Math.cos((lat * Math.PI) / 180)));
+    points = [
+      [lon - dLon, lat - dLat],
+      [lon + dLon, lat + dLat],
+    ];
+  }
+  const view = fitView(points, mapBox(poster), {
+    padding: 0,
+    bearing: poster.view.bearing,
+    maxZoom: PLACE_FRAME_MAX_ZOOM,
+  });
+  return view ? setView(poster, view) : poster;
 }
 
 /** Why `route` with `stops` can't be added, or null when it can. */
