@@ -1,7 +1,7 @@
 // Reading poster files: bad files first. The image re-encoding itself runs in Chromium
 // (src/editor/io/import.browser.test.ts); here the image step only checks the header.
 import { describe, expect, it } from 'vitest';
-import { addRoute, addSticker, setNetwork } from '../actions';
+import { addRoute, addSticker, addNetwork } from '../actions';
 import { checkUploadBytes, type CleanImage } from '../stickers/upload';
 import { pngHeader } from '../stickers/upload.test';
 import {
@@ -38,7 +38,7 @@ async function errorOf(file: Blob): Promise<string> {
 }
 
 function posterWithEverything() {
-  let poster = setNetwork(testPoster(), SAMPLE_NETWORK);
+  let poster = addNetwork(testPoster(), SAMPLE_NETWORK);
   poster = addRoute(poster, fixturePosterRoute(0), fixturePosterStops(0));
   poster = addSticker(poster, {
     id: 'st1',

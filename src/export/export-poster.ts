@@ -20,7 +20,7 @@ import { labelObstacles } from '@/poster/label-obstacles';
 import type { PosterFrame } from '@/poster/layout-spec';
 import type { RenderLayoutId } from '@/poster/layouts';
 import { canvasMeasure } from '@/poster/measure';
-import { posterAttribution } from '@/poster/content';
+import { creditedNetworks, posterAttribution } from '@/poster/content';
 import { sleep, throwIfAborted } from './abort';
 import { loadPosterFonts, loadStickers, type StickerImages } from './assets';
 import { createStreamEncoder, type StreamEncoder } from './encode-client';
@@ -463,7 +463,9 @@ export async function exportPoster(poster: Poster, options: ExportOptions): Prom
         zlib,
         title,
         subject: credits ? `Transit Life poster. ${credits}` : 'Transit Life poster',
-        keywords: ['transit', 'poster', doc.network?.name ?? ''].filter(Boolean),
+        keywords: ['transit', 'poster', ...creditedNetworks(doc).map((n) => n.name)].filter(
+          Boolean,
+        ),
         textRuns: frameTextRuns(fitted, canvasMeasure),
         printShop: printShop ? { slugMm: PRINT_SHOP.slugMm, bleedMm: PRINT_SHOP.bleedMm } : null,
       });

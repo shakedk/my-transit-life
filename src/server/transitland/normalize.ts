@@ -11,6 +11,7 @@
 //   - route_type uses the extended GTFS codes (700 bus, 900 tram, 400 U-Bahn) or the basic ones.
 
 import type { HexColor } from '@/domain/geo';
+import { TRANSITLAND_CREDIT } from '@/domain/network';
 import { networkIdSchema, routeOnestopIdSchema, stopOnestopIdSchema } from '@/domain/ids';
 import {
   MAX_LIST_RESULTS,
@@ -40,11 +41,8 @@ const MAX_ATTRIBUTION = 500;
 /** Most networks one search returns. */
 export const MAX_SEARCH_RESULTS = 50;
 
-/**
- * The credit for Transitland itself, added to every live network's attribution. Its terms ask
- * for the name and, in print, the URL of its terms page (https://www.transit.land/terms).
- */
-export const TRANSITLAND_CREDIT = 'Via Transitland (transit.land/terms).';
+/** The credit for Transitland itself (src/domain/network.ts), added to every live attribution. */
+export { TRANSITLAND_CREDIT };
 
 /** Added to a credit we could not complete, so the poster itself tells its reader to check. */
 export const LICENSE_CHECK_NOTE = 'Check the data license before printing:';

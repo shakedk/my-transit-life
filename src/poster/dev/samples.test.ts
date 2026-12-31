@@ -9,7 +9,10 @@ describe('sample posters', () => {
     const poster = samplePoster(id);
     expect(poster.routes.length).toBe(8);
     expect(poster.stops.length).toBeGreaterThan(50);
-    expect(poster.network?.attribution).toBeTruthy();
+    // The fixtures are version 1 files: parsePoster moves them through every step.
+    expect(poster.networks).toHaveLength(1);
+    expect(poster.networks[0]?.attribution).toBeTruthy();
+    expect(poster.routes.every((r) => r.networkId === poster.networks[0]?.id)).toBe(true);
   });
 
   it('keeps only the chosen routes and their stops', () => {

@@ -124,6 +124,12 @@ export const routeListSchema = z.object({
 });
 export const stopListSchema = z.object({ stops: z.array(stopSummarySchema).max(MAX_LIST_RESULTS) });
 
+/**
+ * The credit for Transitland itself, at the end of every live network's attribution. Its terms
+ * ask for the name and, in print, the URL of its terms page (https://www.transit.land/terms).
+ */
+export const TRANSITLAND_CREDIT = 'Via Transitland (transit.land/terms).';
+
 /** What went wrong, in words safe to show a user. Never includes upstream bodies or keys. */
 export const NETWORK_ERROR_CODES = [
   'invalid-input', // a bad id or query: fix the request

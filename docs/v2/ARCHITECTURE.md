@@ -131,13 +131,17 @@ Picking a route (C) runs: `provider.getRouteGeometry(id)` and `provider.listStop
 
 ## 5. The contract in short (`src/domain`)
 
-- **Poster** (`poster.ts`): `schemaVersion: 3`, id/name/dates, `network` (source, Onestop id,
-  name, attribution), `routes` (key, Onestop id, names, mode, color, MultiLineString geometry),
+- **Poster** (`poster.ts`): `schemaVersion: 4`, id/name/dates, `networks` (up to 6, each with
+  source, Onestop id, name, attribution; unique by id; the last one is the editor's current
+  network), `routes` (key, `networkId` of one of the poster's networks, Onestop id, names, mode,
+  color, MultiLineString geometry),
   `stops` (key, name, position, routeIds, dot style or null, label text/visible/offset/anchor),
   `basemap` (`plain` color | `openfreemap` style with a `fallbackColor`), `layout` (id, paper A4..A0, orientation), `palette`, `fonts` (title, body),
   `text` (title, subtitle), `style` (line width, gap, default dot, label size), `stickers`
   (builtin id or upload asset ref, x/y/size/rotation) and `view` (center, zoom, bearing).
-  Caps: 30 routes, 1,000 stops, 100 stickers, 1,000,000 points, string lengths (`POSTER_LIMITS`).
+  Caps: 30 routes, 6 networks, 1,000 stops, 100 stickers, 1,000,000 points, string lengths
+  (`POSTER_LIMITS`). The data credit names only the networks with routes on the poster (all of
+  them while it has no routes): `networkCredit` in `src/poster/content.ts`.
 - **Units** (`paper.ts`): offsets, sizes and widths are poster units; the poster is always
   1,000 units wide. `view.zoom` is the map zoom at 1,000 CSS px wide; draw at width `w` with
   `zoomAtWidth(zoom, w)` and scale widths by `w / 1000`. Then transit-braid's lanes (pixels ×
@@ -216,7 +220,7 @@ props/params). Placeholders compile today, so every branch builds from the start
   - Stop dots snapped to the lanes (subclass `BraidLayer`, read `state.result`) with the poster's
     dot styles; labels with offsets; stickers (built-in via `builtinStickerUrl`, uploads via a
     bitmap the editor passes in a prop B adds).
-  - Attribution: OpenStreetMap/OpenFreeMap and the network's `attribution`.
+  - Attribution: OpenStreetMap/OpenFreeMap and the networks' credit (`networkCredit`).
 - **Tests:** Node tests for layouts and the routes-to-braid step; Chromium browser tests
   (`*.browser.test.tsx`) that render `PosterView` with `PLAIN_BASEMAP`; `e2e/map.spec.ts` on the
   plain background (the fixture blocks tile hosts).

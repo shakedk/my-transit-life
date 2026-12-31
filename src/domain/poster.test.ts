@@ -9,18 +9,39 @@ import {
   POSTER_LIMITS,
   POSTER_SCHEMA_VERSION,
   posterSchema,
+  UNKNOWN_NETWORK,
   type Poster,
+  type PosterNetwork,
   type PosterRoute,
   type PosterStop,
 } from './poster';
 
 const NOW = new Date('2026-12-08T12:00:00.000Z');
 
-function route(id: string, points = 2): PosterRoute {
+const BVG: PosterNetwork = {
+  source: 'sample',
+  id: 'o-u33d-berlinerverkehrsbetriebe',
+  name: 'BVG',
+  attribution: 'Data source: DELFI e.V., CC BY 4.0',
+};
+
+/** Another network, with id `o-u33d-<name>`. */
+const network = (name: string): PosterNetwork => ({
+  source: 'transitland',
+  id: `o-u33d-${name}`,
+  name,
+  attribution: null,
+});
+
+/** `n` other networks. */
+const others = (n: number) => Array.from({ length: n }, (_, i) => network(`n${i}`));
+
+function route(id: string, points = 2, networkId = BVG.id): PosterRoute {
   const line: [number, number][] = [];
   for (let i = 0; i < points; i++) line.push([13.4 + i * 1e-5, 52.5]);
   return {
     id,
+    networkId,
     onestopId: 'r-u33dc1-m10',
     shortName: 'M10',
     name: 'Hauptbahnhof – Warschauer Str.',
@@ -51,12 +72,7 @@ function stop(id: string): PosterStop {
 function fullPoster(): Poster {
   return {
     ...createPoster({ id: 'poster-1', now: NOW }),
-    network: {
-      source: 'sample',
-      id: 'o-u33d-berlinerverkehrsbetriebe',
-      name: 'BVG',
-      attribution: 'Data source: DELFI e.V., CC BY 4.0',
-    },
+    networks: [BVG],
     routes: [route('174089288')],
     stops: [stop('s-u33dcnrer1-suschönhauseralleeberlin')],
     basemap: {
@@ -183,7 +199,7 @@ describe('parsePoster: bad input first', () => {
 
   it('rejects a network id that is not an operator Onestop id', () => {
     const bad = ['', 'bvg', 'r-u33dc1-m2', 'o-u33d-', 'o-aaaa-bvg', 'o-u33d-a/b'];
-    expect(acceptance(['network', 'id'], bad)).toEqual(bad.map((value) => [value, false]));
+    expect(acceptance(['networks', 0, 'id'], bad)).toEqual(bad.map((value) => [value, false]));
   });
 
   it('rejects an unknown basemap kind or OpenFreeMap style', () => {
@@ -228,6 +244,43 @@ describe('parsePoster: bad input first', () => {
     expect(parsePoster({ ...p, routes: [p.routes[0], p.routes[0]] }).ok).toBe(false);
     expect(parsePoster({ ...p, stops: [p.stops[0], p.stops[0]] }).ok).toBe(false);
     expect(parsePoster({ ...p, stickers: [p.stickers[0], p.stickers[0]] }).ok).toBe(false);
+  });
+});
+
+describe('parsePoster: networks', () => {
+  it('accepts routes from several networks, and networks with no routes', () => {
+    const sbahn = network('sbahnberlin');
+    const doc = {
+      ...fullPoster(),
+      networks: [BVG, sbahn, network('vbb')],
+      routes: [route('1'), route('2', 2, sbahn.id)],
+    };
+    expect(parsePoster(doc)).toEqual({ ok: true, value: doc });
+  });
+
+  it('rejects a route whose network is not on the poster', () => {
+    const doc = { ...fullPoster(), routes: [route('1', 2, network('elsewhere').id)] };
+    expect(parsePoster(doc)).toEqual({
+      ok: false,
+      error: expect.stringContaining('not on the poster'),
+    });
+    expect(parsePoster({ ...fullPoster(), networks: [] }).ok).toBe(false);
+    expect(parsePoster(without(['routes', 0, 'networkId'])).ok).toBe(false);
+  });
+
+  it('rejects the same network twice, even with another name', () => {
+    const doc = { ...fullPoster(), networks: [BVG, { ...BVG, name: 'Again' }] };
+    expect(parsePoster(doc)).toEqual({
+      ok: false,
+      error: expect.stringContaining('network appears twice'),
+    });
+  });
+
+  it(`accepts ${POSTER_LIMITS.networks} networks and rejects one more`, () => {
+    const at = { ...fullPoster(), networks: [BVG, ...others(POSTER_LIMITS.networks - 1)] };
+    expect(parsePoster(at).ok).toBe(true);
+    const over = { ...fullPoster(), networks: [BVG, ...others(POSTER_LIMITS.networks)] };
+    expect(parsePoster(over).ok).toBe(false);
   });
 });
 
@@ -296,9 +349,22 @@ describe('parsePoster: valid documents', () => {
   });
 });
 
+/** A version-3 document: as fullPoster, with one `network` and routes without `networkId`. */
+function v3(edit: (doc: Record<string, unknown>) => void = () => {}): Record<string, unknown> {
+  const { networks, routes, ...rest } = structuredClone(fullPoster());
+  const doc: Record<string, unknown> = {
+    ...rest,
+    schemaVersion: 3,
+    network: networks[0] ?? null,
+    routes: routes.map(({ networkId: _networkId, ...r }) => r),
+  };
+  edit(doc);
+  return doc;
+}
+
 /** A version-1 document: as fullPoster, without the fields version 2 added. */
 function v1(edit: (doc: Record<string, unknown>) => void = () => {}): Record<string, unknown> {
-  const doc: Record<string, unknown> = { ...structuredClone(fullPoster()), schemaVersion: 1 };
+  const doc: Record<string, unknown> = { ...v3(), schemaVersion: 1 };
   const stickers: unknown = doc['stickers'];
   if (Array.isArray(stickers)) {
     for (const sticker of stickers) Reflect.deleteProperty(sticker, 'flipX');
@@ -403,7 +469,7 @@ describe('parsePoster: version 1 files', () => {
 
 /** A version-2 document: as fullPoster, with `edit` applied. */
 function v2(edit: (doc: Record<string, unknown>) => void = () => {}): Record<string, unknown> {
-  const doc: Record<string, unknown> = { ...structuredClone(fullPoster()), schemaVersion: 2 };
+  const doc: Record<string, unknown> = { ...v3(), schemaVersion: 2 };
   edit(doc);
   return doc;
 }
@@ -481,6 +547,54 @@ describe('parsePoster: version 2 files', () => {
       ok: false,
       error: expect.stringContaining('basemap'),
     });
+  });
+});
+
+describe('parsePoster: version 3 files', () => {
+  it('turns the network into a list of one, and gives every route its id', () => {
+    const result = parsePoster(v3((doc) => void (doc['routes'] = [route('1'), route('2')])));
+    if (!result.ok) throw new Error(result.error);
+    expect(result.value.schemaVersion).toBe(POSTER_SCHEMA_VERSION);
+    expect(result.value.networks).toEqual([BVG]);
+    expect(result.value.routes.map((r) => r.networkId)).toEqual([BVG.id, BVG.id]);
+    expect(result.value).not.toHaveProperty('network');
+    expect(parsePoster(v3())).toEqual({ ok: true, value: fullPoster() });
+  });
+
+  it('gives a poster with no network and no routes no networks', () => {
+    const empty = v3((doc) => {
+      doc['network'] = null;
+      doc['routes'] = [];
+      doc['stops'] = [];
+    });
+    const result = parsePoster(empty);
+    expect(result.ok && result.value.networks).toEqual([]);
+  });
+
+  it('keeps the routes of a poster with no network, under UNKNOWN_NETWORK', () => {
+    // The app could not make this (a route needs a network), but a file edited by hand can.
+    const result = parsePoster(v3((doc) => void (doc['network'] = null)));
+    if (!result.ok) throw new Error(result.error);
+    expect(result.value.networks).toEqual([UNKNOWN_NETWORK]);
+    expect(result.value.routes.map((r) => r.networkId)).toEqual([UNKNOWN_NETWORK.id]);
+  });
+
+  it('still checks the network after moving it forward', () => {
+    expect(parsePoster(v3((doc) => void (doc['network'] = { id: 'bvg' }))).ok).toBe(false);
+    expect(parsePoster(v3((doc) => void (doc['network'] = 'BVG'))).ok).toBe(false);
+    expect(parsePoster(v3((doc) => void (doc['routes'] = [null]))).ok).toBe(false);
+  });
+
+  it('moves version 1 and 2 files through every step to the same poster', () => {
+    expect(parsePoster(v2())).toEqual({ ok: true, value: fullPoster() });
+    const fromV1 = parsePoster(v1());
+    if (!fromV1.ok) throw new Error(fromV1.error);
+    expect(fromV1.value.networks).toEqual([BVG]);
+    expect(fromV1.value.routes.map((r) => r.networkId)).toEqual([BVG.id]);
+  });
+
+  it('refuses a current file that still has the old `network` and no `networks`', () => {
+    expect(parsePoster({ ...v3(), schemaVersion: POSTER_SCHEMA_VERSION }).ok).toBe(false);
   });
 });
 

@@ -7,6 +7,7 @@ import {
   PLAIN_BASEMAP,
   type Poster,
   type PosterRoute,
+  type PosterNetwork,
   type PosterStop,
 } from '@/domain/poster';
 
@@ -16,9 +17,17 @@ const shared: [number, number][] = [
   [34.776, 32.062],
 ];
 
+const DAN: PosterNetwork = {
+  source: 'transitland',
+  id: 'o-sv8y-דן',
+  name: 'דן',
+  attribution: 'Data: test feed',
+};
+
 const ROUTES: PosterRoute[] = [
   {
     id: 'r-10',
+    networkId: DAN.id,
     onestopId: null,
     shortName: '10',
     name: 'בת ים - תל אביב',
@@ -31,6 +40,7 @@ const ROUTES: PosterRoute[] = [
   },
   {
     id: 'r-89',
+    networkId: DAN.id,
     onestopId: null,
     shortName: '89',
     name: 'קו לילה',
@@ -83,12 +93,7 @@ export function hebrewPoster(overrides: Partial<Poster> = {}): Poster {
   return {
     ...base,
     name: 'Dan',
-    network: {
-      source: 'transitland',
-      id: 'o-sv8y-דן',
-      name: 'דן',
-      attribution: 'Data: test feed',
-    },
+    networks: [DAN],
     routes: ROUTES,
     stops: STOPS,
     text: { title: 'קווי דן', subtitle: 'Dan · תל אביב-יפו' },

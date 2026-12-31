@@ -1,7 +1,8 @@
 // The words a layout prints besides the title: the line-number badge, the facts line and the
 // credits. Pure, from the poster document alone.
 
-import { isStopVisible, type Poster } from '@/domain/poster';
+import { TRANSITLAND_CREDIT } from '@/domain/network';
+import { hasRoutesOf, isStopVisible, type Poster, type PosterNetwork } from '@/domain/poster';
 import { graphemes } from './fit-frame';
 
 /** Badge names longer than this many characters are shortened. */
@@ -77,14 +78,40 @@ export function posterFacts(poster: Poster): string {
 }
 
 /**
- * The credit line: the network's data credit and the map's, joined. Live networks with no
- * required credit still name their source.
+ * The networks the poster credits: those with at least one route on the poster. A poster with
+ * no routes credits all its networks, so a network picked before any route still shows its
+ * credit.
  */
+export function creditedNetworks(poster: Pick<Poster, 'networks' | 'routes'>): PosterNetwork[] {
+  if (poster.routes.length === 0) return [...poster.networks];
+  return poster.networks.filter((n) => hasRoutesOf(poster, n.id));
+}
+
+/**
+ * The data credit: each credited network's credit (creditedNetworks), in the poster's order,
+ * joined. A text that is already in the credit is not repeated (two systems of one data feed).
+ * A network with no required credit still names its source. Empty with no networks. The screen,
+ * the export and the text fitting all use this, through posterAttribution.
+ */
+export function networkCredit(poster: Pick<Poster, 'networks' | 'routes'>): string {
+  // Every live credit ends with the Transitland credit: print it once, at the end.
+  let viaTransitland = false;
+  const texts = creditedNetworks(poster).map((network) => {
+    const own = network.attribution?.trim();
+    if (!own) return `Transit data: ${network.name}, via Transitland`;
+    if (!own.endsWith(TRANSITLAND_CREDIT)) return own;
+    viaTransitland = true;
+    return own.slice(0, -TRANSITLAND_CREDIT.length).trim();
+  });
+  const joined = [...new Set(texts.filter(Boolean))].join(' · ');
+  return viaTransitland ? `${joined} ${TRANSITLAND_CREDIT}`.trim() : joined;
+}
+
+/** The credit line: the data credit (networkCredit) and the map's, joined. */
 export function posterAttribution(poster: Poster, mapAttribution: string | null): string {
   const parts: string[] = [];
-  const network = poster.network;
-  if (network?.attribution) parts.push(network.attribution.trim());
-  else if (network) parts.push(`Transit data: ${network.name}, via Transitland`);
+  const data = networkCredit(poster);
+  if (data) parts.push(data);
   if (mapAttribution) parts.push(`Map: ${mapAttribution}`);
   return parts.join(' · ');
 }
