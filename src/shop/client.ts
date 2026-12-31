@@ -16,6 +16,13 @@ import type { z } from 'zod';
 
 export class ShopError extends Error {
   override readonly name = 'ShopError';
+  constructor(
+    message: string,
+    /** The server's error code, such as `not-found`, when it sent one. */
+    readonly code: string | null = null,
+  ) {
+    super(message);
+  }
 }
 
 async function read<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
@@ -24,6 +31,7 @@ async function read<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
     const error = apiErrorSchema.safeParse(body);
     throw new ShopError(
       error.success ? error.data.error.message : 'The shop did not answer. Try again later.',
+      error.success ? error.data.error.code : null,
     );
   }
   const result = schema.safeParse(body);
