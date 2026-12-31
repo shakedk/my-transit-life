@@ -25,6 +25,7 @@ import { hashInviteCode, type InviteStore } from './invites';
 import type { CheckoutUrls, PaymentProvider, PrintPartner } from './providers';
 import { INVITE_PROVIDER, publicOrder, type Order, type OrderStore } from './store';
 import type { TurnstileCheck } from './turnstile';
+import { followPartner } from './webhook';
 
 /** Most bytes of one print file (the print partners take up to 100–200 MB). */
 export const MAX_PRINT_FILE_BYTES = 150 * 1024 * 1024;
@@ -48,6 +49,11 @@ export interface ShopDeps {
    * owner approves (Printful). Unset: the paid shop.
    */
   free?: { invites: InviteStore; print: PrintPartner } | undefined;
+  /**
+   * The partners whose orders can be read back after a webhook (by name). Unset: `print` and the
+   * free phase's partner.
+   */
+  partners?: readonly PrintPartner[] | undefined;
   /** True while nothing is charged or printed (fake parts). Unset: the payment provider is fake. */
   test?: boolean | undefined;
   now?: () => Date;
@@ -66,6 +72,11 @@ export interface ShopService {
   finishUpload(orderId: string): Promise<PublicOrder>;
   checkout(orderId: string, urls: CheckoutUrls): Promise<{ redirectUrl: string }>;
   confirm(orderId: string, ref: string): Promise<PublicOrder>;
+  /**
+   * After a print partner's webhook: reads the order back from its partner and follows it
+   * (approved, shipped with tracking, canceled, failed). Null when there is no such order.
+   */
+  syncPrint(orderId: string): Promise<PublicOrder | null>;
   /** The free phase: the invite code and the address, then a draft at the print partner. */
   redeem(orderId: string, request: RedeemRequest): Promise<PublicOrder>;
   order(orderId: string): Promise<PublicOrder>;
@@ -337,6 +348,21 @@ export function createShopService(deps: ShopDeps): ShopService {
       });
       if (!waiting) return publicOrder(await load(orderId));
       return publicOrder(await sendDraft(waiting, free.print));
+    },
+
+    async syncPrint(orderId) {
+      const order = await deps.store.get(orderId);
+      if (!order) return null;
+      const partners = deps.partners ?? [deps.print, ...(deps.free ? [deps.free.print] : [])];
+      const partner = order.print && partners.find((p) => p.name === order.print?.partner);
+      if (!partner?.lookup) return publicOrder(order);
+      const state = await partner.lookup(order.id);
+      if (!state) return publicOrder(order);
+      const at = now();
+      const next = await deps.store.update(orderId, (current) => followPartner(current, state, at));
+      if (next && next.status !== order.status)
+        log(`order ${orderId}: ${order.status} → ${next.status}`);
+      return publicOrder(next ?? order);
     },
 
     async order(orderId) {

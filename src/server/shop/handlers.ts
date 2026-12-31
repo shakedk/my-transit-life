@@ -18,6 +18,7 @@ import { errorResponse, isCrossSite, RESOURCE_POLICY } from '../api';
 import { clientKey, SHARED_CLIENT, type TrustProxy } from '../client-address';
 import type { RateLimiter } from '../rate-limit';
 import type { ShopService } from './service';
+import { webhookHint, webhookSecretMatches } from './webhook';
 
 export interface ShopContext {
   /** Null when the shop is off: every route answers 404. */
@@ -31,6 +32,8 @@ export interface ShopContext {
    * Host header is not to be trusted for links).
    */
   siteUrl: string | null;
+  /** PRINTFUL_WEBHOOK_SECRET; null: the webhook route answers 404. */
+  printfulWebhookSecret?: string | null | undefined;
   log: (message: string) => void;
 }
 
@@ -232,6 +235,33 @@ export function handleRedeem(
     // A wrong code costs more: guessing is slow.
     5,
   );
+}
+
+/** Most bytes of a webhook body (Printful's carry the whole order). */
+const MAX_WEBHOOK_BYTES = 256 * 1024;
+
+/**
+ * POST /api/shop/printful/webhook?secret=…: Printful says an order changed. The body is only a
+ * hint (webhook.ts): the order is read back from Printful. Answers 200 for anything it cannot use,
+ * so Printful does not retry it; 404 without the right secret.
+ */
+export function handlePrintfulWebhook(request: Request, context: ShopContext): Promise<Response> {
+  return run(request, context, async (shop) => {
+    const secret = new URL(request.url).searchParams.get('secret');
+    if (!webhookSecretMatches(secret, context.printfulWebhookSecret ?? undefined)) {
+      return new Response('Not found', { status: 404, headers: noStore });
+    }
+    let body: unknown = null;
+    try {
+      body = JSON.parse(new TextDecoder().decode(await readBody(request, MAX_WEBHOOK_BYTES)));
+    } catch {
+      body = null;
+    }
+    const hint = webhookHint(body);
+    if (!hint?.orderId) return Response.json({ ok: true, ignored: true }, { headers: noStore });
+    const order = await shop.syncPrint(hint.orderId);
+    return Response.json({ ok: true, status: order?.status ?? null }, { headers: noStore });
+  });
 }
 
 /** POST /api/shop/orders/<id>/confirm: the buyer is back from the payment page. */

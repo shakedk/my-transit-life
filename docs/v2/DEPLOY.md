@@ -152,6 +152,23 @@ project's existing `(default)` database (Native mode, `eur3`, made for v1). Noth
 - **Codes:** `SHOP_STORE=firestore pnpm shop:invites 5` writes the hashes to Firestore with your
   application-default credentials.
 
+## Printful webhook (after the site is live)
+
+Printful tells us when the owner confirms a draft, when an order ships (with tracking) and when
+one is canceled or fails: `POST /api/shop/printful/webhook?secret=…`. The order page then shows
+it. Steps, once the site has its public origin:
+
+1. `pnpm shop:printful-webhook https://transitlife.co` prints a new secret. Store it:
+   `firebase apphosting:secrets:set printful-webhook-secret`, add
+   `PRINTFUL_WEBHOOK_SECRET` (secret `printful-webhook-secret`, runtime) to `apphosting.yaml`, and
+   `grantaccess` as for the other secrets.
+2. Roll out, then run `PRINTFUL_WEBHOOK_SECRET=… PRINTFUL_API_TOKEN=… pnpm shop:printful-webhook
+   https://transitlife.co --apply`. Printful keeps one webhook URL per store; this replaces any
+   other.
+
+Printful v1 signs nothing, so the secret in the URL is the only proof; the server also never
+trusts the body: it reads the order back from Printful's API before it changes anything.
+
 ## Roll back
 
 Firebase console → App Hosting → the backend → Rollouts → roll back to an earlier build.
