@@ -12,6 +12,7 @@ import {
   handleCreateOrder,
   handleFile,
   handleOrder,
+  handlePrintfulWebhook,
   handleProducts,
   handleRedeem,
   type ShopContext,
@@ -215,5 +216,29 @@ describe('the shop routes', () => {
       'x',
     );
     expect(response.status).toBe(403);
+  });
+
+  it('take a Printful webhook only with the secret, and read the order back', async () => {
+    const secret = 's'.repeat(32);
+    const ctx = { ...context({ free: true }), printfulWebhookSecret: secret };
+    const hook = (query: string, body: unknown) =>
+      handlePrintfulWebhook(post(`/api/shop/printful/webhook${query}`, body), ctx);
+    const body = {
+      type: 'order_updated',
+      data: { order: { external_id: 'tl-AAAAAAAAAAAAAAAAAAAAAA' } },
+    };
+    expect((await hook('', body)).status).toBe(404);
+    expect((await hook(`?secret=${'x'.repeat(32)}`, body)).status).toBe(404);
+    const unknown = await hook(`?secret=${secret}`, body);
+    expect(unknown.status).toBe(200);
+    expect(await unknown.json()).toEqual({ ok: true, status: null });
+    const ignored = await hook(`?secret=${secret}`, { type: 'stock_updated' });
+    expect(await ignored.json()).toEqual({ ok: true, ignored: true });
+    // No secret configured: the route does not exist.
+    const off = await handlePrintfulWebhook(
+      post(`/api/shop/printful/webhook?secret=${secret}`, body),
+      context({ free: true }),
+    );
+    expect(off.status).toBe(404);
   });
 });

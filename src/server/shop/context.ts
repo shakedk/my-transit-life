@@ -86,6 +86,8 @@ export function shopContext(): ShopContext {
               print: printful,
             }
           : undefined,
+        // Webhooks read orders back from the partner that took them.
+        partners: [printful],
         // Nothing real happens while the parts the shop uses are fake.
         test: !(free && realPrintful),
         log,
@@ -103,6 +105,7 @@ export function shopContext(): ShopContext {
     limiter: new RateLimiter(SHOP_LIMIT),
     trustProxy: trustProxyFromEnv(process.env),
     siteUrl: process.env['SITE_URL']?.trim() || null,
+    printfulWebhookSecret: process.env['PRINTFUL_WEBHOOK_SECRET']?.trim() || null,
     log,
   };
   return shared;

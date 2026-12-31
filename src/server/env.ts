@@ -43,6 +43,11 @@ export const ServerEnvSchema = z.object({
   SHOP_INVITES_FILE: optional(z.string().max(500)),
   SHOP_STORE: optional(z.enum(['memory', 'firestore'], { error: 'must be memory or firestore' })),
   PRINTFUL_API_TOKEN: optional(z.string()),
+  PRINTFUL_WEBHOOK_SECRET: optional(
+    z
+      .string()
+      .min(24, { error: 'must be at least 24 characters (pnpm shop:printful-webhook makes one)' }),
+  ),
   PRINT_FILES_BUCKET: optional(
     z.string().regex(/^[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]$/u, { error: 'must be a bucket name' }),
   ),

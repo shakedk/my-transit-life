@@ -307,6 +307,49 @@ describe('direct uploads to storage', () => {
   });
 });
 
+async function draftOrder(lookup: NonNullable<PrintPartner['lookup']>) {
+  const printful: PrintPartner = { ...fakePrintPartner('printful'), lookup };
+  const { shop, store } = freeShop(printful);
+  const id = await orderWithFile(shop);
+  await shop.redeem(id, redeemOf(CODE));
+  return { shop, store, id };
+}
+
+describe('following the print partner after a webhook', () => {
+  const TRACK = { carrier: 'USPS', url: 'https://tools.usps.com/go/1' };
+
+  it('moves the order with the partner and shows the tracking link', async () => {
+    let state: Awaited<ReturnType<NonNullable<PrintPartner['lookup']>>> = {
+      status: 'submitted',
+      tracking: null,
+    };
+    const { shop, id } = await draftOrder(() => Promise.resolve(state));
+    expect((await shop.syncPrint(id))?.status).toBe('submitted');
+    state = { status: 'shipped', tracking: TRACK };
+    expect(await shop.syncPrint(id)).toMatchObject({ status: 'shipped', tracking: TRACK });
+    // A late "submitted" changes nothing.
+    state = { status: 'submitted', tracking: null };
+    expect((await shop.syncPrint(id))?.status).toBe('shipped');
+  });
+
+  it('knows no unknown order, and keeps an order the partner does not know', async () => {
+    const { shop, id } = await draftOrder(() => Promise.resolve(null));
+    expect(await shop.syncPrint('AAAAAAAAAAAAAAAAAAAAAA')).toBeNull();
+    expect((await shop.syncPrint(id))?.status).toBe('awaiting_approval');
+  });
+
+  it('asks only the partner that took the order', async () => {
+    const lookup = vi.fn<NonNullable<PrintPartner['lookup']>>(() => Promise.resolve(null));
+    const { shop } = testShop({ partners: [{ ...fakePrintPartner('prodigi'), lookup }] });
+    const id = await orderWithFile(shop);
+    const { redirectUrl } = await shop.checkout(id, URLS);
+    await shop.confirm(id, new URL(redirectUrl).searchParams.get('ref') ?? '');
+    await shop.syncPrint(id);
+    // The order went to the fake partner named "fake", not prodigi.
+    expect(lookup).not.toHaveBeenCalled();
+  });
+});
+
 describe('pngSize', () => {
   it('reads the size from a PNG header and refuses anything else', () => {
     expect(pngSize(pngHeader(10, 20))).toEqual({ width: 10, height: 20 });
