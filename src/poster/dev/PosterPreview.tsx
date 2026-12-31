@@ -4,15 +4,15 @@
 //   (none)                      a grid of all layouts
 //   ?layout=classic             one poster with a toolbar; it is interactive and applies its own
 //                               callbacks like the editor would (drag labels, stops, stickers)
-//   &sample=berlin-bus          another network        &basemap=plain|positron|liberty|bright|dark|fiord
+//   &sample=berlin-bus          another network        &basemap=plain|<any BASEMAP_STYLES>
 //   &paper=A2 &orientation=landscape                   &shot=1  just the poster, for screenshots
 //   &interactive=0              a still picture        &labels=all  every stop labelled
 //   &sticker=1                  the dev upload sticker &zoom=1      zoomed in from the fit
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { OPENFREEMAP_STYLES, type Basemap, type Poster, type Sticker } from '@/domain/poster';
-import { basemapChoices } from '@/map/basemaps';
+import { BASEMAP_STYLES, type Basemap, type Poster, type Sticker } from '@/domain/poster';
+import { basemapChoices, tiledBasemap } from '@/map/basemaps';
 import {
   fitPosterView,
   LAYOUTS,
@@ -33,8 +33,8 @@ function basemapFor(name: string | null, current: Basemap): Basemap {
     (c) => c.basemap.kind === 'openfreemap' && c.basemap.style === name,
   );
   if (choice) return choice.basemap;
-  const style = OPENFREEMAP_STYLES.find((s) => s === name);
-  return style ? { kind: 'openfreemap', style, fallbackColor: '#e9e5dc' } : current;
+  const style = BASEMAP_STYLES.find((s) => s === name);
+  return style ? tiledBasemap(style) : current;
 }
 
 /** A sticker drawn on a canvas at run time, standing in for an upload (PNG, blob: URL). */

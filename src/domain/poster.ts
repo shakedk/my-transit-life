@@ -157,6 +157,16 @@ export function isStopVisible(stop: Pick<PosterStop, 'visible'>): boolean {
 export const OPENFREEMAP_STYLES = ['positron', 'liberty', 'bright', 'dark', 'fiord'] as const;
 
 /**
+ * Our own street-map styles (src/map/designed-styles.ts): built in the app on OpenFreeMap's
+ * vector tiles, made for posters (no icons, flat roads). `tinted` and `water` take their colors
+ * from the poster's palette; the others have fixed colors.
+ */
+export const DESIGNED_STYLES = ['tinted', 'water', 'ink', 'atlas', 'blueprint', 'noir'] as const;
+
+/** Every street-map style a poster can use: OpenFreeMap's and ours. */
+export const BASEMAP_STYLES = [...OPENFREEMAP_STYLES, ...DESIGNED_STYLES] as const;
+
+/**
  * How a street map is toned for the poster (src/map/basemap-style.ts): its own colors, mostly
  * desaturated, or gray and washed toward the paper. Optional: each style has its own default.
  */
@@ -172,15 +182,15 @@ export const DEFAULT_BASEMAP_LABELS = 'minimal';
 /**
  * The map's background, two kinds:
  *   - `plain`: a solid color, no tiles. Needs no key and no network: every test uses it.
- *   - `openfreemap`: street map from MapLibre GL + OpenFreeMap, keyless (OSM attribution).
- *     The default for new posters.
+ *   - `openfreemap`: street map from MapLibre GL + OpenFreeMap tiles, keyless (OSM attribution).
+ *     The default for new posters. `style` is an OpenFreeMap style or one of ours.
  * The street map draws `fallbackColor` while tiles load or when it is offline.
  */
 export const basemapSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('plain'), color: hexColorSchema }),
   z.object({
     kind: z.literal('openfreemap'),
-    style: z.enum(OPENFREEMAP_STYLES),
+    style: z.enum(BASEMAP_STYLES),
     fallbackColor: hexColorSchema,
     tone: z.enum(BASEMAP_TONES).optional(),
     labels: z.enum(BASEMAP_LABELS).optional(),

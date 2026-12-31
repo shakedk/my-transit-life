@@ -7,9 +7,9 @@
 // that survives being read (preserveDrawingBuffer), no fades, and an "idle" wait per tile.
 // Keep the two in step when the screen's map options change.
 
-import type { Basemap } from '@/domain/poster';
-import { posterizeStyle, type StyleJson } from '@/map/basemap-style';
-import { basemapLabels, basemapTone, openFreeMapStyleUrl } from '@/map/basemaps';
+import type { StyleJson } from '@/map/basemap-style';
+import { basemapStyleSource, toMapLibreStyle, type TiledBasemap } from '@/map/basemaps';
+import type { PaletteColors } from '@/map/designed-styles';
 import type { DeckViewState } from '@/map/view';
 import { abortError, raceAbort } from './abort';
 
@@ -24,8 +24,8 @@ export interface ExportBasemap {
 }
 
 export interface ExportBasemapOptions {
-  /** The poster's paper color (a faded map washes toward it). */
-  paper: string;
+  /** The poster's colors (a faded map washes toward the paper; some styles use all three). */
+  palette: PaletteColors;
   /** Device pixels per CSS pixel (whole). */
   pixelRatio: number;
   /** The tile's side in CSS pixels. */
@@ -92,7 +92,7 @@ let maplibreWorkerSet = false;
 /** Creates the export's street map in `container` (sized to one tile). */
 export async function createExportBasemap(
   container: HTMLElement,
-  basemap: Extract<Basemap, { kind: 'openfreemap' }>,
+  basemap: TiledBasemap,
   options: ExportBasemapOptions,
 ): Promise<ExportBasemap> {
   if (options.signal.aborted) throw abortError();
@@ -104,15 +104,13 @@ export async function createExportBasemap(
     maplibre.setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).href);
     maplibreWorkerSet = true;
   }
-  const tone = basemapTone(basemap);
-  const labels = basemapLabels(basemap);
+  const source = basemapStyleSource(basemap, options.palette);
   const device = options.cssSize * options.pixelRatio;
   let lastError: string | null = null;
   const map = new maplibre.Map({
     container,
-    style: openFreeMapStyleUrl(basemap.style),
-    transformStyle: (_previous, next) =>
-      isStyleJson(next) ? posterizeStyle(next, { tone, labels, paper: options.paper }) : next,
+    style: toMapLibreStyle(source.style),
+    transformStyle: (_previous, next) => (isStyleJson(next) ? source.transform(next) : next),
     interactive: false,
     attributionControl: false,
     center: [options.view.longitude, options.view.latitude],

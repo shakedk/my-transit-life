@@ -30,6 +30,7 @@ import {
 import { countPoints } from '@/domain/geo';
 import type { PosterSelection } from '@/poster/PosterView';
 import { fitPosterView, mapBox } from '@/poster/fit';
+import { isDesignedStyle, styleLandColor } from '@/map/basemaps';
 import { fitView } from '@/map/view';
 import { layoutFonts } from '@/poster/layouts';
 import { nudgeLonLat, orderAlong } from './geo';
@@ -557,10 +558,17 @@ export function setPalette(poster: Poster, patch: Partial<Palette>): Poster {
  * or the fallback a street map shows while it loads).
  */
 export function applyPalette(poster: Poster, palette: Palette, mapColor: HexColor): Poster {
+  const current = poster.basemap;
   const basemap: Basemap =
-    poster.basemap.kind === 'plain'
+    current.kind === 'plain'
       ? { kind: 'plain', color: mapColor }
-      : { ...poster.basemap, fallbackColor: mapColor };
+      : {
+          ...current,
+          // Our styles have their own land color (from the palette for some of them).
+          fallbackColor: isDesignedStyle(current.style)
+            ? styleLandColor(current.style, palette)
+            : mapColor,
+        };
   return { ...poster, palette: { ...palette }, basemap };
 }
 

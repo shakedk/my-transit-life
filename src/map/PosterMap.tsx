@@ -25,8 +25,8 @@ import {
   type StopLabel,
 } from '@/domain/poster';
 import type { LabelPlacement, MapStatus, PosterCallbacks, PosterSelection } from '@/poster/types';
-import type { BasemapLabels, BasemapTone } from './basemap-style';
-import { basemapLabels, basemapTone, type OpenFreeMapStyle } from './basemaps';
+import { basemapStyleKey } from './basemaps';
+import type { PaletteColors } from './designed-styles';
 import type { LabelObstacle } from './box-grid';
 import { braidProblem, braidRoutesFor, routeLine } from './braid-input';
 import type { LaneSnapshot } from './lanes';
@@ -115,17 +115,6 @@ const colorLookups = new KeyedCache<ReturnType<typeof routeColorLookup>>(16);
 const round6 = (v: number): number => Math.round(v * 1e6) / 1e6;
 const round1 = (v: number): number => Math.round(v * 10) / 10;
 
-/** The tiled background as plain values (so effects can depend on them exactly). */
-function tiledParts(basemap: Basemap): {
-  ofm: OpenFreeMapStyle | null;
-  tone: BasemapTone;
-  labels: BasemapLabels;
-} {
-  const tone = basemapTone(basemap);
-  const labels = basemapLabels(basemap);
-  return { ofm: basemap.kind === 'openfreemap' ? basemap.style : null, tone, labels };
-}
-
 interface BasemapState {
   key: string | null;
   ready: boolean;
@@ -136,19 +125,18 @@ interface BasemapState {
 function useTiledBasemap(
   box: React.RefObject<HTMLDivElement | null>,
   basemap: Basemap,
-  paper: string,
+  palette: PaletteColors,
   deckView: DeckViewState,
   width: number,
   height: number,
 ): BasemapState {
-  const { ofm, tone, labels } = tiledParts(basemap);
-  // Only the faded tone washes toward the paper: other tones keep their map when it changes.
-  const paperKey = tone === 'faded' ? paper : '';
-  const key = ofm ? `ofm:${ofm}:${tone}:${labels}:${paperKey}` : null;
-  const paperRef = useRef(paper);
+  // The map is built again only when the key changes (basemaps.ts basemapStyleKey): a palette
+  // change rebuilds it only for the styles that use the palette.
+  const key = basemapStyleKey(basemap, palette);
+  const latest = useRef({ basemap, palette });
   useLayoutEffect(() => {
-    paperRef.current = paper;
-  }, [paper]);
+    latest.current = { basemap, palette };
+  }, [basemap, palette]);
   const [state, setState] = useState<BasemapState>({ key: null, ready: false, error: null });
   const handle = useRef<BasemapHandle | null>(null);
   const viewRef = useRef(deckView);
@@ -161,14 +149,8 @@ function useTiledBasemap(
   }, [width, height]);
   useEffect(() => {
     const el = box.current;
-    if (!el || !key || !ofm) return undefined;
-    const tiled = {
-      kind: 'openfreemap',
-      style: ofm,
-      fallbackColor: '#e9e5dc',
-      tone,
-      labels,
-    } as const satisfies Basemap;
+    const tiled = latest.current.basemap;
+    if (!el || !key || tiled.kind !== 'openfreemap') return undefined;
     let cancelled = false;
     let created: BasemapHandle | null = null;
     const report = (patch: Partial<BasemapState>) => {
@@ -181,7 +163,7 @@ function useTiledBasemap(
       });
     };
     createTiledBasemap(el, tiled, {
-      paper: paperRef.current,
+      palette: latest.current.palette,
       view: viewRef.current,
       onError: (message) => report({ error: message }),
       onReady: () => report({ ready: true, error: null }),
@@ -203,7 +185,7 @@ function useTiledBasemap(
       created?.remove();
       handle.current = null;
     };
-  }, [box, key, ofm, tone, labels]);
+  }, [box, key]);
   return state.key === key ? state : { key, ready: false, error: null };
 }
 
@@ -302,7 +284,7 @@ export default function PosterMap(props: PosterMapProps) {
   const basemap = useTiledBasemap(
     basemapBox,
     poster.basemap,
-    poster.palette.paper,
+    poster.palette,
     deckView,
     width,
     height,

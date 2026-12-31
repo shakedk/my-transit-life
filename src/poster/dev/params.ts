@@ -2,7 +2,7 @@
 // listed values are accepted. Not a client module, so the page reads them on the server.
 
 import { ORIENTATIONS, PAPER_SIZES, type Orientation, type PaperSize } from '@/domain/paper';
-import { OPENFREEMAP_STYLES } from '@/domain/poster';
+import { BASEMAP_STYLES } from '@/domain/poster';
 import { RENDER_LAYOUT_IDS, type RenderLayoutId } from '../layouts';
 import { SAMPLE_IDS, type SampleId } from './samples';
 
@@ -43,7 +43,7 @@ export function parsePreviewParams(
   return {
     layout: pick(one('layout'), RENDER_LAYOUT_IDS),
     sample: pick(one('sample'), SAMPLE_IDS),
-    basemap: pick(one('basemap'), ['plain', ...OPENFREEMAP_STYLES]),
+    basemap: pick(one('basemap'), ['plain', ...BASEMAP_STYLES]),
     paper: pick(one('paper'), PAPER_SIZES),
     orientation: pick(one('orientation'), ORIENTATIONS),
     shot: one('shot') === '1',

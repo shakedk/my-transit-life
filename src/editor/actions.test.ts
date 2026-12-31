@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { currentNetwork, parsePoster, POSTER_LIMITS, type Poster } from '@/domain/poster';
 import { fitPosterView } from '@/poster/fit';
+import { tiledBasemap } from '@/map/basemaps';
+import { PALETTE_PRESETS } from './palettes';
 import {
+  applyPalette,
   addNetworkProblem,
   addRoute,
   addRouteProblem,
@@ -594,5 +597,45 @@ describe('the Place and Lines steps', () => {
     const seventh = { ...LIVE_NETWORK, id: 'o-9q9-seventh' };
     expect(addLineSystem(poster, seventh)).toBe(poster);
     expect(addNetworkProblem(poster, seventh)).toMatch(/at most 6 systems/);
+  });
+});
+
+const withBasemap = (basemap: Poster['basemap']): Poster => ({ ...testPoster(), basemap });
+
+describe('applyPalette', () => {
+  const midnight = PALETTE_PRESETS.find((p) => p.id === 'midnight');
+  if (!midnight) throw new Error('no Midnight preset');
+
+  it("gives a plain background the palette's map color", () => {
+    const next = applyPalette(
+      withBasemap({ kind: 'plain', color: '#ffffff' }),
+      midnight.palette,
+      midnight.mapColor,
+    );
+    expect(next.basemap).toEqual({ kind: 'plain', color: midnight.mapColor });
+  });
+
+  it('keeps our map style and takes its land color from the new palette', () => {
+    const next = applyPalette(
+      withBasemap(tiledBasemap('tinted')),
+      midnight.palette,
+      midnight.mapColor,
+    );
+    expect(next.basemap).toMatchObject({ style: 'tinted', fallbackColor: midnight.palette.paper });
+    const noir = applyPalette(
+      withBasemap(tiledBasemap('noir')),
+      midnight.palette,
+      midnight.mapColor,
+    );
+    expect(noir.basemap).toEqual(tiledBasemap('noir'));
+  });
+
+  it("keeps OpenFreeMap's styles and shows the palette's map color while tiles load", () => {
+    const next = applyPalette(
+      withBasemap(tiledBasemap('positron')),
+      midnight.palette,
+      midnight.mapColor,
+    );
+    expect(next.basemap).toMatchObject({ style: 'positron', fallbackColor: midnight.mapColor });
   });
 });

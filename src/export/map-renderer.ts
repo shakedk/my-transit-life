@@ -167,7 +167,7 @@ export class MapRenderer {
     Object.assign(box.style, { position: 'absolute', inset: '0' });
     this.host.prepend(box);
     this.basemap = await createExportBasemap(box, basemap, {
-      paper: poster.palette.paper,
+      palette: poster.palette,
       pixelRatio: plan.ratio,
       cssSize: plan.tile.cssSize,
       view: this.viewStateFor([0, 0]),

@@ -7,8 +7,9 @@
 // &sample=berlin-ubahn|… &basemap=plain|positron|… &paper=A4…A0 &orientation=… (dev/params.ts).
 
 import { useEffect, useMemo, useState } from 'react';
-import { OPENFREEMAP_STYLES, type Basemap, type Poster } from '@/domain/poster';
+import { BASEMAP_STYLES, type Basemap, type Poster } from '@/domain/poster';
 import { Button } from '@/editor/ui/controls';
+import { tiledBasemap } from '@/map/basemaps';
 import theme from '@/editor/ui/theme.module.css';
 import type { PreviewParams } from '@/poster/dev/params';
 import { showcase } from '@/poster/dev/showcases';
@@ -72,8 +73,8 @@ declare global {
 function basemapFor(name: string | null, current: Basemap): Basemap {
   if (!name || name === 'plain')
     return current.kind === 'plain' ? current : { kind: 'plain', color: '#ece8df' };
-  const style = OPENFREEMAP_STYLES.find((s) => s === name);
-  return style ? { kind: 'openfreemap', style, fallbackColor: '#e9e5dc' } : current;
+  const style = BASEMAP_STYLES.find((s) => s === name);
+  return style ? tiledBasemap(style) : current;
 }
 
 function buildPoster(params: PreviewParams, layout: RenderLayoutId): Poster {

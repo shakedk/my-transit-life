@@ -20,7 +20,7 @@ import {
   type Palette,
   type Poster,
 } from '@/domain/poster';
-import { basemapChoices, basemapLabels, basemapTone } from '@/map/basemaps';
+import { basemapChoices, basemapLabels, basemapTone, isDesignedStyle } from '@/map/basemaps';
 import { autoBadgeText } from '@/poster/content';
 import { layoutFonts } from '@/poster/layouts';
 import {
@@ -198,11 +198,17 @@ function LayoutSection() {
 
 function BackgroundSection() {
   const basemap = useEditorStore((s) => s.poster.basemap);
+  const palette = useEditorStore((s) => s.poster.palette);
   const edit = useEdit();
   const name = useId();
-  const choices = basemapChoices();
+  const choices = basemapChoices(palette);
   const plain = choices.filter((c) => c.basemap.kind === 'plain');
-  const tiled = choices.filter((c) => c.basemap.kind !== 'plain');
+  const ours = choices.filter(
+    (c) => c.basemap.kind !== 'plain' && isDesignedStyle(c.basemap.style),
+  );
+  const streets = choices.filter(
+    (c) => c.basemap.kind !== 'plain' && !isDesignedStyle(c.basemap.style),
+  );
 
   const pick = (choice: Basemap) => {
     edit((p) => {
@@ -234,7 +240,7 @@ function BackgroundSection() {
           onChange={() => pick(choice.basemap)}
         />
         <span className={styles.mapPreview}>
-          <MapPreview basemap={shown} />
+          <MapPreview basemap={shown} palette={palette} />
         </span>
         <span className={styles.cardLabel}>{basemapName(choice.basemap, choice.label)}</span>
       </label>
@@ -247,8 +253,10 @@ function BackgroundSection() {
         <legend className={styles.visuallyHidden}>Map background</legend>
         <p className={styles.groupLabel}>Plain</p>
         <div className={styles.mapGrid}>{plain.map(card)}</div>
-        <p className={styles.groupLabel}>Streets</p>
-        <div className={styles.mapGrid}>{tiled.map(card)}</div>
+        <p className={styles.groupLabel}>Poster maps</p>
+        <div className={styles.mapGrid}>{ours.map(card)}</div>
+        <p className={styles.groupLabel}>Street maps</p>
+        <div className={styles.mapGrid}>{streets.map(card)}</div>
       </fieldset>
       {basemap.kind === 'plain' ? (
         <ColorField
@@ -287,7 +295,8 @@ function BackgroundSection() {
           />
           <p className={styles.tip}>
             “Few” keeps district and water names, quietly. Map names always sit under the lines.
-            Street maps © OpenStreetMap contributors, via OpenFreeMap.
+            “Poster colors” and “Land and water” follow the poster’s palette. All maps ©
+            OpenStreetMap contributors, via OpenFreeMap.
           </p>
         </>
       )}
