@@ -48,7 +48,7 @@ describe('the Printful partner', () => {
     expect(init?.method).toBe('POST');
     expect(init?.headers).toMatchObject({ authorization: 'Bearer secret-token' });
     expect(bodyOf(fetch.mock.calls[0])).toEqual({
-      external_id: ORDER.id,
+      external_id: `tl-${ORDER.id}`,
       shipping: 'STANDARD',
       recipient: {
         name: 'Free Buyer',
@@ -60,7 +60,7 @@ describe('the Printful partner', () => {
       },
       items: [
         {
-          external_id: ORDER.id,
+          external_id: `tl-${ORDER.id}`,
           variant_id: 19516,
           quantity: 1,
           name: A2.label,
@@ -108,7 +108,7 @@ describe('the Printful partner', () => {
       },
     );
     expect(result).toEqual({ ref: '77' });
-    expect(fetch.mock.calls[1]?.[0]).toBe(`https://api.printful.com/orders/@${ORDER.id}`);
+    expect(fetch.mock.calls[1]?.[0]).toBe(`https://api.printful.com/orders/@tl-${ORDER.id}`);
   });
 
   it('has a variant for every product', () => {

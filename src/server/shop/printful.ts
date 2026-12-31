@@ -162,6 +162,13 @@ export interface PrintfulOptions {
   timeoutMs?: number;
 }
 
+/**
+ * Our order's id as Printful's external id: `tl-` + the id (25 characters; Printful takes 32).
+ * Our ids are base64url and may start with `-` or `_`; the prefix keeps them from doing so
+ * (a draft whose external id started with `-` did not show in Printful's dashboard).
+ */
+export const printfulExternalId = (orderId: string) => `tl-${orderId}`;
+
 export function printfulPartner(options: PrintfulOptions): PrintPartner {
   const call = options.fetch ?? fetch;
   const timeoutMs = options.timeoutMs ?? 30_000;
@@ -178,12 +185,12 @@ export function printfulPartner(options: PrintfulOptions): PrintPartner {
     async submit(order, product, fileUrl, address, submitOptions) {
       const variant = PRINTFUL_VARIANTS[product.id];
       const body = {
-        external_id: order.id,
+        external_id: printfulExternalId(order.id),
         shipping: 'STANDARD',
         recipient: printfulRecipient(address, order.buyer?.email ?? null),
         items: [
           {
-            external_id: order.id,
+            external_id: printfulExternalId(order.id),
             variant_id: variant,
             quantity: 1,
             name: product.label,
@@ -202,7 +209,9 @@ export function printfulPartner(options: PrintfulOptions): PrintPartner {
       const why = await problem(response);
       // A retry of an order Printful already has: use the first one.
       if (/external id/iu.test(why) && /exist/iu.test(why)) {
-        const existing = await request(`/orders/@${encodeURIComponent(order.id)}`);
+        const existing = await request(
+          `/orders/@${encodeURIComponent(printfulExternalId(order.id))}`,
+        );
         if (existing.ok) return { ref: String(okSchema.parse(await existing.json()).result.id) };
       }
       throw new Error(why);
