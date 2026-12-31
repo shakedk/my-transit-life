@@ -118,6 +118,16 @@ describe('the shop service', () => {
     await expect(shop.confirm(id, 'someone-else')).rejects.toThrow(/not for this order/);
   });
 
+  it('records which partner took the order when a router chose it', async () => {
+    const { shop, store } = testShop({
+      print: { name: 'routed', submit: () => Promise.resolve({ ref: 'r1', partner: 'prodigi' }) },
+    });
+    const id = await orderWithFile(shop);
+    const ref = new URL((await shop.checkout(id, URLS)).redirectUrl).searchParams.get('ref') ?? '';
+    await shop.confirm(id, ref);
+    expect((await store.get(id))?.print).toEqual({ partner: 'prodigi', ref: 'r1' });
+  });
+
   it('marks the order failed when the print partner refuses it', async () => {
     const { shop, store } = testShop({
       print: { name: 'broken', submit: () => Promise.reject(new Error('out of paper')) },

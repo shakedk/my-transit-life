@@ -29,13 +29,16 @@ export interface PaymentProvider {
 
 export interface PrintPartner {
   readonly name: string;
-  /** Orders the print; returns the partner's order reference. */
+  /**
+   * Orders the print; returns the partner's order reference, and the partner that took it when
+   * this one chose among several (routing.ts).
+   */
   submit(
     order: Order,
     product: Product,
     fileUrl: string,
     address: Address,
-  ): Promise<{ ref: string }>;
+  ): Promise<{ ref: string; partner?: string }>;
 }
 
 /** A test buyer: the fake provider "collects" this address. */
@@ -74,11 +77,11 @@ export function fakePaymentProvider(): PaymentProvider {
 }
 
 /** A print partner that accepts every order and prints nothing. */
-export function fakePrintPartner(): PrintPartner {
+export function fakePrintPartner(name = 'fake'): PrintPartner {
   return {
-    name: 'fake',
+    name,
     submit(order) {
-      return Promise.resolve({ ref: `fake-print-${order.id}` });
+      return Promise.resolve({ ref: `${name}-print-${order.id}` });
     },
   };
 }

@@ -11,6 +11,7 @@ import { RateLimiter } from '../rate-limit';
 import { memoryFileStore } from './files';
 import type { ShopContext } from './handlers';
 import { fakePaymentProvider, fakePrintPartner } from './providers';
+import { routedPrintPartner } from './routing';
 import { createShopService, type SystemLookup } from './service';
 import { memoryOrderStore } from './store';
 import { NO_TURNSTILE, turnstile } from './turnstile';
@@ -45,7 +46,11 @@ export function shopContext(): ShopContext {
         store: memoryOrderStore(),
         files: memoryFileStore(),
         payment: fakePaymentProvider(),
-        print: fakePrintPartner(),
+        // Both partners, one chosen per order (routing.ts); fake until their keys exist.
+        print: routedPrintPartner(
+          { printful: fakePrintPartner('printful'), prodigi: fakePrintPartner('prodigi') },
+          log,
+        ),
         turnstile: secret ? turnstile(secret) : NO_TURNSTILE,
         systems: lookupSystem,
         uploadUrl: (id) => `/api/shop/orders/${id}/file`,
