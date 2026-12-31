@@ -3,12 +3,15 @@
 // only each code's SHA-256 hash (a code has 60 random bits, so a fast hash is enough), and marks
 // it used by one order. A repeat by the same order is not a second use.
 //
-// This file imports only Node and Zod (no `@/` paths): scripts/shop-invites.ts runs it directly.
+// This file imports only Node and Zod (no `@/` paths, types aside): scripts/shop-invites.ts runs
+// it directly.
 
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { z } from 'zod';
+// A type only: erased when the script runs this file directly.
+import type { FirestoreLike } from './firestore-store';
 
 /** Crockford's base 32: no I, L, O or U, so a code is easy to read and type. */
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -149,6 +152,49 @@ export function fileInviteStore(path: string): InviteStore {
         const result = redeemIn(file.invites, hash, orderId, now);
         if (result === 'ok' && before === null) await write(file);
         return result;
+      }),
+  };
+}
+
+export const INVITES_COLLECTION = 'shop_invites';
+
+/**
+ * Codes in Firestore (SHOP_STORE=firestore), collection `shop_invites`, one document per code
+ * (id: its hash). A redeem runs in a transaction, so a code goes to one order even when two
+ * orders send it at the same moment.
+ */
+export function firestoreInviteStore(
+  db: FirestoreLike,
+  collection = INVITES_COLLECTION,
+): InviteStore {
+  const ref = (hash: string) => db.collection(collection).doc(hash);
+  return {
+    add: (hashes, now) =>
+      db.runTransaction(async (transaction) => {
+        const fresh = [...new Set(hashes)];
+        // Reads first, then writes (Firestore's rule for transactions).
+        const snapshots = await Promise.all(fresh.map((hash) => transaction.get(ref(hash))));
+        fresh.forEach((hash, i) => {
+          if (snapshots[i]?.exists) return;
+          transaction.set(ref(hash), {
+            hash,
+            createdAt: now.toISOString(),
+            usedBy: null,
+            usedAt: null,
+          });
+        });
+      }),
+    redeem: (hash, orderId, now) =>
+      db.runTransaction(async (transaction): Promise<RedeemResult> => {
+        const snapshot = await transaction.get(ref(hash));
+        if (!snapshot.exists) return 'unknown';
+        const invite = inviteSchema.safeParse(snapshot.data());
+        if (!invite.success) throw new Error('A stored invite does not match the invite record');
+        if (invite.data.usedBy === null) {
+          transaction.update(ref(hash), { usedBy: orderId, usedAt: now.toISOString() });
+          return 'ok';
+        }
+        return invite.data.usedBy === orderId ? 'ok' : 'used';
       }),
   };
 }

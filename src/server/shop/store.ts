@@ -1,9 +1,16 @@
-// Orders on the server. One interface, two stores: in memory (now: development, tests, one
-// instance) and Firestore (before launch, with the owner's OK to create the database).
+// Orders on the server. One interface, two stores: in memory (development, tests, one
+// instance) and Firestore (firestore-store.ts; SHOP_STORE=firestore).
 
-import type { Orientation } from '@/domain/paper';
+import { z } from 'zod';
+import { orientationSchema, type Orientation } from '@/domain/paper';
 import type { Address } from '@/shop/address';
-import type { OrderStatus, ProductId, PublicOrder } from '@/shop/order';
+import {
+  orderStatusSchema,
+  productIdSchema,
+  type OrderStatus,
+  type ProductId,
+  type PublicOrder,
+} from '@/shop/order';
 import { productById } from './products';
 
 export type { Address };
@@ -29,6 +36,40 @@ export interface Order {
   /** Why it failed, for the owner (never shown to the buyer). */
   failure: string | null;
 }
+
+const nullableText = z.string().nullable();
+
+/** An order as stored: what a store reads back is checked against this, never trusted. */
+export const orderRecordSchema = z.object({
+  id: z.string().min(1).max(64),
+  status: orderStatusSchema,
+  productId: productIdSchema,
+  orientation: orientationSchema,
+  networkIds: z.array(z.string()).max(6),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  file: z
+    .object({ key: z.string(), bytes: z.number(), width: z.number(), height: z.number() })
+    .nullable(),
+  payment: z.object({ provider: z.string(), ref: z.string() }).nullable(),
+  buyer: z
+    .object({
+      email: z.string(),
+      address: z.object({
+        name: z.string(),
+        line1: z.string(),
+        line2: nullableText,
+        city: z.string(),
+        state: nullableText,
+        postalCode: nullableText,
+        country: z.string(),
+      }),
+    })
+    .nullable(),
+  print: z.object({ partner: z.string(), ref: z.string() }).nullable(),
+  tracking: z.object({ carrier: z.string(), url: z.string() }).nullable(),
+  failure: nullableText,
+});
 
 export interface OrderStore {
   create(order: Order): Promise<void>;
