@@ -206,3 +206,63 @@ export function sameBasemapChoice(a: Basemap, b: Basemap): boolean {
   if (a.kind === 'openfreemap' && b.kind === 'openfreemap') return a.style === b.style;
   return true;
 }
+
+/** A look's card: a tiny poster in its paper, ink and map colors, with the poster's lines. */
+export function LookPreview({
+  basemap,
+  palette,
+  titleFont,
+  lineColors,
+}: {
+  basemap: Basemap;
+  palette: PaletteColors;
+  /** CSS font family for the title's "Aa". */
+  titleFont: string;
+  /** Up to three of the poster's line colors (sample colors when it has none). */
+  lineColors: readonly string[];
+}) {
+  const map =
+    basemap.kind === 'plain'
+      ? { land: basemap.color, road: basemap.color, water: basemap.color, park: basemap.color }
+      : (previewColors(basemap.style, palette) ?? STYLE_COLORS['positron']);
+  if (!map) return null;
+  const colors = lineColors.length > 0 ? lineColors : ['#d6452c', '#2a7ab8', '#3f9a4a'];
+  return (
+    <svg width="100%" height="100%" viewBox="0 0 48 64" aria-hidden="true">
+      <rect width="48" height="64" fill={palette.paper} />
+      <text
+        x="5"
+        y="13"
+        fontSize="9"
+        fontWeight="700"
+        fill={palette.ink}
+        style={{ fontFamily: titleFont }}
+      >
+        Aa
+      </text>
+      <rect x="5" y="16" width="38" height="0.8" fill={palette.accent} />
+      <svg
+        x="5"
+        y="19"
+        width="38"
+        height="38"
+        viewBox="0 0 64 40"
+        preserveAspectRatio="xMidYMid slice"
+      >
+        <rect width="64" height="40" fill={map.land} />
+        <path d="M0 30c10-4 18 2 28-2s16-10 36-6v18H0Z" fill={map.water} />
+        <path d="M-2 12h68M20-2v44M46 42 38-2" stroke={map.road} strokeWidth="1.6" fill="none" />
+      </svg>
+      {colors.slice(0, 3).map((color, i) => (
+        <path
+          key={color + String(i)}
+          d={`M8 ${28 + i * 8}c8-6 14 6 22 0s8-4 10-2`}
+          stroke={color}
+          strokeWidth="2"
+          strokeLinecap="round"
+          fill="none"
+        />
+      ))}
+    </svg>
+  );
+}

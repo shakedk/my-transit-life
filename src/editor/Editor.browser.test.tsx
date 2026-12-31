@@ -207,6 +207,26 @@ describe('the editor', () => {
     expect(saved.status === 'found' && saved.poster.stickers).toHaveLength(1);
   });
 
+  it('applies a look in one click, and undo brings the old style back', async () => {
+    const screen = await renderEditor();
+    await screen.getByRole('button', { name: /^Step 4:/ }).click();
+    const looks = screen.getByRole('group', { name: 'Looks' });
+    const before = poster();
+    // Lines only: a plain background, so no tiles load in the test.
+    await looks.getByRole('radio', { name: 'Lines only' }).click();
+    expect(poster().basemap).toEqual({ kind: 'plain', color: '#ffffff' });
+    expect(poster().palette.paper).toBe('#ffffff');
+    expect(poster().fonts).toEqual({ title: 'bebas-neue', body: 'inter' });
+    await expect.element(looks.getByRole('radio', { name: 'Lines only' })).toBeChecked();
+    // A change to one part ends the look.
+    await screen.getByRole('radio', { name: 'Oswald' }).first().click();
+    await expect.element(looks.getByRole('radio', { name: 'Lines only' })).not.toBeChecked();
+    await userEvent.keyboard('{Control>}z{/Control}');
+    await userEvent.keyboard('{Control>}z{/Control}');
+    expect(poster().palette).toEqual(before.palette);
+    expect(poster().basemap).toEqual(before.basemap);
+  });
+
   it('notes stops hidden for being off the drawn line, and shows them on request', async () => {
     const screen = await renderEditor({ live: false });
     // Lines without a place: the map's area as it is (the sample city).

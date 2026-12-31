@@ -20,12 +20,21 @@ import {
   type Palette,
   type Poster,
 } from '@/domain/poster';
-import { basemapChoices, basemapLabels, basemapTone, isDesignedStyle } from '@/map/basemaps';
+import {
+  basemapChoices,
+  basemapLabels,
+  basemapTone,
+  isDesignedStyle,
+  plainBasemap,
+  tiledBasemap,
+} from '@/map/basemaps';
 import { autoBadgeText } from '@/poster/content';
 import { layoutFonts } from '@/poster/layouts';
 import {
   applyLayoutFonts,
+  applyLook,
   applyPalette,
+  currentLook,
   applyRouteColors,
   hasLayoutFonts,
   setBadgeText,
@@ -41,6 +50,7 @@ import {
   setTitle,
 } from '../actions';
 import { useNetworkProvider } from '../data/network-data';
+import { LOOKS, lookPalette } from '../looks';
 import { PALETTE_PRESETS, ROUTE_COLOR_SETS } from '../palettes';
 import { useEditorStore, type UpdateOptions } from '../store';
 import {
@@ -54,7 +64,7 @@ import {
   cx,
 } from '../ui/controls';
 import { RoutePill } from './RoutePill';
-import { basemapName, LayoutThumb, MapPreview, sameBasemapChoice } from './previews';
+import { basemapName, LayoutThumb, LookPreview, MapPreview, sameBasemapChoice } from './previews';
 import styles from './steps.module.css';
 
 const LAYOUT_LABELS: Record<LayoutId, string> = {
@@ -567,9 +577,59 @@ function LinesSection() {
   );
 }
 
+function LooksSection() {
+  const poster = useEditorStore((s) => s.poster);
+  const edit = useEdit();
+  const name = useId();
+  const on = currentLook(poster);
+  const lineColors = poster.routes.slice(0, 3).map((r) => r.color);
+  return (
+    <Section title="Looks">
+      <fieldset className={styles.fieldset}>
+        <legend className={styles.visuallyHidden}>Looks</legend>
+        <div className={styles.lookGrid}>
+          {LOOKS.map((look) => {
+            const { palette } = lookPalette(look);
+            const basemap =
+              look.map === 'plain' ? plainBasemap(palette.paper) : tiledBasemap(look.map, palette);
+            return (
+              <label
+                key={look.id}
+                className={cx(styles.lookCard, on?.id === look.id && styles.cardOn)}
+              >
+                <input
+                  type="radio"
+                  name={name}
+                  className={styles.cardInput}
+                  checked={on?.id === look.id}
+                  onChange={() => edit((p) => applyLook(p, look))}
+                />
+                <span className={styles.lookPreview}>
+                  <LookPreview
+                    basemap={basemap}
+                    palette={palette}
+                    titleFont={FONTS[look.fonts.title].family}
+                    lineColors={lineColors}
+                  />
+                </span>
+                <span className={styles.cardLabel}>{look.label}</span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+      <p className={styles.tip}>
+        A look sets the palette, the map and the fonts. Your lines keep their colors. Change any
+        part below.
+      </p>
+    </Section>
+  );
+}
+
 export function StyleStep() {
   return (
     <>
+      <LooksSection />
       <TextSection />
       <LayoutSection />
       <BackgroundSection />

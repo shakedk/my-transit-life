@@ -417,3 +417,12 @@ Decision, then why. How each was built is in the sections below.
 - The screen and the export load the same style through `basemapStyleSource` (a URL for OpenFreeMap's, JSON for ours, then `posterizeStyle` for tone and names). The map is built again only when `basemapStyleKey` changes: style, tone, names, and the palette for the styles that use it (and the paper for a faded tone). Why: one code path; a palette change does not reload a map that does not use the palette.
 - A new palette keeps the chosen map. For our styles, the fallback color (shown while tiles load) becomes the style's land color with the new palette. Why: before, a palette always set the fallback to its plain map color, which suits only OpenFreeMap's styles.
 - The Style step shows three groups: Plain, Poster maps, Street maps (OpenFreeMap's). The blue style is "Blue lines", not "Blueprint". Why: the palette called Blueprint sits in the same step.
+
+## Looks · 2026-12-30
+
+- The Style step opens with "Looks": 8 cards (Paper, Gallery, Night, Drafting table, Atlas, Garden, Coast, Lines only). One click sets the palette, the map and both fonts, in one undo step (`applyLook`, `src/editor/looks.ts`). Why: the owner wants the app easy for people who are not designers; one choice gives a poster whose parts fit.
+- A look keeps the lines' colors and the place-name setting. Why: the lines' colors are the real ones people know (U2 red); a look must not repaint them.
+- A look's fonts count as the user's (`fontsChosenByUser`), so a later layout change keeps them. Why: the look was a choice; the layout must not undo half of it.
+- The card is on (`currentLook`) only while the palette, the map and the fonts all match the look. Changing any part turns it off; the other controls work as before. Why: an honest state, no hidden link between controls.
+- New palette preset "Atlas" (cream paper, brown ink, rust accent) for the Atlas look.
+- Look names differ from the map and palette names in the same step (Night, not Midnight or Noir). Why: the same name twice in one step is confusing, and screen readers read the names alone.

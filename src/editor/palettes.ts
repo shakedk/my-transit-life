@@ -75,6 +75,18 @@ export const PALETTE_PRESETS: readonly PalettePreset[] = [
     },
     mapColor: '#efdccb',
   },
+  {
+    id: 'atlas',
+    label: 'Atlas',
+    palette: {
+      paper: '#f3ead6',
+      ink: '#3d2e1f',
+      accent: '#9c4a2f',
+      stopFill: '#fffaf0',
+      stopStroke: '#3d2e1f',
+    },
+    mapColor: '#efe3c6',
+  },
 ];
 
 export interface RouteColorSet {

@@ -30,10 +30,11 @@ import {
 import { countPoints } from '@/domain/geo';
 import type { PosterSelection } from '@/poster/PosterView';
 import { fitPosterView, mapBox } from '@/poster/fit';
-import { isDesignedStyle, styleLandColor } from '@/map/basemaps';
+import { isDesignedStyle, styleLandColor, tiledBasemap } from '@/map/basemaps';
 import { fitView } from '@/map/view';
 import { layoutFonts } from '@/poster/layouts';
 import { nudgeLonLat, orderAlong } from './geo';
+import { LOOKS, lookPalette, type Look } from './looks';
 
 const close = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
 
@@ -570,6 +571,46 @@ export function applyPalette(poster: Poster, palette: Palette, mapColor: HexColo
             : mapColor,
         };
   return { ...poster, palette: { ...palette }, basemap };
+}
+
+const PALETTE_KEYS: readonly (keyof Palette)[] = [
+  'paper',
+  'ink',
+  'accent',
+  'stopFill',
+  'stopStroke',
+];
+const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+
+/**
+ * Applies a look (looks.ts): its palette, its map (keeping the poster's place-name setting) and
+ * its fonts, as the user's own fonts so a layout change keeps them. The lines keep their colors.
+ */
+export function applyLook(poster: Poster, look: Look): Poster {
+  const { palette } = lookPalette(look);
+  const labels = poster.basemap.kind === 'plain' ? undefined : poster.basemap.labels;
+  const basemap: Basemap =
+    look.map === 'plain'
+      ? { kind: 'plain', color: palette.paper }
+      : { ...tiledBasemap(look.map, palette), ...(labels ? { labels } : {}) };
+  return setFonts({ ...poster, palette: { ...palette }, basemap }, look.fonts);
+}
+
+/** The look the poster has now: its palette, map and fonts are the look's. Null if none. */
+export function currentLook(poster: Poster): Look | null {
+  return (
+    LOOKS.find((look) => {
+      const { palette } = lookPalette(look);
+      const colors = PALETTE_KEYS.every((key) => same(palette[key], poster.palette[key]));
+      const map =
+        look.map === 'plain'
+          ? poster.basemap.kind === 'plain' && same(poster.basemap.color, palette.paper)
+          : poster.basemap.kind === 'openfreemap' && poster.basemap.style === look.map;
+      const fonts =
+        poster.fonts.title === look.fonts.title && poster.fonts.body === look.fonts.body;
+      return colors && map && fonts;
+    }) ?? null
+  );
 }
 
 /** The user picks a font: from now on, a layout change keeps the poster's fonts. */
