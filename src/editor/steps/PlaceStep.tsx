@@ -13,6 +13,7 @@ import { placeLabel } from '../area';
 import {
   searchThisArea,
   startSearchArea,
+  useEmptySystems,
   usePosterAreaSystems,
   useSearchArea,
 } from '../data/area-data';
@@ -31,6 +32,7 @@ const EMPTY_AREA = 'No transit data for this area. Try a bigger area or another 
 function AreaSystems() {
   const [retry, setRetry] = useState(0);
   const state = usePosterAreaSystems(retry);
+  const empty = useEmptySystems();
   const longDistance = useUiStore((s) => s.longDistance);
   const setLongDistance = useUiStore((s) => s.setLongDistance);
   const setLinesMode = useUiStore((s) => s.setLinesMode);
@@ -63,7 +65,7 @@ function AreaSystems() {
 
   const systems: AreaSystem[] = state.data;
   const far = longDistanceSystems(systems);
-  const groups = groupByMode(shownSystems(systems, longDistance));
+  const groups = groupByMode(shownSystems(systems, longDistance, empty));
   const open = (mode: AreaSystem['modes'][number]) => {
     setLinesMode(mode);
     setStep('lines');

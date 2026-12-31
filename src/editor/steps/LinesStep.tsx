@@ -23,8 +23,10 @@ import {
 } from '../actions';
 import { placeLabel } from '../area';
 import {
+  areaKey,
   currentSearchArea,
   startSearchArea,
+  useEmptySystems,
   usePosterAreaSystems,
   useSearchArea,
 } from '../data/area-data';
@@ -232,9 +234,10 @@ export function LinesStep() {
   useEffect(() => startSearchArea(true), []);
   const areaState = usePosterAreaSystems(retry);
   const searchArea = useSearchArea();
+  const empty = useEmptySystems();
   const listed = useMemo(
-    () => (areaState.status === 'success' ? shownSystems(areaState.data, longDistance) : []),
-    [areaState, longDistance],
+    () => (areaState.status === 'success' ? shownSystems(areaState.data, longDistance, empty) : []),
+    [areaState, longDistance, empty],
   );
   const own = usePosterOnlySystems(listed);
   const groups = useMemo(() => groupByMode([...listed, ...own]), [listed, own]);
@@ -253,6 +256,12 @@ export function LinesStep() {
     [lists, mode],
   );
   const results = useMemo(() => filterLines(lines, query), [lines, query]);
+  // Systems with no lines in the area: remembered, so both steps hide them (no extra call).
+  useEffect(() => {
+    if (lists.status !== 'success' || !searchArea?.bbox) return;
+    const none = [...lists.data.lists].filter(([, list]) => list.length === 0).map(([id]) => id);
+    if (none.length > 0) useUiStore.getState().noteEmptySystems(areaKey(searchArea.bbox), none);
+  }, [lists, searchArea]);
 
   if (!mode) {
     if (areaState.status === 'loading' || areaState.status === 'idle') {

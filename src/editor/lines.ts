@@ -28,8 +28,12 @@ export function longDistanceSystems(systems: readonly AreaSystem[]): AreaSystem[
 export function shownSystems(
   systems: readonly AreaSystem[],
   withLongDistance: boolean,
+  /** Systems known to have no lines in the area: hidden. */
+  empty: ReadonlySet<string> = new Set(),
 ): AreaSystem[] {
-  return withLongDistance ? [...systems] : systems.filter((s) => s.scope !== 'long-distance');
+  return systems.filter(
+    (s) => !empty.has(s.id) && (withLongDistance || s.scope !== 'long-distance'),
+  );
 }
 
 /** The systems grouped by mode, modes in display order (MODE_ORDER), each system once per mode. */
