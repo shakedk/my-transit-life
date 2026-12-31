@@ -451,3 +451,11 @@ Decision, then why. How each was built is in the sections below.
 - The texts live in `src/legal/terms.ts` and `privacy.ts` as Markdown, rendered by our own small renderer (`markdown.tsx`: headings, paragraphs, lists, bold; `[PLACEHOLDERS]` highlighted). It builds React elements, never HTML strings. Why: no new package and no way for the text to inject markup.
 - The Terms name each data supplier (Interline/Transitland, feed publishers, OpenStreetMap contributors, OpenFreeMap, Geoapify), give the data "as is", and say the suppliers have no liability to the user. The Privacy Policy lists what each supplier receives (OpenFreeMap sees the browser's IP address because the browser loads its tiles).
 - Credits lists the map, data and place-search sources, the main software packages and the fonts, with licenses read from each package.
+
+## Order a print · 2026-12-30
+
+- The top bar shows "Order a print" only when `GET /api/shop/products` answers, so production (no `SHOP_ENABLED`) looks as before. The dialog offers the sizes and prices from the server, says "Test shop: nothing is charged and nothing is printed" while the providers are fake, and links the Terms.
+- Ordering: the server makes the order (bot and license checks) → the browser renders the print file with the export code (PNG, the product's paper, 300 dpi, the screen's lanes, the uploaded stickers) → checks its pixel size against the order → uploads it → goes to the payment page. If the device cannot make the file at full size, it says so and suggests a smaller size. Why: the print is made from exactly what the user sees, with no second renderer on the server.
+- `/order/<id>` is the receipt: it confirms the payment once when the buyer comes back with `?ref=` (or PayPal's `?token=`), then shows the status and checks again every 5 s while the order is moving. It has `noindex` and `no-referrer`. A reload confirms nothing twice.
+- The Turnstile widget is not in the dialog yet (the dialog sends a placeholder token); it comes with its keys and a CSP change for `challenges.cloudflare.com`. Why: no keys yet; the fake shop takes no money.
+- The e2e server runs with `SHOP_ENABLED=1`, so e2e checks a whole order with the fake providers.

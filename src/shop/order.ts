@@ -72,7 +72,11 @@ export const publicOrderSchema = z.object({
 });
 export type PublicOrder = z.infer<typeof publicOrderSchema>;
 
-export const productsResponseSchema = z.object({ products: z.array(productSchema).max(20) });
+export const productsResponseSchema = z.object({
+  products: z.array(productSchema).max(20),
+  /** True while the shop uses fake providers: nothing is charged or printed. */
+  test: z.boolean(),
+});
 
 export const createOrderRequestSchema = z.strictObject({
   productId: productIdSchema,

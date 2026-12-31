@@ -10,6 +10,7 @@ import { setName } from './actions';
 import { exportPosterJson, importPosterJson } from './io/file-actions';
 import { MAX_IMPORT_BYTES } from './io/poster-file';
 import { PrintExport } from './PrintExport';
+import { OrderPrint } from './shop/OrderPrint';
 import { useEditorStore, type SaveStatus } from './store';
 import { toast, useUiStore } from './ui-store';
 import { Badge, Button, Group, IconButton, cx } from './ui/controls';
@@ -219,6 +220,9 @@ export function TopBar({ viewOnly = false }: { viewOnly?: boolean } = {}) {
           <span className={styles.buttonText}>Save file</span>
         </Button>
         {viewOnly ? null : <PropertiesToggle />}
+        {viewOnly ? null : (
+          <OrderPrint className={styles.fileButton} labelClassName={styles.buttonText} />
+        )}
         <Button
           variant="primary"
           icon="export"

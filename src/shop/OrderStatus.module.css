@@ -1,0 +1,68 @@
+.main {
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 3rem 1.5rem;
+  line-height: 1.55;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.title {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 2rem;
+  letter-spacing: -0.02em;
+}
+
+.body {
+  margin: 0 0 1.5rem;
+  color: var(--text-2);
+}
+
+.facts {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0 0 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.facts dt {
+  color: var(--text-3);
+}
+
+.facts dd {
+  margin: 0;
+  text-align: right;
+}
+
+.id {
+  font-family: ui-monospace, monospace;
+  font-size: 0.8125rem;
+}
+
+.note {
+  color: var(--text-3);
+  font-size: 0.875rem;
+}
+
+.problem {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-lg);
+  background: #fde8e6;
+  color: #8a1c10;
+}

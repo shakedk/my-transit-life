@@ -33,7 +33,8 @@ const config: PlaywrightTestConfig = defineConfig({
   webServer: {
     command: `pnpm exec next start --port ${port}`,
     // The dev pages (/dev/poster, /dev/export) are off in production builds; e2e drives them.
-    env: { TRANSIT_LIFE_DEV_PAGES: '1' },
+    // The shop is on with its fake providers (nothing is charged), so e2e/shop.spec.ts can order.
+    env: { TRANSIT_LIFE_DEV_PAGES: '1', SHOP_ENABLED: '1' },
     url,
     reuseExistingServer: !process.env['CI'],
     timeout: 60_000,
