@@ -3,6 +3,7 @@
 // The Content Security Policy allows our own origin (pages, scripts, our /api routes, the
 // transit-braid worker and its .wasm) plus the map tile hosts, and nothing else:
 //   - OpenFreeMap (MapLibre street background, keyless)
+// and Cloud Storage for the shop's print file upload (a signed link to our own bucket).
 // The browser never calls Transitland: our /api routes do, on the server.
 //
 // Inline scripts: none run without this request's nonce. src/proxy.ts makes a fresh nonce for
@@ -12,6 +13,9 @@
 
 /** Hosts the map libraries fetch styles, tiles, glyphs and sprites from. */
 export const MAP_HOSTS: readonly string[] = ['https://tiles.openfreemap.org'];
+
+/** Where the browser uploads a print file: our bucket, through a signed link (cloud-files.ts). */
+export const UPLOAD_HOSTS: readonly string[] = ['https://storage.googleapis.com'];
 
 export interface CspOptions {
   /** `next dev`: React's dev build needs eval for its error overlay and stack traces. */
@@ -47,7 +51,7 @@ export function contentSecurityPolicy({ dev, nonce }: CspOptions): string {
     'style-src': "'self' 'unsafe-inline'",
     'img-src': `'self' data: blob: ${maps}`,
     'font-src': "'self'",
-    'connect-src': `'self' ${maps}`,
+    'connect-src': `'self' ${maps} ${UPLOAD_HOSTS.join(' ')}`,
     // transit-braid's worker is same-origin; MapLibre starts blob: workers.
     'worker-src': "'self' blob:",
     'child-src': "'self' blob:",

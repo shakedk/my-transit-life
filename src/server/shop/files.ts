@@ -1,25 +1,56 @@
 // Print files: the browser renders the poster and uploads a PNG; the print partner fetches it.
-// One interface: in memory now (uploads go to our own route), a Cloud Storage bucket with signed
-// URLs before launch (owner's OK to create it).
+// Two stores: in memory (development and tests; uploads go to our own route) and a Cloud Storage
+// bucket (cloud-files.ts): the browser uploads straight to the bucket with a signed link (Cloud
+// Run takes at most 32 MB per request; an A1 file can be larger), and the print partner downloads
+// it with another signed link.
+
+/** Where the browser sends the print file. */
+export interface UploadTarget {
+  /** A signed bucket URL for a PUT. */
+  url: string;
+  /** Headers the upload must send as they are (they are part of the signature). */
+  headers: Readonly<Record<string, string>>;
+  /** True: after the upload, the browser tells our server (POST /api/shop/orders/<id>/file). */
+  direct: boolean;
+}
+
+/** A stored file's size and first bytes (enough for pngSize). */
+export interface FilePeek {
+  key: string;
+  bytes: number;
+  head: Uint8Array;
+}
 
 export interface PrintFileStore {
+  /** True when partnerUrl gives a URL the print partner can reach from the internet. */
+  readonly publicUrls: boolean;
+  /**
+   * Where the browser uploads this order's file, or null: to our own route, which calls put.
+   * `maxBytes` is enforced by the bucket for direct uploads.
+   */
+  uploadTarget(orderId: string, maxBytes: number): Promise<UploadTarget | null>;
   /** Keeps a checked file; returns its key. */
   put(orderId: string, bytes: Uint8Array): Promise<string>;
+  /** After a direct upload: the stored file's size and first bytes, or null when there is none. */
+  peek(orderId: string): Promise<FilePeek | null>;
   /** The file, or null (tests and the fake print partner read it). */
   get(key: string): Promise<Uint8Array | null>;
   /** A URL the print partner can fetch the file from. */
-  partnerUrl(key: string): string;
-  /** True when partnerUrl gives a URL the print partner can reach from the internet. */
-  readonly publicUrls: boolean;
+  partnerUrl(key: string): Promise<string>;
 }
+
+/** The key of an order's print file. */
+export const printFileKey = (orderId: string) => `print-files/${orderId}.png`;
 
 /** Files in memory, at most `maxFiles` (the oldest go first). For development and tests only. */
 export function memoryFileStore(maxFiles = 20): PrintFileStore {
   const files = new Map<string, Uint8Array>();
   return {
     publicUrls: false,
+    uploadTarget: () => Promise.resolve(null),
+    peek: () => Promise.resolve(null),
     put(orderId, bytes) {
-      const key = `print-files/${orderId}.png`;
+      const key = printFileKey(orderId);
       files.delete(key);
       files.set(key, bytes);
       while (files.size > maxFiles) {
@@ -33,7 +64,7 @@ export function memoryFileStore(maxFiles = 20): PrintFileStore {
       return Promise.resolve(files.get(key) ?? null);
     },
     partnerUrl(key) {
-      return `memory://${key}`;
+      return Promise.resolve(`memory://${key}`);
     },
   };
 }

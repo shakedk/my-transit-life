@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { contentSecurityPolicy, createNonce, MAP_HOSTS, securityHeaders } from './headers';
+import {
+  contentSecurityPolicy,
+  createNonce,
+  MAP_HOSTS,
+  securityHeaders,
+  UPLOAD_HOSTS,
+} from './headers';
 
 /** The CSP as a map from directive name to its sources. */
 function directives(csp: string): Map<string, string[]> {
@@ -41,7 +47,7 @@ describe('contentSecurityPolicy', () => {
   });
 
   it('allows only our origin and the map hosts to be fetched', () => {
-    expect(page.get('connect-src')).toEqual(["'self'", ...MAP_HOSTS]);
+    expect(page.get('connect-src')).toEqual(["'self'", ...MAP_HOSTS, ...UPLOAD_HOSTS]);
     expect(MAP_HOSTS.every((host) => host.startsWith('https://'))).toBe(true);
     expect(page.get('connect-src')?.join(' ')).not.toMatch(/transit\.land/);
   });

@@ -42,6 +42,9 @@ export const ServerEnvSchema = z.object({
   SHOP_MODE: optional(z.enum(['paid', 'free'], { error: 'must be paid or free' })),
   SHOP_INVITES_FILE: optional(z.string().max(500)),
   PRINTFUL_API_TOKEN: optional(z.string()),
+  PRINT_FILES_BUCKET: optional(
+    z.string().regex(/^[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]$/u, { error: 'must be a bucket name' }),
+  ),
   TURNSTILE_SECRET_KEY: optional(z.string()),
   SITE_URL: optional(
     z.url({

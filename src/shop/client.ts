@@ -52,10 +52,18 @@ export async function uploadPrintFile(upload: Upload, file: Blob): Promise<Publi
   if (file.size > upload.maxBytes) throw new ShopError('The print file is too large to upload.');
   const response = await fetch(upload.url, {
     method: upload.method,
-    headers: { 'content-type': upload.contentType },
+    headers: { ...upload.headers, 'content-type': upload.contentType },
     body: file,
-  });
-  return (await read(response, orderResponseSchema)).order;
+  }).catch(() => null);
+  if (!upload.finishUrl) {
+    if (!response) throw new ShopError('The upload stopped. Check your connection and try again.');
+    return (await read(response, orderResponseSchema)).order;
+  }
+  // Straight to storage: its answer is not ours. Then our server checks the file there.
+  if (!response?.ok)
+    throw new ShopError('The upload stopped. Check your connection and try again.');
+  const done = await fetch(upload.finishUrl, { method: 'POST' });
+  return (await read(done, orderResponseSchema)).order;
 }
 
 export async function startCheckout(orderId: string): Promise<string> {

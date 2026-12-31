@@ -188,6 +188,17 @@ export function handleFile(
   );
 }
 
+/** POST /api/shop/orders/<id>/file: the browser uploaded the print file straight to storage. */
+export function handleFinishUpload(
+  request: Request,
+  context: ShopContext,
+  id: string,
+): Promise<Response> {
+  return run(request, context, async (shop) =>
+    json(orderResponseSchema, { order: await shop.finishUpload(orderId(id)) }),
+  );
+}
+
 /** POST /api/shop/orders/<id>/checkout: the payment page's URL. */
 export function handleCheckout(
   request: Request,

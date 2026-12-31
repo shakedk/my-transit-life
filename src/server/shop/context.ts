@@ -5,11 +5,13 @@
 // and print partners, which take no money and print nothing; orders and print files live in
 // this process's memory.
 
+import { Storage } from '@google-cloud/storage';
 import { isSampleNetworkId, sampleIndexSchema } from '@/data/sample-provider';
 import sampleIndexJson from '../../../public/samples/index.json';
 import { apiContext } from '../context';
 import { trustProxyFromEnv } from '../client-address';
 import { RateLimiter } from '../rate-limit';
+import { cloudFileStore } from './cloud-files';
 import { memoryFileStore } from './files';
 import type { ShopContext } from './handlers';
 import { DEFAULT_INVITES_FILE, fileInviteStore } from './invites';
@@ -47,7 +49,8 @@ export function shopContext(): ShopContext {
   const secret = process.env['TURNSTILE_SECRET_KEY']?.trim();
   const free = process.env['SHOP_MODE']?.trim() === 'free';
   const token = process.env['PRINTFUL_API_TOKEN']?.trim();
-  const files = memoryFileStore();
+  const bucket = process.env['PRINT_FILES_BUCKET']?.trim();
+  const files = bucket ? cloudFileStore(new Storage().bucket(bucket)) : memoryFileStore();
   // Real Printful needs a print file URL it can download: memory files have none.
   const realPrintful = Boolean(token) && files.publicUrls;
   if (enabled && token && !realPrintful) {
