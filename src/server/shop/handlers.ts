@@ -12,6 +12,7 @@ import {
   orderIdSchema,
   orderResponseSchema,
   productsResponseSchema,
+  redeemRequestSchema,
 } from '@/shop/order';
 import { errorResponse, isCrossSite, RESOURCE_POLICY } from '../api';
 import { clientKey, SHARED_CLIENT, type TrustProxy } from '../client-address';
@@ -137,7 +138,11 @@ async function run(
 export function handleProducts(request: Request, context: ShopContext): Promise<Response> {
   return run(request, context, (shop) =>
     Promise.resolve(
-      json(productsResponseSchema, { products: [...shop.products()], test: shop.isTest() }),
+      json(productsResponseSchema, {
+        products: [...shop.products()],
+        test: shop.isTest(),
+        mode: shop.mode(),
+      }),
     ),
   );
 }
@@ -198,6 +203,24 @@ export function handleCheckout(
     });
     return json(checkoutResponseSchema, result);
   });
+}
+
+/** POST /api/shop/orders/<id>/redeem: the free phase's invite code and shipping address. */
+export function handleRedeem(
+  request: Request,
+  context: ShopContext,
+  id: string,
+): Promise<Response> {
+  return run(
+    request,
+    context,
+    async (shop) => {
+      const body = await readJson(request, redeemRequestSchema);
+      return json(orderResponseSchema, { order: await shop.redeem(orderId(id), body) });
+    },
+    // A wrong code costs more: guessing is slow.
+    5,
+  );
 }
 
 /** POST /api/shop/orders/<id>/confirm: the buyer is back from the payment page. */

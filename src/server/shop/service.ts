@@ -1,6 +1,8 @@
 // The shop's order flow on the server (docs/v2/SHOP.md, "Flow"): create (bot check, license
-// check) → print file → checkout → confirm (paid, then sent to the print partner). Every price
-// and status is set here. Each step refuses an order in the wrong status, and a repeated step
+// check) → print file → checkout → confirm (paid, then sent to the print partner). In the free
+// phase an invite code and the buyer's own address take the place of checkout and confirm, and
+// the order goes to Printful as a draft for the owner to approve. Every price and status is set
+// here. Each step refuses an order in the wrong status, and a repeated step
 // (a double click, a second webhook) changes nothing.
 
 import { randomBytes } from 'node:crypto';
@@ -13,12 +15,15 @@ import {
   type OrderStatus,
   type Product,
   type PublicOrder,
+  type RedeemRequest,
+  type ShopMode,
   type Upload,
 } from '@/shop/order';
 import { pngSize, type PrintFileStore } from './files';
 import { PRODUCTS, productById } from './products';
+import { hashInviteCode, type InviteStore } from './invites';
 import type { CheckoutUrls, PaymentProvider, PrintPartner } from './providers';
-import { publicOrder, type Order, type OrderStore } from './store';
+import { INVITE_PROVIDER, publicOrder, type Order, type OrderStore } from './store';
 import type { TurnstileCheck } from './turnstile';
 
 /** Most bytes of one print file (the print partners take up to 100–200 MB). */
@@ -38,6 +43,13 @@ export interface ShopDeps {
   systems: SystemLookup;
   /** The upload URL for an order (our own route, or a signed bucket URL). */
   uploadUrl: (orderId: string) => string;
+  /**
+   * The free phase: invite codes instead of payments, and the partner that takes the drafts the
+   * owner approves (Printful). Unset: the paid shop.
+   */
+  free?: { invites: InviteStore; print: PrintPartner } | undefined;
+  /** True while nothing is charged or printed (fake parts). Unset: the payment provider is fake. */
+  test?: boolean | undefined;
   now?: () => Date;
   newId?: () => string;
   log?: (message: string) => void;
@@ -45,16 +57,26 @@ export interface ShopDeps {
 
 export interface ShopService {
   products(): readonly Product[];
-  /** True with the fake payment provider: nothing is charged. */
+  /** True with fake parts: nothing is charged or printed. */
   isTest(): boolean;
+  mode(): ShopMode;
   createOrder(request: CreateOrderRequest): Promise<{ order: PublicOrder; upload: Upload }>;
   attachFile(orderId: string, bytes: Uint8Array): Promise<PublicOrder>;
   checkout(orderId: string, urls: CheckoutUrls): Promise<{ redirectUrl: string }>;
   confirm(orderId: string, ref: string): Promise<PublicOrder>;
+  /** The free phase: the invite code and the address, then a draft at the print partner. */
+  redeem(orderId: string, request: RedeemRequest): Promise<PublicOrder>;
   order(orderId: string): Promise<PublicOrder>;
 }
 
 const notFound = () => new NetworkError('not-found', 'There is no such order.');
+const wrongMode = (mode: ShopMode) =>
+  new NetworkError(
+    'invalid-input',
+    mode === 'free'
+      ? 'This shop takes invite codes, not payments.'
+      : 'This shop takes payments, not invite codes.',
+  );
 const wrongStep = (status: OrderStatus) =>
   new NetworkError(
     'invalid-input',
@@ -71,6 +93,7 @@ export function createShopService(deps: ShopDeps): ShopService {
   const now = deps.now ?? (() => new Date());
   const newId = deps.newId ?? (() => randomBytes(16).toString('base64url'));
   const log = deps.log ?? ((message: string) => console.warn(`[shop] ${message}`));
+  const mode: ShopMode = deps.free ? 'free' : 'paid';
 
   async function load(orderId: string): Promise<Order> {
     const order = await deps.store.get(orderId);
@@ -123,9 +146,39 @@ export function createShopService(deps: ShopDeps): ShopService {
     }
   }
 
+  /** The free phase: a draft at the free partner; the order waits for the owner's approval. */
+  async function sendDraft(order: Order, partner: PrintPartner): Promise<Order> {
+    const product = productById(order.productId);
+    if (!order.file || !order.buyer) throw new Error('A free order has no file or buyer');
+    try {
+      const { ref, partner: taker } = await partner.submit(
+        order,
+        product,
+        deps.files.partnerUrl(order.file.key),
+        order.buyer.address,
+        { draft: true },
+      );
+      const print = { partner: taker ?? partner.name, ref };
+      return (
+        (await deps.store.update(order.id, (current) =>
+          current.status === 'awaiting_approval' && !current.print
+            ? { ...current, print, updatedAt: now().toISOString() }
+            : null,
+        )) ?? (await load(order.id))
+      );
+    } catch (error) {
+      const failure = `print partner (draft): ${error instanceof Error ? error.message : String(error)}`;
+      log(`order ${order.id} failed: ${failure}`);
+      return (
+        (await move(order.id, 'awaiting_approval', 'failed', { failure })) ?? (await load(order.id))
+      );
+    }
+  }
+
   return {
     products: () => PRODUCTS,
-    isTest: () => deps.payment.name === 'fake',
+    isTest: () => deps.test ?? deps.payment.name === 'fake',
+    mode: () => mode,
 
     async createOrder(request) {
       if (!(await deps.turnstile.verify(request.turnstileToken))) {
@@ -191,6 +244,7 @@ export function createShopService(deps: ShopDeps): ShopService {
     },
 
     async checkout(orderId, urls) {
+      if (mode !== 'paid') throw wrongMode(mode);
       const order = await load(orderId);
       if (order.status !== 'awaiting_payment') throw wrongStep(order.status);
       const product = productById(order.productId);
@@ -221,6 +275,34 @@ export function createShopService(deps: ShopDeps): ShopService {
       const paid = await move(orderId, 'awaiting_payment', 'paid', { buyer });
       if (!paid) return publicOrder(await load(orderId));
       return publicOrder(await sendToPrinter(paid));
+    },
+
+    async redeem(orderId, request) {
+      const free = deps.free;
+      if (!free) throw wrongMode(mode);
+      const order = await load(orderId);
+      // Already past this step: a repeat (a double click, a reload).
+      if (order.payment?.provider === INVITE_PROVIDER) return publicOrder(order);
+      if (order.status !== 'awaiting_payment') throw wrongStep(order.status);
+      const hash = hashInviteCode(request.code);
+      const result = hash ? await free.invites.redeem(hash, orderId, now()) : 'unknown';
+      if (!hash || result === 'unknown') {
+        throw new NetworkError(
+          'invalid-input',
+          'This invite code is not valid. Check it and try again.',
+        );
+      }
+      if (result === 'used') {
+        throw new NetworkError('invalid-input', 'This invite code was already used.');
+      }
+      const buyer = { email: request.email, address: request.address };
+      // Only the request that moves the order sends the draft.
+      const waiting = await move(orderId, 'awaiting_payment', 'awaiting_approval', {
+        buyer,
+        payment: { provider: INVITE_PROVIDER, ref: hash },
+      });
+      if (!waiting) return publicOrder(await load(orderId));
+      return publicOrder(await sendDraft(waiting, free.print));
     },
 
     async order(orderId) {

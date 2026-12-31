@@ -13,14 +13,23 @@ import {
   handleFile,
   handleOrder,
   handleProducts,
+  handleRedeem,
   type ShopContext,
 } from './handlers';
-import { pngHeader, testShop } from './testing';
+import { hashInviteCode, memoryInviteStore } from './invites';
+import { fakePrintPartner } from './providers';
+import { pngHeader, TEST_ADDRESS, testShop } from './testing';
 
-function context(options: { on?: boolean; siteUrl?: string | null } = {}): ShopContext {
-  const { on = true, siteUrl = null } = options;
+function context(
+  options: { on?: boolean; siteUrl?: string | null; free?: boolean } = {},
+): ShopContext {
+  const { on = true, siteUrl = null, free = false } = options;
+  const invites = memoryInviteStore([hashInviteCode('7KQ2-M9XD-4TRB') ?? '']);
+  const shop = testShop(
+    free ? { free: { invites, print: fakePrintPartner('printful') } } : {},
+  ).shop;
   return {
-    shop: on ? testShop().shop : null,
+    shop: on ? shop : null,
     limiter: new RateLimiter({ capacity: 100, refillPerSecond: 1 }),
     trustProxy: { kind: 'none' },
     siteUrl,
@@ -59,6 +68,7 @@ describe('the shop routes', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
     const body = productsResponseSchema.parse(await response.json());
     expect(body.test).toBe(true);
+    expect(body.mode).toBe('paid');
     expect(body.products.map((p) => p.id)).toEqual([
       'print-a4-matte',
       'print-a2-matte',
@@ -158,5 +168,52 @@ describe('the shop routes', () => {
     const limited = await handleCreateOrder(post('/api/shop/orders', ORDER), ctx);
     expect(limited.status).toBe(429);
     expect(limited.headers.get('retry-after')).not.toBeNull();
+  });
+
+  it('run a free order: create, upload, invite code and address, status', async () => {
+    const ctx = context({ free: true });
+    const products = await handleProducts(new Request('http://localhost/api/shop/products'), ctx);
+    expect(productsResponseSchema.parse(await products.json()).mode).toBe('free');
+    const created = await handleCreateOrder(post('/api/shop/orders', ORDER), ctx);
+    const { order, upload } = createOrderResponseSchema.parse(await created.json());
+    const file = new Request(`http://localhost${upload.url}`, {
+      method: 'PUT',
+      body: pngHeader(upload.width, upload.height),
+      headers: { 'content-type': 'image/png' },
+    });
+    expect((await handleFile(file, ctx, order.id, 1000)).status).toBe(200);
+    const path = `/api/shop/orders/${order.id}/redeem`;
+    const body = { code: '7kq2-m9xd-4trb', email: 'free@example.com', address: TEST_ADDRESS };
+
+    const noState = { ...body, address: { ...TEST_ADDRESS, country: 'US' } };
+    const refused = await handleRedeem(post(path, noState), ctx, order.id);
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(await refused.json())).toContain('address.state');
+    expect(
+      (await handleRedeem(post(path, { ...body, code: '0000-0000-0000' }), ctx, order.id)).status,
+    ).toBe(400);
+
+    const redeemed = await handleRedeem(post(path, body), ctx, order.id);
+    expect(redeemed.status).toBe(200);
+    expect(orderResponseSchema.parse(await redeemed.json()).order).toMatchObject({
+      status: 'awaiting_approval',
+      free: true,
+    });
+    // No payment page in the free phase.
+    const checkout = await handleCheckout(
+      post(`/api/shop/orders/${order.id}/checkout`, {}),
+      ctx,
+      order.id,
+    );
+    expect(checkout.status).toBe(400);
+  });
+
+  it('refuse an invite code from another site', async () => {
+    const response = await handleRedeem(
+      post('/api/shop/orders/x/redeem', {}, { 'sec-fetch-site': 'cross-site' }),
+      context({ free: true }),
+      'x',
+    );
+    expect(response.status).toBe(403);
   });
 });
