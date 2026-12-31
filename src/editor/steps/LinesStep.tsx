@@ -8,6 +8,7 @@
 // in one undo step. "On the poster" lists every line, of every mode and system: a badge selects
 // the line (its color and more are in the properties panel), its × removes it (removeRoute).
 
+import { track } from '@/analytics/track';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { errorMessage, useRouteLists } from '@/data/hooks';
 import { loadPosterRoute, type ListedRoute } from '@/data/provider';
@@ -256,6 +257,18 @@ export function LinesStep() {
     [lists, mode],
   );
   const results = useMemo(() => filterLines(lines, query), [lines, query]);
+  // Data gaps: a mode with no lines in the area, and lists that failed.
+  useEffect(() => {
+    if (lists.status === 'success' && mode && lines.length === 0) {
+      track({ name: 'lines_empty', props: { mode } });
+    }
+    if (lists.status === 'error')
+      track({ name: 'data_error', props: { source: 'routes', code: 'error' } });
+  }, [lists, lines, mode]);
+  useEffect(() => {
+    if (areaState.status === 'error')
+      track({ name: 'data_error', props: { source: 'area', code: 'error' } });
+  }, [areaState]);
   // Systems with no lines in the area: remembered, so both steps hide them (no extra call).
   useEffect(() => {
     if (lists.status !== 'success' || !searchArea?.bbox) return;

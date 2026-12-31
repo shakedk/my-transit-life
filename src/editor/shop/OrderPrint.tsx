@@ -8,6 +8,7 @@
 // after a page refresh (pending-order.ts keeps the uploaded order 24 hours). The order
 // page (/order/<id>) takes over from there.
 
+import { track } from '@/analytics/track';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Poster } from '@/domain/poster';
 import styles from '@/export/ExportDialog.module.css';
@@ -88,6 +89,10 @@ function OrderDialog({ shop, onClose }: { shop: Shop; onClose: () => void }) {
     return () => controller.current?.abort();
   }, []);
 
+  useEffect(() => {
+    track({ name: 'order_step', props: { step: 'opened', mode: shop.mode, paper: null } });
+  }, [shop.mode]);
+
   const close = () => {
     controller.current?.abort();
     onClose();
@@ -125,16 +130,24 @@ function OrderDialog({ shop, onClose }: { shop: Shop; onClose: () => void }) {
     }
     working('Uploading the print file…');
     await uploadPrintFile(upload, file);
+    track({
+      name: 'order_step',
+      props: { step: 'uploaded', mode: shop.mode, paper: chosen.paper },
+    });
     return created.id;
   }
 
   async function order(current: Poster, chosen: Product) {
     const abort = new AbortController();
     controller.current = abort;
+    const note = (name: 'started' | 'uploaded' | 'redeemed' | 'checkout' | 'failed') =>
+      track({ name: 'order_step', props: { step: name, mode: shop.mode, paper: chosen.paper } });
+    note('started');
     try {
       if (!free) {
         const id = await makeOrder(current, chosen, abort);
         working('Opening the payment page…');
+        note('checkout');
         window.location.assign(await startCheckout(id));
         return;
       }
@@ -165,9 +178,11 @@ function OrderDialog({ shop, onClose }: { shop: Shop; onClose: () => void }) {
         await redeemInvite(id, redeemInput(form));
       }
       clearPendingOrder();
+      note('redeemed');
       window.location.assign(`/order/${encodeURIComponent(id)}`);
     } catch (error) {
       if (abort.signal.aborted) return;
+      note('failed');
       setStep({
         kind: 'error',
         message:
