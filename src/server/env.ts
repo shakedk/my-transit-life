@@ -37,6 +37,15 @@ export const ServerEnvSchema = z.object({
       ),
   ),
   TRANSIT_LIFE_DEV_PAGES: optional(flag),
+  // The shop (docs/v2/SHOP.md): off unless 1. Fake providers only, for now.
+  SHOP_ENABLED: optional(flag),
+  TURNSTILE_SECRET_KEY: optional(z.string()),
+  SITE_URL: optional(
+    z.url({
+      protocol: /^https?$/u,
+      error: 'must be the site origin, such as https://transitlife.co',
+    }),
+  ),
   TRANSITLAND_ALLOW_BODS: optional(flag),
 });
 

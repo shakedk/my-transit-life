@@ -20,6 +20,8 @@ export function proxy(request: NextRequest): NextResponse {
 
 export const config = {
   // Static build files (scripts, styles, fonts, the braid worker) get next.config.ts's policy,
-  // which allows no inline script at all.
-  matcher: ['/((?!_next/static|_next/image|favicon\\.ico).*)'],
+  // which allows no inline script at all. The shop's print-file upload skips the proxy too: Next
+  // cuts request bodies that pass a proxy at 10 MB, and a print file is bigger (it answers JSON,
+  // so it needs no page policy).
+  matcher: ['/((?!_next/static|_next/image|favicon\\.ico|api/shop/orders/[^/]+/file$).*)'],
 };
