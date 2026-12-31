@@ -472,3 +472,9 @@ Decision, then why. How each was built is in the sections below.
 ## Unknown licenses allow sales · 2026-12-31
 
 - `saleProblem` blocks a sale only when a system's license says "no" to commercial use or derived products (`forbidden`). `unknown`, a system not read yet, and a system the server cannot look up at order time are allowed. Why: the owner's decision ("just allow, it's public data"). This replaces the "unknown counts as not allowed" rule of "Feed licenses for the shop" above; QUESTIONS.md "Selling prints when a feed's license is unknown" is answered.
+
+## Two print partners, one per order · 2026-12-31
+
+- The shop sends each order to Printful or Prodigi (`src/server/shop/routing.ts`), chosen after payment when the address is known: the partner must make the product; one that prints in the buyer's region (US, CA, EU, UK, AU, JP) comes first; ties go to `PARTNER_ORDER` (Printful first: public prices); where none prints (Israel), the first that makes it. If the chosen partner refuses the order, the next one gets it; the order records the partner that took it. Why: the owner wants both, to pick the best per order by need and place, and a second partner also keeps orders going when one is down.
+- With today's facts both partners print in almost the same regions, so Printful takes most orders and Prodigi is the second choice (and the only one in no region, since Printful alone prints in Japan). The choice gets more useful with products only one partner makes (Prodigi's fine-art papers) and with real prices; both are data in `PARTNER_FACTS`.
+- Both are still fake (`fakePrintPartner('printful' | 'prodigi')`). Real adapters need the owner's accounts and keys. Prodigi's A-sizes and Printful's 21×30 cm (not exactly A4) are to check against their catalogues first.

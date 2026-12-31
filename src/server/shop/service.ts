@@ -108,13 +108,13 @@ export function createShopService(deps: ShopDeps): ShopService {
     const product = productById(order.productId);
     if (!order.file || !order.buyer) throw new Error('A paid order has no file or buyer');
     try {
-      const { ref } = await deps.print.submit(
+      const { ref, partner } = await deps.print.submit(
         order,
         product,
         deps.files.partnerUrl(order.file.key),
         order.buyer.address,
       );
-      const print = { partner: deps.print.name, ref };
+      const print = { partner: partner ?? deps.print.name, ref };
       return (await move(order.id, 'paid', 'submitted', { print })) ?? (await load(order.id));
     } catch (error) {
       const failure = `print partner: ${error instanceof Error ? error.message : String(error)}`;
