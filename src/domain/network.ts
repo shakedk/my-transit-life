@@ -129,6 +129,12 @@ export const networkListSchema = z.object({
 });
 export const routeListSchema = z.object({
   routes: z.array(routeSummarySchema).max(MAX_LIST_RESULTS),
+  /**
+   * True when an area was asked for but Transitland was too slow with it (a cold area query can
+   * take 40 s), so these are all the network's routes. Do not keep such an answer: the area
+   * list is fast once Transitland has it.
+   */
+  areaIgnored: z.boolean().optional(),
 });
 export const stopListSchema = z.object({ stops: z.array(stopSummarySchema).max(MAX_LIST_RESULTS) });
 

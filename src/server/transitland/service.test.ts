@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Bbox } from '@/domain/area';
+import { NetworkError } from '@/domain/network';
 import { UpstreamBudget } from '../upstream-budget';
 import { createTransitlandClient } from './client';
 import { LICENSE_CHECK_NOTE, TRANSITLAND_CREDIT } from './normalize';
@@ -220,6 +221,31 @@ describe('listRoutes', () => {
     await service.listRoutes(BVG);
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(calledUrl(fetchMock, 2).searchParams.has('bbox')).toBe(false);
+  });
+
+  it('lists every route when the area query times out, and does not keep that as the area', async () => {
+    let slow = true;
+    const { service, logs } = setup((url) => {
+      if (url.searchParams.has('bbox') && slow) return new Response('', { status: 504 });
+      return fixture('routesLastPage');
+    });
+    const area: Bbox = [13.33, 52.48, 13.47, 52.55];
+    const first = await service.listAreaRoutes(BVG, undefined, area);
+    expect(first.areaIgnored).toBe(true);
+    expect(first.routes.length).toBeGreaterThan(0);
+    expect(logs.some((m) => m.includes('timed out; listing all its routes'))).toBe(true);
+    // Once Transitland has the area, the area list comes back.
+    slow = false;
+    expect((await service.listAreaRoutes(BVG, undefined, area)).areaIgnored).toBe(false);
+  });
+
+  it('passes other area errors on', async () => {
+    const { service } = setup((url) =>
+      url.searchParams.has('bbox') ? new Response('', { status: 500 }) : fixture('routesLastPage'),
+    );
+    await expect(
+      service.listAreaRoutes(BVG, undefined, [13.33, 52.48, 13.47, 52.55]),
+    ).rejects.toThrow(NetworkError);
   });
 
   it('returns an empty list for a network without routes', async () => {

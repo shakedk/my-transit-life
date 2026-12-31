@@ -194,6 +194,22 @@ describe('without a key', () => {
 });
 
 describe('with a key (fake Transitland)', () => {
+  it('does not let anyone cache a route list that ignored a slow area', async () => {
+    const { context } = liveContext({
+      answer: (url) =>
+        url.pathname.endsWith('/routes') && url.searchParams.has('bbox')
+          ? new Response('', { status: 504 })
+          : transitland(url),
+    });
+    const response = await handleRoutes(
+      get(`/api/routes?network=${BVG}&bbox=13.33,52.48,13.47,52.55`),
+      context,
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect((await response.json()).areaIgnored).toBe(true);
+  });
+
   it('lists only the routes in an area, with the box rounded outward to the grid', async () => {
     const seen: URL[] = [];
     const { context } = liveContext({
@@ -362,6 +378,7 @@ describe('with a key (fake Transitland)', () => {
               textColor: null,
             },
           ]),
+        listAreaRoutes: () => Promise.reject(new TypeError('boom')),
         getRouteGeometry: () => Promise.reject(new TypeError('boom')),
         listStops: () => Promise.reject(new TypeError('boom')),
         listAreaSystems: () => Promise.reject(new TypeError('boom')),

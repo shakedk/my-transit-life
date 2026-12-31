@@ -148,6 +148,16 @@ describe('live provider: answers', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('does not keep a list that ignored the area', async () => {
+    const { provider, fetchMock } = setup(() =>
+      Response.json({ routes: [route], areaIgnored: true }),
+    );
+    const area = [34.74, 32.03, 34.82, 32.12] as const;
+    expect(await provider.listRoutes(BVG, { area })).toEqual([route]);
+    await provider.listRoutes(BVG, { area });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('asks for an area rounded to the grid, and keeps each area apart', async () => {
     const { provider, fetchMock } = setup(() => Response.json({ routes: [route] }));
     await provider.listRoutes(BVG, { area: [34.741, 32.031, 34.819, 32.119] });

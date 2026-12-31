@@ -332,6 +332,8 @@ export function createLiveProvider(settings: LiveProviderOptions = {}): LiveProv
         routeListSchema,
         options?.signal,
       );
+      // Transitland was too slow with the area: use the full list now, ask again next time.
+      if (data.areaIgnored) return data.routes;
       return routeLists.set(key, data.routes, bytes);
     },
 

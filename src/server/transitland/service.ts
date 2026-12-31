@@ -119,6 +119,15 @@ export interface TransitlandService {
    * only the routes that run in it.
    */
   listRoutes(networkId: string, call?: UpstreamCall, area?: Bbox): Promise<RouteSummary[]>;
+  /**
+   * The routes in `area`, or, when Transitland times out on the area query (a cold one can take
+   * 40 s), every route of the network with `areaIgnored`. The fallback is not cached as the area's.
+   */
+  listAreaRoutes(
+    networkId: string,
+    call: UpstreamCall | undefined,
+    area: Bbox,
+  ): Promise<{ routes: RouteSummary[]; areaIgnored: boolean }>;
   getRouteGeometry(routeId: string, call?: UpstreamCall): Promise<RouteGeometry>;
   listStops(routeId: string, call?: UpstreamCall): Promise<StopSummary[]>;
   /**
@@ -349,6 +358,16 @@ export function createTransitlandService(options: TransitlandServiceOptions): Tr
         if (records.length > 0 && shown.length === 0) throw bodsHidden('network');
         return normalizeRoutes(shown, networkId);
       });
+    },
+
+    async listAreaRoutes(networkId, call = NOBODY, area) {
+      try {
+        return { routes: await this.listRoutes(networkId, call, area), areaIgnored: false };
+      } catch (error) {
+        if (!(error instanceof NetworkError) || error.code !== 'timeout') throw error;
+        log(`routes: the area query for ${networkId} timed out; listing all its routes`);
+        return { routes: await this.listRoutes(networkId, call), areaIgnored: true };
+      }
     },
 
     async getRouteGeometry(routeId, call = NOBODY) {

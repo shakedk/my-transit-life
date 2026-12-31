@@ -136,9 +136,13 @@ export function handleRoutes(request: Request, context: ApiContext): Promise<Res
     // `bbox`: only the routes that run in this area (a national operator lists thousands).
     query: z.strictObject({ network: networkIdSchema, bbox: bboxParamSchema.optional() }),
     body: routeListSchema,
-    cacheSeconds: CACHE_SECONDS.routes,
-    load: (service, { network, bbox }, call) => service.listRoutes(network, call, bbox),
-    toBody: (routes) => ({ routes }),
+    // An answer that ignored the area (Transitland was slow) is not kept anywhere.
+    cacheSeconds: (list: { areaIgnored: boolean }) => (list.areaIgnored ? 0 : CACHE_SECONDS.routes),
+    load: async (service, { network, bbox }, call) =>
+      bbox
+        ? service.listAreaRoutes(network, call, bbox)
+        : { routes: await service.listRoutes(network, call), areaIgnored: false },
+    toBody: ({ routes, areaIgnored }) => (areaIgnored ? { routes, areaIgnored } : { routes }),
   });
 }
 

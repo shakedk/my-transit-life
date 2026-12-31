@@ -530,3 +530,9 @@ Decision, then why. How each was built is in the sections below.
 - Visit id in memory only; Do Not Track and Global Privacy Control send nothing; off unless `POSTHOG_PROJECT_KEY` is set (then the root layout turns the browser side on, so tests and e2e send nothing).
 - Poster events come from a store subscription (`editor-events.ts`), loaded only when analytics is on.
 - Privacy Policy gains "Usage statistics"; a lawyer should confirm no consent is needed.
+
+## Slow area queries fall back to the full list · 2026-12-31
+
+- Found while testing on live data: Transitland's first `routes?operator_onestop_id=…&bbox=…` for an area can take about 44 s (later ones about 2 s); our timeout is 15 s, so the first visit to a new place failed ("Transitland took too long").
+- On a timeout of the area query, the server lists all the network's routes (the behavior before the area filter) and says `areaIgnored: true`. Nobody keeps that answer (`Cache-Control: private, no-store`; the browser does not cache it), so the next visit gets the area list once Transitland has it. Other errors still fail.
+- Why not a longer timeout: a buyer would wait 40 s. Why not hide the list: a long list beats an error.
